@@ -5,6 +5,12 @@ declare global {
   var __QuickSQLiteProxy: object | undefined;
 }
 
+if (__DEV__) {
+  console.warn(
+    '[react-native-quick-sqlite] DEPRECATED: QuickSQLite is no longer maintained. Switch to NitroSQLite.\nInstall: npm install react-native-nitro-sqlite react-native-nitro-modules\nMigration guide: https://sqlite.margelo.com/docs/guides/migrate-from-quick-sqlite'
+  );
+}
+
 if (global.__QuickSQLiteProxy == null) {
   const QuickSQLiteModule = NativeModules.QuickSQLite;
 
@@ -38,6 +44,9 @@ if (global.__QuickSQLiteProxy == null) {
 }
 
 const proxy = global.__QuickSQLiteProxy;
+/**
+ * @deprecated QuickSQLite is no longer maintained. Use `NitroSQLite` from `react-native-nitro-sqlite` instead. Migration guide: https://sqlite.margelo.com/docs/guides/migrate-from-quick-sqlite
+ */
 export const QuickSQLite = proxy as ISQLite;
 
 /**
@@ -346,6 +355,7 @@ export interface TypeOrmDBConnection {
 /**
  * DO NOT USE THIS! THIS IS MEANT FOR TYPEORM
  * If you are looking for a convenience wrapper use `connect`
+ * @deprecated QuickSQLite is no longer maintained. Use `typeORMDriver` from `react-native-nitro-sqlite` instead. Migration guide: https://sqlite.margelo.com/docs/guides/migrate-from-quick-sqlite
  */
 export const openDatabase = (
   options: {
@@ -423,6 +433,9 @@ export interface QuickSQLiteConnection {
   loadFileAsync: (location: string) => Promise<FileLoadResult>;
 }
 
+/**
+ * @deprecated QuickSQLite is no longer maintained. Use `open` from `react-native-nitro-sqlite` instead. Migration guide: https://sqlite.margelo.com/docs/guides/migrate-from-quick-sqlite
+ */
 export const open = (options: {
   name: string;
   location?: string;
