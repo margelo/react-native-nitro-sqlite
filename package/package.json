@@ -1,6 +1,6 @@
 {
   "name": "react-native-quick-sqlite",
-  "version": "8.2.8",
+  "version": "8.2.9",
   "description": "Fast SQLite for react-native",
   "source": "./src/index.ts",
   "main": "./lib/commonjs/index",
@@ -34,7 +34,6 @@
     "!**/__mocks__"
   ],
   "scripts": {
-    "postinstall": "bun build || exit 0;",
     "build": "bun typescript && bob build",
     "typescript": "tsc --noEmit",
     "lint": "eslint \"**/*.{js,ts,tsx}\" --fix",
