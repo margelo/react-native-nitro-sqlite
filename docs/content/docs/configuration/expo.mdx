@@ -91,6 +91,8 @@ The SQLite version and available modules then depend on the operating system. Pl
 
 ## Generate and rebuild
 
+Expo SDK 58 prebuild recreates the native directory for each selected platform. If you have manual changes in `ios` or `android`, move them into config plugins so Expo can reapply them, or back them up before running the commands below.
+
 For iOS, add the SwiftPM opt-in to your Expo app config:
 
 ```json
@@ -120,7 +122,7 @@ npx expo prebuild --platform android
 npx expo run:android
 ```
 
-Repeated prebuilds merge flags and App Groups without duplicates. To remove a plugin entry or a previously generated setting, regenerate the native directories with a clean prebuild. A clean prebuild deletes those directories, so move any manual native changes into config plugins first.
+Repeated prebuilds merge flags and App Groups without duplicates. To remove a plugin entry or a previously generated setting, regenerate the native directories with a clean prebuild.
 
 EAS Build runs these plugins when it generates native directories. If you commit `ios` or `android`, regenerate and commit the native changes yourself before building.
 
