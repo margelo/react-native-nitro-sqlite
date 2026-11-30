@@ -31,11 +31,6 @@ void SQLiteQueryResultBuilder::appendRow(sqlite3_stmt* statement) {
 }
 
 SQLiteQueryResults SQLiteQueryResultBuilder::takeRows() {
-  // JSON.parse creates an own "__proto__" property, which would invoke the prototype setter in the direct converter.
-  if (!_json && _rowCount != 0 && std::find(_columnNames.begin(), _columnNames.end(), "__proto__") != _columnNames.end()) {
-    startJSON();
-  }
-
   _rowCount = 0;
   if (!_json) {
     return SQLiteQueryResults(SQLiteNativeQueryResults{_columnNames, std::exchange(_nativeRows, {})});
@@ -203,13 +198,22 @@ jsi::Value JSIConverter<rnnitrosqlite::SQLiteQueryResults>::toJSI(jsi::Runtime& 
     for (const auto& name : native->columnNames) {
       names.emplace_back(jsi::PropNameID::forUtf8(runtime, reinterpret_cast<const uint8_t*>(name.data()), name.size()));
     }
+    // Assigning a name such as "__proto__" would reach an inherited setter instead of creating an own property like
+    // JSON.parse does, so such rows are written without a prototype and get the ordinary one afterwards.
+    jsi::Object probe(runtime);
+    const bool hasInheritedName =
+        std::any_of(names.begin(), names.end(), [&](const jsi::PropNameID& name) { return probe.hasProperty(runtime, name); });
+    const auto objectPrototype = hasInheritedName ? probe.getPrototype(runtime) : jsi::Value::undefined();
+
     jsi::Array array(runtime, native->rows.size());
     for (size_t rowIndex = 0; rowIndex < native->rows.size(); rowIndex++) {
-      jsi::Object object(runtime);
+      auto object = hasInheritedName ? jsi::Object::create(runtime, jsi::Value::null()) : jsi::Object(runtime);
       const auto& row = native->rows[rowIndex];
       for (size_t columnIndex = 0; columnIndex < names.size(); columnIndex++) {
         object.setProperty(runtime, names[columnIndex], JSIConverter<rnnitrosqlite::SQLiteValue>::toJSI(runtime, row[columnIndex]));
       }
+      if (hasInheritedName)
+        object.setPrototype(runtime, objectPrototype);
       array.setValueAtIndex(runtime, rowIndex, std::move(object));
     }
     return array;

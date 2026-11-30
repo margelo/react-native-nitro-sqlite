@@ -117,16 +117,39 @@ export default function registerQueryResultUnitTests() {
           }
         })
 
-        it('returns __proto__ as an own column property', async () => {
+        it('returns inherited property names as own column properties', async () => {
           const { results } = await execute(
-            selectRows('NULL AS "__proto__"', rowCount),
+            selectRows(
+              `1 AS id, 'c' AS constructor, 't' AS toString, x'01' AS "__proto__"`,
+              rowCount,
+            ),
           )
           expect(results).toHaveLength(rowCount)
           for (const row of results) {
             expect(Object.getPrototypeOf(row)).toBe(Object.prototype)
-            expect(
-              Object.getOwnPropertyDescriptor(row, '__proto__')?.value,
-            ).toBe(null)
+            expect(Object.keys(row)).toEqual([
+              'id',
+              'constructor',
+              'toString',
+              '__proto__',
+            ])
+            expect(Object.getOwnPropertyDescriptor(row, 'constructor')).toEqual(
+              {
+                value: 'c',
+                writable: true,
+                enumerable: true,
+                configurable: true,
+              },
+            )
+            expect(row.toString).toBe('t')
+            const payload = Object.getOwnPropertyDescriptor(
+              row,
+              '__proto__',
+            )?.value
+            if (!(payload instanceof ArrayBuffer)) {
+              throw new Error('Expected __proto__ to hold the binary column')
+            }
+            expect(Array.from(new Uint8Array(payload))).toEqual([1])
           }
         })
 
