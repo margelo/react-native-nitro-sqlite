@@ -21,8 +21,14 @@ async function verifySQLite() {
     await db.executeAsync('INSERT INTO notes VALUES (?, ?)', [body, payload])
     const { rows } = await db.executeAsync('SELECT body, payload FROM notes')
     const row = rows.item(0)
-    const bytes = new Uint8Array(row.payload)
-    if (row.body !== body || bytes.join(',') !== '0,42,255') {
+    const raw = db.executeRaw('SELECT payload FROM notes').rows[0][0]
+    if (
+      row.body !== body ||
+      !(row.payload instanceof ArrayBuffer) ||
+      new Uint8Array(row.payload).join(',') !== '0,42,255' ||
+      !(raw instanceof ArrayBuffer) ||
+      new Uint8Array(raw).join(',') !== '0,42,255'
+    ) {
       throw new Error('The async query did not return the saved row and BLOB')
     }
   } finally {
@@ -58,7 +64,7 @@ function App() {
         setStatus(`FAIL: ${String(error)}`)
       }
     }
-    void run()
+    run()
   }, [])
   return (
     <View
