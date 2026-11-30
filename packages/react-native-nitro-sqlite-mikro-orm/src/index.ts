@@ -112,9 +112,11 @@ class NitroSQLiteConnection extends BaseSqliteConnection {
    * If the dump fails or leaves its own transaction open, the driver rolls back
    * that transaction before releasing the Nitro SQLite connection. Earlier
    * commits and caller-owned transactions are outside this cleanup.
-   * Rejected dumps restore the connection's previous foreign-key enforcement
-   * setting before queued work can run. Successful dumps keep their settings.
-   * @param dump SQLite statements with literal values.
+   * Rejected dumps restore the previous foreign_keys and defer_foreign_keys
+   * settings before queued work can run. If restoring deferral encounters
+   * unresolved foreign-key violations, cleanup leaves that setting unchanged
+   * and blocks handle reuse until reconnect. Successful dumps keep their settings.
+   * @param dump Trusted SQLite statements with literal values.
    * @throws If the dump contains a NUL character, a statement fails, or the
    * dump leaves its own transaction open. If cleanup fails, reconnect before
    * using the Nitro SQLite handle again.
@@ -233,6 +235,14 @@ class NitroSQLiteKyselyDriver extends GenericSqliteDriver {
       if (this.#leases.length === 1) ready()
     })
     try {
+      if (options?.signal?.aborted) {
+        throw (
+          options.signal.reason ??
+          Object.assign(new Error('The operation was aborted.'), {
+            name: 'AbortError',
+          })
+        )
+      }
       if (this.#cleanupFailure) throw this.#cleanupFailure
       if (this.#initialize) {
         await this.#initialize(options)
@@ -303,31 +313,80 @@ async function executeSqlDump(
   dump: string,
   driver?: NitroSQLiteKyselyDriver,
 ): Promise<void> {
-  const hasForeignKeys = async (): Promise<boolean> => {
-    const { rows } = await connection.executeQuery<{ foreign_keys: number }>(
-      CompiledQuery.raw('PRAGMA foreign_keys'),
-    )
-    return rows[0]?.foreign_keys === 1
-  }
-  const previousForeignKeys = await hasForeignKeys()
+  const previousForeignKeys = await readForeignKeySetting(
+    connection,
+    'foreign_keys',
+  )
+  const previousDeferredForeignKeys = await readForeignKeySetting(
+    connection,
+    'defer_foreign_keys',
+  )
   try {
     await executeDumpStatements(connection, dump, driver)
   } catch (error) {
     try {
-      await connection.executeQuery(
-        CompiledQuery.raw(
-          `PRAGMA foreign_keys = ${previousForeignKeys ? 'ON' : 'OFF'}`,
-        ),
+      await restoreForeignKeySetting(
+        connection,
+        'foreign_keys',
+        previousForeignKeys,
       )
-      // SQLite silently ignores this setting inside a transaction.
-      if ((await hasForeignKeys()) !== previousForeignKeys) {
-        throw new Error('SQLite did not restore the foreign_keys setting.')
-      }
+      await restoreForeignKeySetting(
+        connection,
+        'defer_foreign_keys',
+        previousDeferredForeignKeys,
+      )
     } catch (cleanupError) {
       driver?.recordCleanupFailure(cleanupError, 'foreign-key restoration')
     }
     throw error
   }
+}
+
+async function restoreForeignKeySetting(
+  connection: Kysely<unknown>,
+  setting: 'foreign_keys' | 'defer_foreign_keys',
+  previous: boolean,
+): Promise<void> {
+  if ((await readForeignKeySetting(connection, setting)) === previous) return
+  if (setting === 'defer_foreign_keys') {
+    // Turning deferral off clears SQLite's violation tracking. Turning it back
+    // on cannot recover that tracking. Include temp and attached schemas.
+    const { rows: databases } = await connection.executeQuery<{ name: string }>(
+      CompiledQuery.raw('PRAGMA database_list'),
+    )
+    for (const { name } of databases) {
+      const schema = `"${name.replaceAll('"', '""')}"`
+      const { rows } = await connection.executeQuery(
+        CompiledQuery.raw(`PRAGMA ${schema}.foreign_key_check`),
+      )
+      if (rows.length > 0) {
+        throw new Error(
+          'Cannot restore defer_foreign_keys with unresolved foreign-key violations.',
+        )
+      }
+    }
+  }
+  await connection.executeQuery(
+    CompiledQuery.raw(`PRAGMA ${setting} = ${previous ? 'ON' : 'OFF'}`),
+  )
+  // SQLite can silently ignore a setting, including foreign_keys in a transaction.
+  if ((await readForeignKeySetting(connection, setting)) !== previous) {
+    throw new Error(`SQLite did not restore the ${setting} setting.`)
+  }
+}
+
+async function readForeignKeySetting(
+  connection: Kysely<unknown>,
+  setting: 'foreign_keys' | 'defer_foreign_keys',
+): Promise<boolean> {
+  const { rows } = await connection.executeQuery<Record<string, number>>(
+    CompiledQuery.raw(`PRAGMA ${setting}`),
+  )
+  const value = rows[0]?.[setting]
+  if (value !== 0 && value !== 1) {
+    throw new Error(`SQLite did not report the ${setting} setting.`)
+  }
+  return value === 1
 }
 
 async function executeDumpStatements(
@@ -337,15 +396,12 @@ async function executeDumpStatements(
 ): Promise<void> {
   const execute = (sql: string) =>
     connection.executeQuery(CompiledQuery.raw(sql))
-  const hasDeferredForeignKeys = async (): Promise<boolean> => {
-    const { rows } = await connection.executeQuery<{
-      defer_foreign_keys: number
-    }>(CompiledQuery.raw('PRAGMA defer_foreign_keys'))
-    return rows[0]?.defer_foreign_keys === 1
-  }
   const rollbackDumpTransaction = async (): Promise<boolean> => {
     try {
-      const restoreDeferredForeignKeys = await hasDeferredForeignKeys()
+      const restoreDeferredForeignKeys = await readForeignKeySetting(
+        connection,
+        'defer_foreign_keys',
+      )
       try {
         await execute('ROLLBACK')
         return true
@@ -389,7 +445,10 @@ async function executeDumpStatements(
           }
         }
         if (ownsTransaction) {
-          const restoreDeferredForeignKeys = await hasDeferredForeignKeys()
+          const restoreDeferredForeignKeys = await readForeignKeySetting(
+            connection,
+            'defer_foreign_keys',
+          )
           await execute('ROLLBACK')
           if (restoreDeferredForeignKeys) {
             await execute('PRAGMA defer_foreign_keys = ON')
