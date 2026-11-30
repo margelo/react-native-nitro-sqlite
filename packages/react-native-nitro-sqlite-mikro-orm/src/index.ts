@@ -5,7 +5,12 @@ import {
   type Configuration,
   type ConnectionOptions,
 } from '@mikro-orm/sql'
-import { CompiledQuery, SqliteAdapter, type Kysely } from 'kysely'
+import {
+  CompiledQuery,
+  SqliteAdapter,
+  type AbortableOperationOptions,
+  type Kysely,
+} from 'kysely'
 import {
   BaseSqliteDialect,
   GenericSqliteDriver,
@@ -82,6 +87,8 @@ class NitroSQLiteConnection extends BaseSqliteConnection {
 
   /**
    * Close the ORM connection and release its native handle.
+   * Close can win before Kysely submits an acquisition. No native handle opens
+   * for that caller. Submitted acquisitions remain busy through setup and release.
    * @param force MikroORM's force-close flag.
    * @throws If any query, dump, or transaction is using or waiting for the
    * connection, including first-use initialization. Retry after the work finishes.
@@ -208,37 +215,29 @@ class NitroSQLiteAdapter extends SqliteAdapter {
 
 class NitroSQLiteKyselyDriver extends GenericSqliteDriver {
   readonly #leases: Array<() => void> = []
-  #isInitializing = false
+  #initialize?: GenericSqliteDriver['init']
   #isClosing = false
   #cleanupFailure?: Error
 
   constructor(...args: ConstructorParameters<typeof GenericSqliteDriver>) {
     super(...args)
-    const initialize = this.init
-    this.init = async (options) => {
-      this.assertCanAcquire()
-      this.#isInitializing = true
-      try {
-        await initialize(options)
-        // Kysely awaits init before requesting the first lease. Keep close
-        // blocked across that handoff, including when other callers await init.
-      } catch (error) {
-        this.#isInitializing = false
-        throw error
-      }
-    }
+    this.#initialize = this.init
+    // Native setup belongs to an acquired lease, including its abort cleanup.
+    this.init = async () => {}
   }
 
-  override async acquireConnection() {
+  override async acquireConnection(options?: AbortableOperationOptions) {
     this.assertCanAcquire()
-    const lease = new Promise<void>((ready) => {
+    await new Promise<void>((ready) => {
       this.#leases.push(ready)
       if (this.#leases.length === 1) ready()
     })
-    this.#isInitializing = false
-    await lease
     try {
       if (this.#cleanupFailure) throw this.#cleanupFailure
+      if (this.#initialize) {
+        await this.#initialize(options)
+        this.#initialize = undefined
+      }
       return await super.acquireConnection()
     } catch (error) {
       this.#advanceLease()
@@ -266,7 +265,7 @@ class NitroSQLiteKyselyDriver extends GenericSqliteDriver {
   }
 
   startClosing(): void {
-    if (this.#isInitializing || this.#leases.length > 0) {
+    if (this.#leases.length > 0) {
       throw new Error(
         'Cannot close the Nitro SQLite connection while it is busy.',
       )

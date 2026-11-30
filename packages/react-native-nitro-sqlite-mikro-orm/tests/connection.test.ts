@@ -3,7 +3,11 @@ import * as nodeModule from 'node:module'
 import { afterEach, test } from 'node:test'
 import { defineEntity, MikroORM, p } from '@mikro-orm/sql'
 import BetterSqlite3 from 'better-sqlite3'
-import { CompiledQuery, type QueryResult } from 'kysely'
+import {
+  CompiledQuery,
+  type AbortableOperationOptions,
+  type QueryResult,
+} from 'kysely'
 import { GenericSqliteDriver } from 'kysely-generic-sqlite'
 import { resolve } from './resolve.mjs'
 
@@ -83,21 +87,16 @@ for (const pauseAt of ['hook', 'handoff']) {
     })
     const connection = orm.em.getConnection()
     if (pauseAt === 'handoff') {
-      const createDialect = connection.createKyselyDialect.bind(connection)
-      t.mock.method(connection, 'createKyselyDialect', (options) => {
-        const dialect = createDialect(options)
-        const createDriver = dialect.createDriver.bind(dialect)
-        dialect.createDriver = () => {
-          const driver = createDriver()
-          const initialize = driver.init.bind(driver)
-          driver.init = async (options) => {
-            await initialize(options)
-            await pause()
-          }
-          return driver
-        }
-        return dialect
-      })
+      const acquire = GenericSqliteDriver.prototype.acquireConnection
+      t.mock.method(
+        GenericSqliteDriver.prototype,
+        'acquireConnection',
+        async function (this: GenericSqliteDriver) {
+          await pause()
+          return acquire.call(this)
+        },
+        { times: 1 },
+      )
     }
     const client = connection.getClient()
     const queries = [
@@ -160,7 +159,7 @@ for (const shouldRetry of [false, true]) {
       await assert.rejects(connection.close(), /busy/)
       resume.resolve()
       await Promise.all(queries)
-      assert.equal(closeCalls, 1)
+      assert.equal(closeCalls, 2)
       if (shouldRetry) {
         shouldFail = false
         assert.deepEqual(
@@ -174,7 +173,71 @@ for (const shouldRetry of [false, true]) {
       await Promise.allSettled(queries)
       await orm.close()
     }
-    assert.equal(closeCalls, shouldRetry ? 2 : 1)
+    assert.equal(closeCalls, shouldRetry ? 3 : 2)
+    open({ name }).delete()
+  })
+}
+
+for (const shouldQuery of [false, true]) {
+  test(`can ${shouldQuery ? 'query' : 'close'} after aborting the first caller during initialization`, async () => {
+    const name = 'aborted-initialization.db'
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    const finished = Promise.withResolvers<void>()
+    const controller = new AbortController()
+    let hookCalls = 0
+    let closeCalls = 0
+    beforeClose = () => {
+      closeCalls++
+    }
+    const orm = new MikroORM({
+      driver: NitroSQLiteDriver,
+      dbName: name,
+      entities: [Note],
+      onCreateConnection: async (
+        _connection,
+        options?: AbortableOperationOptions,
+      ) => {
+        assert.equal(options?.signal, controller.signal)
+        hookCalls++
+        started.resolve()
+        await resume.promise
+        finished.resolve()
+      },
+    })
+    const connection = orm.em.getConnection()
+    const client = connection.getClient()
+    const query = assert.rejects(
+      client
+        .connection()
+        .execute(
+          (connection) =>
+            connection.executeQuery(CompiledQuery.raw('select 42')),
+          { signal: controller.signal },
+        ),
+      { name: 'AbortError' },
+    )
+    let queued: Promise<QueryResult<unknown>> | undefined
+    try {
+      await started.promise
+      controller.abort()
+      await query
+      await assert.rejects(connection.close(), /busy/)
+      if (shouldQuery)
+        queued = client.executeQuery(CompiledQuery.raw('select 73 as value'))
+      resume.resolve()
+      await finished.promise
+      if (queued) assert.deepEqual((await queued).rows, [{ value: 73 }])
+      // Kysely releases a late acquisition in the background after abort.
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      await connection.close()
+      assert.equal(hookCalls, 1)
+      assert.equal(closeCalls, 1)
+    } finally {
+      resume.resolve()
+      await Promise.allSettled([query, queued])
+      await orm.close()
+    }
     open({ name }).delete()
   })
 }
