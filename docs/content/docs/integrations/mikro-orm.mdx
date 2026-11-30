@@ -91,6 +91,38 @@ try {
 
 For a long-lived database, create the ORM once and close it after its queries and transactions finish. Use an entity manager fork for each independent unit of work.
 
+## Read large result sets
+
+The driver loads all rows returned by a query into memory. MikroORM's `em.stream()` and `qb.stream()` are unsupported. To process a large table, fetch one page at a time. For the `Note` entity above, use the last ID from the previous page and stop when a page is empty.
+
+```ts
+const page = await reader.find(
+  Note,
+  { id: { $gt: lastId } },
+  { orderBy: { id: 'asc' }, limit: 100, disableIdentityMap: true },
+)
+```
+
+Disabling the identity map keeps the entity manager from retaining earlier pages.
+
+## Wait for a database lock
+
+SQLite allows one writer at a time. If several connections write to the same file, set a busy timeout on each connection that should wait for a lock. This example lets SQLite retry for up to five seconds before returning a busy error. MikroORM runs the hook again after reconnecting.
+
+```ts
+import { CompiledQuery, type DatabaseConnection } from 'kysely'
+
+const orm = new MikroORM({
+  driver: NitroSQLiteDriver,
+  dbName: 'notes.db',
+  entities: [Note],
+  onCreateConnection: async (connection) => {
+    const db = connection as DatabaseConnection
+    await db.executeQuery(CompiledQuery.raw('PRAGMA busy_timeout = 5000'))
+  },
+})
+```
+
 ## Use transactions and manage the schema
 
 SQLite transactions commit a group of writes together or roll them back together. Pass the transaction callback's entity manager to every function that does database work inside the transaction. Pass the nested callback's manager when you use a nested transaction. On Hermes, MikroORM's fallback for `AsyncLocalStorage` does not propagate across `await`.
