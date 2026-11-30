@@ -101,7 +101,7 @@ For iOS, add the SwiftPM opt-in to your Expo app config:
 
 The Expo SDK 58 template already targets iOS 16.4. To set a higher minimum, use Expo's built-in [`ios.deploymentTarget` setting](https://docs.expo.dev/versions/v58.0.0/config/app/#deploymenttarget). Prebuild writes the version into the Xcode app target. The `expo-build-properties` setting also works, but Expo deprecates it in favor of the built-in setting.
 
-Run prebuild on macOS before your first iOS build and after changing the Expo config. Expo generates the `ios` directory if needed and sets up SwiftPM with Expo autolinking. Run prebuild without `--no-install` to complete the SwiftPM setup.
+Run prebuild on macOS before your first iOS build and after changing the Expo config. Expo generates the `ios` directory if needed and sets up SwiftPM with Expo autolinking. The first conversion runs `pod deintegrate`, so install CocoaPods and check that `pod --version` works in the shell where you run prebuild. Run prebuild without `--no-install` to complete the SwiftPM setup.
 
 ```sh
 npx expo prebuild --platform ios
