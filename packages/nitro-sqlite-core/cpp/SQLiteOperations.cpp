@@ -83,10 +83,9 @@ void sqliteRemoveDb(DatabaseConnections& connections, const std::string& dbName,
   connections.drop(dbName, std::filesystem::path(docPath) / dbName, connectionId, otherPath);
 }
 
-void bindStatement(sqlite3_stmt* statement, const SQLiteQueryParams& values) {
-  for (size_t valueIndex = 0; valueIndex < values.size(); valueIndex++) {
-    int sqliteIndex = valueIndex + 1;
-    const auto& optionalValue = values.at(valueIndex);
+namespace {
+
+  void bindValue(sqlite3_stmt* statement, int sqliteIndex, const SQLiteValue& optionalValue) {
     int bindStatus = SQLITE_OK;
 
     if (!optionalValue || std::holds_alternative<NullType>(*optionalValue)) {
@@ -117,9 +116,12 @@ void bindStatement(sqlite3_stmt* statement, const SQLiteQueryParams& values) {
                                           std::to_string(bindStatus) + "): " + sqlite3_errstr(bindStatus));
     }
   }
-}
 
-namespace {
+  void bindStatement(sqlite3_stmt* statement, const SQLiteQueryParams& values) {
+    for (size_t valueIndex = 0; valueIndex < values.size(); valueIndex++) {
+      bindValue(statement, valueIndex + 1, values[valueIndex]);
+    }
+  }
 
   struct SQLiteStatementFinalizer {
     void operator()(sqlite3_stmt* statement) const noexcept {
