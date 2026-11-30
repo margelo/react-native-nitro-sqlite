@@ -38,6 +38,70 @@ export default function registerDrizzleUnitTests() {
     )
   })
 
+  it('rolls back pending migrations and records them once after retry', async () => {
+    const appliedEntries = migrations.journal.entries
+    const nextIndex = Math.max(...appliedEntries.map((entry) => entry.idx)) + 1
+    const nextTimestamp =
+      Math.max(...appliedEntries.map((entry) => entry.when)) + 1
+    const pendingEntries = [
+      {
+        idx: nextIndex,
+        when: nextTimestamp,
+        tag: 'create_probe',
+        breakpoints: true,
+      },
+      {
+        idx: nextIndex + 1,
+        when: nextTimestamp + 1,
+        tag: 'seed_probe',
+        breakpoints: true,
+      },
+    ]
+    const retryKey = `m${String(nextIndex + 1).padStart(4, '0')}`
+    const retry = {
+      journal: { entries: [...appliedEntries, ...pendingEntries] },
+      migrations: {
+        ...migrations.migrations,
+        [`m${String(nextIndex).padStart(4, '0')}`]:
+          "CREATE TABLE migration_probe (id INTEGER PRIMARY KEY);--> statement-breakpoint INSERT INTO users (id, name) VALUES (1, 'Migrated');",
+        [retryKey]: 'INSERT INTO migration_probe (id) VALUES (2);',
+      },
+    }
+    const failed = {
+      ...retry,
+      migrations: {
+        ...retry.migrations,
+        [retryKey]: "INSERT INTO users (id, name) VALUES (1, 'Duplicate');",
+      },
+    }
+    const readHistory = () =>
+      connection.execute(
+        'SELECT created_at FROM __drizzle_migrations ORDER BY created_at',
+      ).results
+
+    const [outcome] = await Promise.allSettled([migrate(db, failed)])
+    expect(outcome?.status).toBe('rejected')
+    expect(
+      connection.execute(
+        "SELECT name FROM sqlite_master WHERE name = 'migration_probe'",
+      ).results,
+    ).toEqual([])
+    expect(await db.select().from(users)).toEqual([])
+    expect(readHistory()).toEqual(
+      appliedEntries.map((entry) => ({ created_at: entry.when })),
+    )
+
+    await Promise.all([migrate(db, retry), migrate(db, retry)])
+
+    expect(
+      connection.execute('SELECT id FROM migration_probe').results,
+    ).toEqual([{ id: 2 }])
+    expect(await db.select().from(users)).toEqual([{ id: 1, name: 'Migrated' }])
+    expect(readHistory()).toEqual(
+      retry.journal.entries.map((entry) => ({ created_at: entry.when })),
+    )
+  })
+
   it('round trips blob views and JSON through native bindings', async () => {
     connection.execute('CREATE TABLE files (content BLOB, metadata BLOB)')
     const files = sqliteTable('files', {
@@ -107,6 +171,29 @@ export default function registerDrizzleUnitTests() {
     })
 
     expect(await db.select().from(users)).toEqual([{ id: 1, name: 'Dave' }])
+  })
+
+  it('continues nested and parent writes after a caught ABORT constraint', async () => {
+    await db.transaction(async (tx) => {
+      await tx.insert(users).values({ id: 1, name: 'Outer' })
+      const [constraint] = await Promise.allSettled([
+        tx.run(sql`INSERT OR ABORT INTO users VALUES (1, 'Duplicate')`),
+      ])
+      expect(constraint?.status).toBe('rejected')
+
+      await tx.transaction(async (nested) => {
+        await nested.transaction(async (deep) => {
+          await deep.insert(users).values({ id: 2, name: 'Child' })
+        })
+      })
+      await tx.insert(users).values({ id: 3, name: 'Parent' })
+    })
+
+    expect(await db.select().from(users).orderBy(users.id)).toEqual([
+      { id: 1, name: 'Outer' },
+      { id: 2, name: 'Child' },
+      { id: 3, name: 'Parent' },
+    ])
   })
 
   it('rolls back when tx.rollback() is called', async () => {
