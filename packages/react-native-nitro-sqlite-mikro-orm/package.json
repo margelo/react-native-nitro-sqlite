@@ -6,7 +6,7 @@
   "react-native": "./src/index.ts",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "files": ["src", "README.md"],
+  "files": ["src", "metro.js", "README.md"],
   "scripts": {
     "test": "node --experimental-test-module-mocks --test tests/*.test.ts",
     "typecheck": "tsc --build",

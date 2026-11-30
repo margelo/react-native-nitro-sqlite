@@ -4,8 +4,8 @@
 
 See the [MikroORM setup guide](https://github.com/margelo/react-native-nitro-sqlite/blob/2b3154ea828bc236c5bf2f6180715c0f2a26f53e/docs/content/docs/integrations/mikro-orm.mdx) for Metro setup, entity discovery, and transactions.
 
-Use MikroORM's `onCreateConnection` to configure the new Kysely connection before its first query. The hook runs again after reconnecting.
+Use MikroORM's `onCreateConnection` to configure each new Kysely connection before its first query. The hook runs again after reconnecting. A replica's own hook overrides the current ORM default.
 
-Pass SQL dumps to `orm.em.getConnection().executeDump(sql)`. SQLite runs the statements in order on one connection and stops on the first error. Include any transaction commands in the dump or run them explicitly on the connection. If an error leaves a transaction open, finish it explicitly.
+Pass SQL dumps to `orm.em.getConnection().executeDump(sql)`. SQLite runs the statements and transaction commands in order on one connection. If a statement fails, the driver stops the import and rolls back any open transaction started by the dump before queued work can run. Earlier commits stay committed. If you opened a transaction yourself, you are responsible for finishing it and for keeping other work off the connection while it is open. If dump rollback fails, reconnect before using the connection again.
 
 Await outstanding queries, dumps, and transactions before calling `orm.close()`. If close reports a busy connection, await the work and retry.
