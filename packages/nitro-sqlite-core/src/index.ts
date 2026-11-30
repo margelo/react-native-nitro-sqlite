@@ -7,6 +7,7 @@ import {
   executeRaw,
   executeRawAsync,
 } from './operations/execute'
+import { executeLazy, executeLazyAsync } from './operations/executeLazy'
 import { prepare } from './operations/prepare'
 import { executeBatch, executeBatchAsync } from './operations/executeBatch'
 
@@ -22,6 +23,8 @@ export const NitroSQLite = {
   transaction,
   execute,
   executeAsync,
+  executeLazy,
+  executeLazyAsync,
   executeRaw,
   executeRawAsync,
   prepare,

@@ -2,6 +2,7 @@ import { HybridNitroSQLite } from '../nitro'
 import SQLiteError from '../SQLiteError'
 import type {
   PreparedStatement,
+  LazyQueryResult,
   QueryResult,
   QueryResultRow,
   SQLiteQueryParams,
@@ -56,6 +57,27 @@ export function prepare(
           nativeStatement
             .executeAsync(params)
             .then((result) => buildJSQueryResult<Row>(result)),
+        ).catch(rejectWithSQLiteError),
+      executeLazy: <Row extends QueryResultRow>(
+        params?: SQLiteQueryParams,
+      ): LazyQueryResult<Row> => {
+        try {
+          return startOperationSync(queueKey, () =>
+            nativeStatement.executeLazy(params),
+          ) as LazyQueryResult<Row>
+        } catch (error) {
+          throw SQLiteError.fromError(error)
+        }
+      },
+      executeLazyAsync: <Row extends QueryResultRow>(
+        params?: SQLiteQueryParams,
+      ): Promise<LazyQueryResult<Row>> =>
+        queueStatementAsync(
+          queueKey,
+          () =>
+            nativeStatement.executeLazyAsync(params) as Promise<
+              LazyQueryResult<Row>
+            >,
         ).catch(rejectWithSQLiteError),
       executeRaw: (params?: SQLiteQueryParams): NativeRawQueryResult => {
         try {

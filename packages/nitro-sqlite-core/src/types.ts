@@ -2,6 +2,10 @@ import type {
   NativeQueryResult,
   NativeRawQueryResult,
 } from './specs/NativeQueryResult'
+import type {
+  LazyQueryRows,
+  NativeLazyQueryResult,
+} from './specs/NativeLazyQueryResult'
 
 /** Options for `open()` and `NitroSQLite.open()`. */
 export interface ConnectionOptions {
@@ -66,6 +70,10 @@ export interface Connection {
   execute: ExecuteQuery
   /** Queue one SQL statement and resolve with its result. */
   executeAsync: ExecuteAsyncQuery
+  /** Execute one statement synchronously with on-demand row conversion. Throws while the connection is busy. */
+  executeLazy: ExecuteLazyQuery
+  /** Queue one statement and resolve with rows that convert on demand. */
+  executeLazyAsync: ExecuteLazyAsyncQuery
   /** Execute one SQL statement synchronously, returning rows as arrays of column values. Throws while the connection is busy. */
   executeRaw: ExecuteRawQuery
   /** Queue one SQL statement and resolve with rows as arrays of column values. */
@@ -205,6 +213,15 @@ export type QueryResultRows<
   item: (idx: number) => Row | undefined
 }
 
+/** Completed query result with typed on-demand rows. The row type does not validate SQL values at runtime. */
+export type LazyQueryResult<Row extends QueryResultRow = QueryResultRow> = Omit<
+  NativeLazyQueryResult,
+  'rows'
+> & {
+  /** Rows that remain available after the statement and connection close. */
+  readonly rows: LazyQueryRows<Row>
+}
+
 /** Execute one SQL statement synchronously and return its typed rows.
  * @param query SQL statement with optional positional placeholders.
  * @param params Values bound to the placeholders.
@@ -222,6 +239,28 @@ export type ExecuteAsyncQuery = <Row extends QueryResultRow = QueryResultRow>(
   query: string,
   params?: SQLiteQueryParams,
 ) => Promise<QueryResult<Row>>
+
+/** Execute a statement synchronously and return a result with on-demand row conversion.
+ * @param query SQL statement with optional positional placeholders.
+ * @param params Values bound to the placeholders.
+ * @throws SQLiteError if the connection is busy or the statement fails.
+ */
+export type ExecuteLazyQuery = <Row extends QueryResultRow = QueryResultRow>(
+  query: string,
+  params?: SQLiteQueryParams,
+) => LazyQueryResult<Row>
+
+/** Queue a statement and resolve with the completed result, whose rows convert on access.
+ * @param query SQL statement with optional positional placeholders.
+ * @param params Values bound to the placeholders.
+ * @throws SQLiteError as a rejected promise if the statement fails.
+ */
+export type ExecuteLazyAsyncQuery = <
+  Row extends QueryResultRow = QueryResultRow,
+>(
+  query: string,
+  params?: SQLiteQueryParams,
+) => Promise<LazyQueryResult<Row>>
 
 /** Execute one SQL statement synchronously and return rows as arrays of column values.
  * Repeated column names are kept, in the order of `columnNames`.
@@ -254,6 +293,20 @@ export interface PreparedStatement {
   execute: ExecutePreparedStatement
   /** Queue execution on a background thread and resolve with the query result. */
   executeAsync: ExecutePreparedStatementAsync
+  /** Execute on the calling thread with new bindings and convert rows on demand.
+   * Throws if the statement is finalized, the connection is closed or busy, or execution fails.
+   * @param params Values bound to the statement's positional placeholders.
+   */
+  executeLazy<Row extends QueryResultRow = QueryResultRow>(
+    params?: SQLiteQueryParams,
+  ): LazyQueryResult<Row>
+  /** Queue execution with new bindings and resolve with rows that convert on access.
+   * Rejects if the statement is finalized, the connection is closed, or execution fails.
+   * @param params Values bound to the statement's positional placeholders.
+   */
+  executeLazyAsync<Row extends QueryResultRow = QueryResultRow>(
+    params?: SQLiteQueryParams,
+  ): Promise<LazyQueryResult<Row>>
   /** Execute on the calling thread like `execute`, returning rows as arrays of column values. */
   executeRaw: ExecuteRawPreparedStatement
   /** Queue execution like `executeAsync` and resolve with rows as arrays of column values. */
@@ -322,6 +375,10 @@ export interface Transaction {
   execute: ExecuteQuery
   /** Execute within this transaction on a background thread. */
   executeAsync: ExecuteAsyncQuery
+  /** Execute within this transaction on the calling thread with on-demand row conversion. */
+  executeLazy: ExecuteLazyQuery
+  /** Execute within this transaction on a background thread with on-demand row conversion. */
+  executeLazyAsync: ExecuteLazyAsyncQuery
   /** Execute within this transaction on the calling thread, returning rows as arrays of column values. */
   executeRaw: ExecuteRawQuery
   /** Execute within this transaction on a background thread, returning rows as arrays of column values. */

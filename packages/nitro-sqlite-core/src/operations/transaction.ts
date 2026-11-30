@@ -4,6 +4,7 @@ import type {
   SQLiteQueryParams,
   QueryResult,
   QueryResultRow,
+  LazyQueryResult,
 } from '../types'
 import {
   executeAsyncNative,
@@ -11,6 +12,7 @@ import {
   executeRawAsyncNative,
   executeRawNative,
 } from './execute'
+import { executeLazyAsyncNative, executeLazyNative } from './executeLazy'
 import type { NativeRawQueryResult } from '../specs/NativeQueryResult'
 import SQLiteError from '../SQLiteError'
 import type { DatabaseQueueKey } from '../DatabaseQueue'
@@ -168,6 +170,18 @@ export const transaction = <Result = void>(
         commit,
         execute: executeOnTransaction,
         executeAsync: executeAsyncOnTransaction,
+        executeLazy: <Row extends QueryResultRow>(
+          query: string,
+          params?: SQLiteQueryParams,
+        ): LazyQueryResult<Row> =>
+          runOnTransaction(() => executeLazyNative<Row>(dbName, query, params)),
+        executeLazyAsync: <Row extends QueryResultRow>(
+          query: string,
+          params?: SQLiteQueryParams,
+        ): Promise<LazyQueryResult<Row>> =>
+          runAsyncOnTransaction(() =>
+            executeLazyAsyncNative<Row>(dbName, query, params),
+          ),
         executeRaw: executeRawOnTransaction,
         executeRawAsync: executeRawAsyncOnTransaction,
         rollback,

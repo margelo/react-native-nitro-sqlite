@@ -10,6 +10,7 @@ import {
 const NARROW_ROWS = 10000
 const WIDE_ROWS = 300000
 const FRACTIONAL_ROWS = 100000
+const LAZY_COMPARISON_ROWS = 100000
 const POINT_READS = 1000
 const CHUNK_SIZE = 1000
 const NARROW_SCHEMA =
@@ -102,6 +103,14 @@ export const readCases: BenchmarkCase[] = [
     label: '10k narrow rows · raw arrays read + access',
     setup: setupNarrowRawRead,
   },
+  ...(['first', 'partial', 'full'] as const).flatMap((access) =>
+    (['eager', 'lazy'] as const).map((mode) => ({
+      id: `read-${mode}-${access}`,
+      label: `100k rows · ${mode} async · ${access} read`,
+      measuredRuns: 10,
+      setup: () => setupRowConversionComparison(mode, access),
+    })),
+  ),
 ]
 
 export function resetLargeDbSchema(db: Connection): void {
@@ -245,6 +254,65 @@ async function setupNarrowRawRead(): Promise<BenchmarkFixture> {
   }
 }
 
+async function setupRowConversionComparison(
+  mode: 'eager' | 'lazy',
+  access: 'first' | 'partial' | 'full',
+): Promise<BenchmarkFixture> {
+  const db = createBenchmarkDatabase(`bench_${mode}_${access}`, NARROW_SCHEMA)
+  try {
+    await seedNarrowRows(db, LAZY_COMPARISON_ROWS)
+    const query = 'SELECT id, name, value FROM Bench ORDER BY id'
+    const consumed = { first: 1, partial: 64, full: LAZY_COMPARISON_ROWS }[
+      access
+    ]
+    const expected = narrowChecksum(consumed)
+    let rowCount = 0
+    let checksum = 0
+    const add = (row: NarrowRow | undefined, index: number) => {
+      assertBenchmark(row?.id === index, 'Unexpected row order')
+      checksum += row.id + row.value + row.name.length
+    }
+
+    return {
+      database: db,
+      run: async () => {
+        checksum = 0
+        const started = performance.now()
+        const { rows } =
+          mode === 'lazy'
+            ? await db.executeLazyAsync<NarrowRow>(query)
+            : await db.executeAsync<NarrowRow>(query)
+        const first = rows.item(0)
+        const firstRowMs = performance.now() - started
+        rowCount = rows.length
+        if (access === 'full') {
+          const all = '_array' in rows ? rows._array : rows.toArray()
+          assertBenchmark(
+            all.length === consumed,
+            'Wrong materialized row count',
+          )
+          for (let i = 0; i < all.length; i++) add(all[i], i)
+        } else {
+          add(first, 0)
+          for (let i = 1; i < consumed; i++) add(rows.item(i), i)
+        }
+        return { firstRowMs }
+      },
+      verify: () => {
+        assertBenchmark(
+          rowCount === LAZY_COMPARISON_ROWS,
+          'Wrong query row count',
+        )
+        assertBenchmark(checksum === expected, 'Wrong row conversion checksum')
+      },
+      dispose: () => disposeBenchmarkDatabase(db),
+    }
+  } catch (error) {
+    disposeBenchmarkDatabase(db)
+    throw error
+  }
+}
+
 async function setupWideRead(asynchronous: boolean): Promise<BenchmarkFixture> {
   const db = open({
     name: asynchronous ? 'benchmark_wide_async' : 'benchmark_wide',
@@ -356,17 +424,20 @@ async function setupFractionalRead(): Promise<BenchmarkFixture> {
   }
 }
 
-async function seedNarrowRows(db: Connection): Promise<void> {
+async function seedNarrowRows(
+  db: Connection,
+  rowCount = NARROW_ROWS,
+): Promise<void> {
   const params: SQLiteQueryParams[] = Array.from(
-    { length: NARROW_ROWS },
+    { length: rowCount },
     (_, i) => [i, `name_${i}`, i],
   )
   await db.executeBatchAsync([{ query: NARROW_INSERT, params }])
 }
 
-function narrowChecksum(): number {
+function narrowChecksum(rowCount = NARROW_ROWS): number {
   let sum = 0
-  for (let i = 0; i < NARROW_ROWS; i++) sum += i * 2 + `name_${i}`.length
+  for (let i = 0; i < rowCount; i++) sum += i * 2 + `name_${i}`.length
   return sum
 }
 

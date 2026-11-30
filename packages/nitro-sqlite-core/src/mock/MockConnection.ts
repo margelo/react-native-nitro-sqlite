@@ -13,6 +13,8 @@ export type MockConnection = Pick<
   | 'delete'
   | 'execute'
   | 'executeAsync'
+  | 'executeLazy'
+  | 'executeLazyAsync'
   | 'executeRaw'
   | 'executeRawAsync'
   | 'executeBatch'

@@ -69,6 +69,8 @@ test('opens a temporary database', () => {
 })
 ```
 
+The mock also supports the [lazy row API](/docs/guides/parameters-and-results#convert-rows-on-demand). It reads rows into JavaScript during execution and exposes them through `rows.item()` and `rows.toArray()`.
+
 ## Share a database between connections
 
 Connections with the same `name` and `location` open the same temporary file. A default connection reserves its name until you close it. Set `connection: 'independent'` to open another handle, and `readOnly: true` to prevent writes. Read-only opens fail if the file does not exist.

@@ -1,4 +1,4 @@
-import { NitroSQLite } from '@example-sqlite/core'
+import { NitroSQLite, open } from '@example-sqlite/core'
 import { expect } from '../../common'
 import { it } from '../../../TestApi'
 import { TEST_DB_NAME } from '../../../db'
@@ -156,5 +156,50 @@ export default function registerExecuteLazyUnitTests() {
     statement.finalize()
     expect(first.rows.item(0)).toEqual({ x: 1 })
     expect(second.rows.item(0)).toEqual({ x: 2 })
+  })
+
+  it('supports managed transactions and leaves the eager result adapter intact', async () => {
+    const result = await testDb.transaction(async (tx) => {
+      const inserted = tx.executeLazy(
+        'INSERT INTO User (id, name) VALUES (?, ?) RETURNING name',
+        [1, 'Ada'],
+      )
+      expect(inserted.rowsAffected).toBe(1)
+      expect(inserted.rows.item(0)).toEqual({ name: 'Ada' })
+      return tx.executeLazyAsync<{ name: string }>('SELECT name FROM User')
+    })
+    expect(result.rows.item(0)?.name).toBe('Ada')
+    expect(result.rows.toArray()[0]).toBe(result.rows.item(0))
+
+    const eager = await testDb.executeAsync('SELECT name FROM User')
+    expect(eager.results).toBe(eager.results)
+    expect(eager.rows._array).toBe(eager.results)
+    expect(eager.rows.item(0)).toBe(eager.rows._array[0])
+    expect(result.rows.toArray()).toEqual(eager.results)
+  })
+
+  it('keeps managed results after independent connections close', async () => {
+    const db = open({ name: TEST_DB_NAME, connection: 'independent' })
+    const statement = db.prepare('SELECT ? AS value')
+    let fromStatement
+    let fromConnection
+    try {
+      fromStatement = await statement.executeLazyAsync([42])
+      fromConnection = db.executeLazy('SELECT ? AS value', [7])
+      expect(db.executeLazy('SELECT 1 WHERE 0').rows.toArray()).toEqual([])
+    } finally {
+      statement.finalize()
+      db.close()
+    }
+    expect(fromStatement.rows.item(0)).toEqual({ value: 42 })
+    expect(fromConnection.rows.item(0)).toEqual({ value: 7 })
+  })
+
+  it('runs name-based lazy queries on a managed connection', async () => {
+    const query = 'SELECT ? AS value'
+    const sync = NitroSQLite.executeLazy(TEST_DB_NAME, query, [1])
+    const async = await NitroSQLite.executeLazyAsync(TEST_DB_NAME, query, [2])
+    expect(sync.rows.item(0)).toEqual({ value: 1 })
+    expect(async.rows.item(0)).toEqual({ value: 2 })
   })
 }

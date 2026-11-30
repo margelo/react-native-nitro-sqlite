@@ -20,6 +20,7 @@ import type { ConnectionOptions, PreparedStatement } from './types'
 import type { MockConnection } from './mock/MockConnection'
 import {
   executeBatch,
+  asLazyQueryResult,
   executePrepared,
   executePreparedRaw,
   executeQuery,
@@ -116,6 +117,10 @@ export function open(options: ConnectionOptions): MockConnection {
       runSync(() => executeQuery(database, query, params)),
     executeAsync: (query, params) =>
       runAsync(() => executeQuery(database, query, params)),
+    executeLazy: (query, params) =>
+      runSync(() => asLazyQueryResult(executeQuery(database, query, params))),
+    executeLazyAsync: (query, params) =>
+      runAsync(() => asLazyQueryResult(executeQuery(database, query, params))),
     executeRaw: (query, params) =>
       runSync(() => executeRawQuery(database, query, params)),
     executeRawAsync: (query, params) =>
@@ -143,6 +148,10 @@ export function open(options: ConnectionOptions): MockConnection {
         },
         execute: (params) => runSync(() => execute(params)),
         executeAsync: (params) => runAsync(() => execute(params), true),
+        executeLazy: (params) =>
+          runSync(() => asLazyQueryResult(execute(params))),
+        executeLazyAsync: (params) =>
+          runAsync(() => asLazyQueryResult(execute(params)), true),
         executeRaw: (params) => runSync(() => executeRaw(params)),
         executeRawAsync: (params) => runAsync(() => executeRaw(params), true),
         finalize: () =>
