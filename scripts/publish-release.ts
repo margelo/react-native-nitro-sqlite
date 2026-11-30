@@ -64,9 +64,8 @@ export async function publishRelease(version: string): Promise<void> {
     const stagedByEarlierAttempt = /previously staged version/.test(stderr)
     if (result.status !== 0 && !stagedByEarlierAttempt)
       throw new Error(`${name}: npm publish failed.`, { cause: result.error })
+    await verifyPublication(name, version, commit)
   }
-  // Verify after publishing every package, so npm's processing delays overlap.
-  for (const name of pending) await verifyPublication(name, version, commit)
 }
 
 if (

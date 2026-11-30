@@ -88,6 +88,18 @@ test('a retry continues when npm still processes a version from the same commit'
   )
 })
 
+test('a staged core version from another commit blocks both companion packages', () => {
+  const result = runPublication({
+    PUBLISH_TEST_CORE_STAGED: '1',
+    PUBLISH_TEST_WRONG_COMMIT: 'react-native-nitro-sqlite',
+  })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /published commit differs/)
+  const published = result.calls.filter((line) => line.startsWith('npm:'))
+  assert.equal(published.length, 1)
+  assert.match(published[0]!, /^npm:react-native-nitro-sqlite:/)
+})
+
 test('other npm publish failures stop before the next package', () => {
   const result = runPublication({ PUBLISH_TEST_CORE_FAILS: '1' })
   assert.notEqual(result.status, 0)
@@ -171,6 +183,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
         "  if (url.endsWith('/latest')) return Response.json({ version: '0.9.0' })",
         "  if (url.endsWith('/1.0.0')) {",
         "    const calls = existsSync(process.env.PUBLISH_TEST_LOG) ? readFileSync(process.env.PUBLISH_TEST_LOG, 'utf8') : ''",
+        "    if (calls.includes('npm:' + name + ':') && name === process.env.PUBLISH_TEST_WRONG_COMMIT) return Response.json({ gitHead: 'another-commit' })",
         "    if (calls.includes('npm:' + name + ':') || (name === 'react-native-nitro-sqlite' && process.env.PUBLISH_TEST_CORE_EXISTS)) return Response.json({ gitHead: process.env.PUBLISH_TEST_COMMIT })",
         "    return new Response('', { status: 404 })",
         '  }',

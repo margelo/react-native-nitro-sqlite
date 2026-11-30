@@ -134,4 +134,375 @@ describe('drizzle', () => {
     ).rejects.toThrow('Rollback')
     expect(await db.select().from(users)).toEqual([{ id: 1, name: 'Dave' }])
   })
+
+  it.each([true, false])(
+    'rejects a sibling before SQL while the active sibling rolls back: %s',
+    async (shouldRollback) => {
+      const db = createDatabase()
+      const started = Promise.withResolvers<void>()
+      const resume = Promise.withResolvers<void>()
+      const sibling = jest.fn(
+        async (nested: Parameters<Parameters<typeof db.transaction>[0]>[0]) => {
+          await nested.insert(users).values({ id: 2, name: 'Overlap' })
+        },
+      )
+
+      await db.transaction(async (tx) => {
+        const first = tx.transaction(async (nested) => {
+          await nested.insert(users).values({ id: 1, name: 'First' })
+          started.resolve()
+          await resume.promise
+          if (shouldRollback) nested.rollback()
+          return 'first result'
+        })
+        await started.promise
+        const second = await Promise.allSettled([tx.transaction(sibling)])
+        resume.resolve()
+        const firstResult = await Promise.allSettled([first])
+
+        expect(second).toEqual([
+          {
+            status: 'rejected',
+            reason: expect.objectContaining({
+              message: expect.stringContaining(
+                'Overlapping nested transactions',
+              ),
+            }),
+          },
+        ])
+        expect(sibling).not.toHaveBeenCalled()
+        expect(firstResult[0]?.status).toBe(
+          shouldRollback ? 'rejected' : 'fulfilled',
+        )
+        await tx.transaction(async (nested) => {
+          await nested.insert(users).values({ id: 3, name: 'Sequential' })
+        })
+      })
+
+      expect(await db.select().from(users).orderBy(users.id)).toEqual([
+        ...(shouldRollback ? [] : [{ id: 1, name: 'First' }]),
+        { id: 3, name: 'Sequential' },
+      ])
+    },
+  )
+
+  it('allows deeper nesting, caught child rollback, and sequential reuse', async () => {
+    const db = createDatabase()
+    const result = await db.transaction(async (tx) => {
+      await tx.insert(users).values({ id: 1, name: 'Outer' })
+      return tx.transaction(async (child) => {
+        await child.insert(users).values({ id: 2, name: 'Child' })
+        await expect(
+          child.transaction(async (grandchild) => {
+            await grandchild.insert(users).values({ id: 3, name: 'Rollback' })
+            await grandchild.transaction(async (greatGrandchild) => {
+              await greatGrandchild
+                .insert(users)
+                .values({ id: 4, name: 'Also rollback' })
+            })
+            grandchild.rollback()
+          }),
+        ).rejects.toThrow('Rollback')
+        return child.transaction(async (grandchild) => {
+          await grandchild.insert(users).values({ id: 5, name: 'Keep' })
+          return 42
+        })
+      })
+    })
+
+    expect(result).toBe(42)
+    expect(await db.select().from(users).orderBy(users.id)).toEqual([
+      { id: 1, name: 'Outer' },
+      { id: 2, name: 'Child' },
+      { id: 5, name: 'Keep' },
+    ])
+  })
+
+  it('rejects ancestor nesting from a child instead of deadlocking', async () => {
+    const db = createDatabase()
+    await db.transaction(async (tx) => {
+      await tx.transaction(async (child) => {
+        await expect(tx.transaction(async () => undefined)).rejects.toThrow(
+          'Overlapping nested transactions',
+        )
+        await child.transaction(async (grandchild) => {
+          await grandchild.insert(users).values({ id: 1, name: 'Keep' })
+        })
+      })
+    })
+    expect(await db.select().from(users)).toEqual([{ id: 1, name: 'Keep' }])
+  })
+
+  it('releases a rolled-back savepoint and preserves the callback error', async () => {
+    const original = createDatabase()
+    const savepoints: string[] = []
+    const db = drizzle(original.$client, {
+      logger: {
+        logQuery(query) {
+          if (query.startsWith('savepoint '))
+            savepoints.push(query.slice('savepoint '.length))
+        },
+      },
+    })
+    const failure = new Error('callback failed')
+    await db.transaction(async (tx) => {
+      await expect(
+        tx.transaction(async (nested) => {
+          await nested.insert(users).values({ id: 1, name: 'Rollback' })
+          throw failure
+        }),
+      ).rejects.toBe(failure)
+      expect(savepoints).toHaveLength(1)
+      await expect(
+        tx.run(sql.raw(`release savepoint ${savepoints[0]}`)),
+      ).rejects.toThrow()
+      await tx.transaction(async (nested) => {
+        await nested.insert(users).values({ id: 2, name: 'Keep' })
+      })
+    })
+    expect(await db.select().from(users)).toEqual([{ id: 2, name: 'Keep' }])
+  })
+
+  it('keeps top-level transactions serialized and independent connection scopes separate', async () => {
+    const db = createDatabase()
+    const otherConnection = open({ name: 'other' }) as NitroSQLiteConnection
+    otherConnection.execute(
+      'CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)',
+    )
+    const other = drizzle(otherConnection)
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    const first = db.transaction(async (tx) =>
+      tx.transaction(async (nested) => {
+        await nested.insert(users).values({ id: 1, name: 'First' })
+        started.resolve()
+        await resume.promise
+      }),
+    )
+    await started.promise
+    const second = db.transaction(async (tx) =>
+      tx.transaction(async (nested) => {
+        await nested.insert(users).values({ id: 2, name: 'Second' })
+      }),
+    )
+    try {
+      await other.transaction(async (tx) =>
+        tx.transaction(async (nested) => {
+          await nested.insert(users).values({ id: 3, name: 'Independent' })
+        }),
+      )
+    } finally {
+      resume.resolve()
+      await Promise.all([first, second])
+    }
+    expect(await db.select().from(users).orderBy(users.id)).toEqual([
+      { id: 1, name: 'First' },
+      { id: 2, name: 'Second' },
+    ])
+    expect(await other.select().from(users)).toEqual([
+      { id: 3, name: 'Independent' },
+    ])
+  })
+
+  it.each([false, true])(
+    'drains an unawaited child before parent teardown, nested parent: %s',
+    async (isNestedParent) => {
+      const db = createDatabase()
+      const started = Promise.withResolvers<void>()
+      const resume = Promise.withResolvers<void>()
+      const lateWrite = Promise.withResolvers<void>()
+      const runParent = async (
+        parent: Parameters<Parameters<typeof db.transaction>[0]>[0],
+      ) => {
+        const child = parent.transaction(async (nested) => {
+          started.resolve()
+          await resume.promise
+          await nested.insert(users).values({ id: 1, name: 'Must roll back' })
+          lateWrite.resolve()
+        })
+        // Deliberately observe rejection without awaiting to exercise incorrect caller usage.
+        child.catch(() => undefined)
+        await started.promise
+      }
+      const transaction = db.transaction(async (tx) => {
+        if (isNestedParent) {
+          await expect(tx.transaction(runParent)).rejects.toThrow(
+            'Await every nested transaction call',
+          )
+          await tx.insert(users).values({ id: 2, name: 'Outer survives' })
+        } else {
+          await runParent(tx)
+        }
+      })
+      const outcome = Promise.allSettled([transaction])
+      await started.promise
+      // Let the parent callback return while its child is still blocked.
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      resume.resolve()
+      const results = await outcome
+      await lateWrite.promise
+      if (isNestedParent) {
+        expect(results[0]?.status).toBe('fulfilled')
+      } else {
+        expect(results).toEqual([
+          {
+            status: 'rejected',
+            reason: expect.objectContaining({
+              message: expect.stringContaining(
+                'Await every nested transaction call',
+              ),
+            }),
+          },
+        ])
+      }
+      expect(await db.select().from(users)).toEqual(
+        isNestedParent ? [{ id: 2, name: 'Outer survives' }] : [],
+      )
+      await db.transaction(async (tx) => {
+        await tx.insert(users).values({ id: 3, name: 'Next transaction' })
+      })
+    },
+  )
+
+  it('rejects nested calls through escaped handles after their callbacks finish', async () => {
+    const db = createDatabase()
+    await db.transaction(async (tx) => {
+      const child = await tx.transaction(async (nested) => nested)
+      await expect(child.transaction(async () => undefined)).rejects.toThrow(
+        'finished transaction handle',
+      )
+      await tx.transaction(async (nested) => {
+        await nested.insert(users).values({ id: 1, name: 'Keep' })
+      })
+    })
+    const escaped = await db.transaction(async (tx) => tx)
+    await expect(escaped.transaction(async () => undefined)).rejects.toThrow(
+      'finished transaction handle',
+    )
+    expect(await db.select().from(users)).toEqual([{ id: 1, name: 'Keep' }])
+  })
+
+  it.each([
+    { failedQuery: 'savepoint sp0', shouldThrow: false },
+    { failedQuery: 'rollback to savepoint sp0', shouldThrow: true },
+    { failedQuery: 'release savepoint sp0', shouldThrow: false },
+    { failedQuery: 'release savepoint sp0', shouldThrow: true },
+  ])(
+    'forces outer rollback after a caught savepoint failure: $failedQuery, callback throws: $shouldThrow',
+    async ({ failedQuery, shouldThrow }) => {
+      const original = createDatabase()
+      const failure = new Error(`Failed ${failedQuery}`)
+      let shouldFail = true
+      const db = drizzle(original.$client, {
+        logger: {
+          logQuery(query) {
+            if (shouldFail && query === failedQuery) {
+              shouldFail = false
+              throw failure
+            }
+          },
+        },
+      })
+      const callbackFailure = new Error('callback failure')
+      await expect(
+        db.transaction(async (tx) => {
+          await tx.insert(users).values({ id: 1, name: 'Outer rollback' })
+          const outcome = await Promise.allSettled([
+            tx.transaction(async (nested) => {
+              await nested
+                .insert(users)
+                .values({ id: 2, name: 'Nested rollback' })
+              if (shouldThrow) throw callbackFailure
+            }),
+          ])
+          const nestedResult = outcome[0]
+          expect(nestedResult?.status).toBe('rejected')
+          if (shouldThrow && nestedResult?.status === 'rejected') {
+            expect(nestedResult.reason.cause).toBeInstanceOf(AggregateError)
+            expect(nestedResult.reason.cause.errors).toEqual([
+              callbackFailure,
+              failure,
+            ])
+          }
+          await expect(tx.transaction(async () => undefined)).rejects.toBe(
+            failure,
+          )
+        }),
+      ).rejects.toThrow(failure.message)
+      expect(await db.select().from(users)).toEqual([])
+      await db.transaction(async (tx) =>
+        tx.transaction(async (nested) => {
+          await nested.insert(users).values({ id: 3, name: 'Next transaction' })
+        }),
+      )
+      expect(await db.select().from(users)).toEqual([
+        { id: 3, name: 'Next transaction' },
+      ])
+    },
+  )
+
+  it('reserves the handle before a query logger can start a sibling', async () => {
+    const original = createDatabase()
+    const attempted = Promise.withResolvers<PromiseSettledResult<unknown>[]>()
+    let reenter: () => void = () => undefined
+    const db = drizzle(original.$client, {
+      logger: {
+        logQuery(query) {
+          if (query === 'savepoint sp0') reenter()
+        },
+      },
+    })
+    await db.transaction(async (tx) => {
+      reenter = () => {
+        Promise.allSettled([
+          tx.transaction(async (nested) => {
+            await nested.insert(users).values({ id: 2, name: 'Overlap' })
+          }),
+        ]).then(attempted.resolve)
+      }
+      await tx.transaction(async (nested) => {
+        await nested.insert(users).values({ id: 1, name: 'Keep' })
+      })
+      expect(await attempted.promise).toEqual([
+        {
+          status: 'rejected',
+          reason: expect.objectContaining({
+            message: expect.stringContaining('Overlapping nested transactions'),
+          }),
+        },
+      ])
+    })
+    expect(await db.select().from(users)).toEqual([{ id: 1, name: 'Keep' }])
+  })
+
+  it('preserves parent and child errors when a throwing parent leaves a child active', async () => {
+    const db = createDatabase()
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    const parentFailure = new Error('parent failure')
+    const childFailure = new Error('child failure')
+    const transaction = db.transaction(async (tx) => {
+      const child = tx.transaction(async (nested) => {
+        started.resolve()
+        await resume.promise
+        await nested.insert(users).values({ id: 1, name: 'Rollback' })
+        throw childFailure
+      })
+      child.catch(() => undefined)
+      await started.promise
+      throw parentFailure
+    })
+    const outcome = Promise.allSettled([transaction])
+    await started.promise
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    resume.resolve()
+    const [result] = await outcome
+    expect(result?.status).toBe('rejected')
+    if (result?.status === 'rejected') {
+      expect(result.reason.cause).toBeInstanceOf(AggregateError)
+      expect(result.reason.cause.errors[0]).toBe(parentFailure)
+      expect(result.reason.cause.errors[1].cause).toBe(childFailure)
+    }
+    expect(await db.select().from(users)).toEqual([])
+  })
 })

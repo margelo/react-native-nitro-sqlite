@@ -112,7 +112,7 @@ await db.insert(users).values({ id: 1, name: 'Ada' }).onConflictDoNothing()
 const rows = await db.select().from(users)
 ```
 
-Calls using the same connection wait for earlier migration calls before checking which migrations are pending. React Strict Mode can replay `useMigrations` without applying the same migration twice. If a migration fails, its transaction rolls back and a later call can retry it.
+Calls using the same connection wait for earlier migration calls before checking which migrations are pending. React Strict Mode can replay `useMigrations` without applying the same migration twice. If a migration fails, its transaction rolls back and a later call can retry it. Unmounting the component or changing the migration bundle leaves earlier migrations queued or running. The hook reports results for its current inputs.
 
 ## Transactions
 
@@ -127,6 +127,32 @@ await db.transaction(async (tx) => {
 })
 ```
 
-A transaction holds the connection until its callback finishes. A query awaited through `db` inside the callback, including a query prepared from `db`, waits for the transaction and never completes. Nested `tx.transaction()` calls use savepoints.
+A transaction holds the connection until its callback finishes. A query awaited through `db` inside the callback, including a query prepared from `db`, waits for the transaction and never completes.
+
+### Nested transactions
+
+SQLite savepoints form a stack inside one transaction. Releasing a savepoint keeps its changes inside the outer transaction. Rolling back to a savepoint undoes every change since that savepoint, including changes from later savepoints. Savepoints cannot isolate callbacks that overlap.
+
+Nested `tx.transaction()` calls use savepoints. Await each nested call before starting another on the same handle, using its parent handle for queries, or returning from the parent callback. To nest further, use the handle supplied to the nested callback:
+
+```ts
+await db.transaction(async (tx) => {
+  await tx.transaction(async (child) => {
+    await child.insert(users).values({ id: 3, name: 'Ada' })
+    await child.transaction(async (grandchild) => {
+      await grandchild.insert(users).values({ id: 4, name: 'Grace' })
+    })
+  })
+  await tx.transaction(async (child) => {
+    await child.insert(users).values({ id: 5, name: 'Linus' })
+  })
+})
+```
+
+Only one nested call can be active on each handle. Overlapping calls, including siblings started with `Promise.all()`, reject before executing SQL or invoking the second callback. Calls are not queued. A nested callback that calls `transaction()` through an ancestor handle also rejects instead of waiting on itself. Use sequential `await` calls for sibling work. Top-level `db.transaction()` calls still wait for earlier transactions on their connection, and separate connections have separate transaction scopes.
+
+Catch a nested callback's rejection in its parent to continue after a rollback. The driver rolls back and releases that savepoint before rejecting. A savepoint setup or cleanup failure forces the outer transaction to roll back, even if you catch the error. When callback failure and cleanup failure occur together, the error's `cause` is an `AggregateError` containing both errors.
+
+If a callback returns or throws with an active nested call, the driver waits for that child to settle, then rejects the parent and rolls back its work. Always await the child yourself. Do not leave transaction promises running after their parent callback finishes, and do not reuse transaction handles after their callbacks finish.
 
 `tx.rollback()` rolls back the transaction and rejects it with a `NitroSQLiteError` whose message is `Rollback`, not Drizzle's `TransactionRollbackError`. The `behavior` option of `db.transaction()` is ignored: transactions start with `BEGIN`. See [transactions](/docs/guides/transactions) for how Nitro SQLite runs them.
