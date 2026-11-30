@@ -158,7 +158,8 @@ export declare class NitroSQLite extends HybridObject {
    * While a handler is set, SQLite's update hook records each inserted, updated, or deleted row.
    * A rollback discards the recorded changes, and so does a statement that throws. Once no
    * transaction is open, the handler receives the recorded changes, asynchronously on the JS thread.
-   * Closing the connection removes the handler.
+   * A replacement handler receives only changes recorded after it was set. Closing the
+   * connection removes the handler.
    * @param dbName Name or ID of an open database connection.
    * @param handler Receives each batch of committed changes. Omit it to stop reporting changes.
    */

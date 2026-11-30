@@ -97,6 +97,8 @@ export function executeAsyncNative<Row extends QueryResultRow = never>(
     return executeAsyncWithRowCallback<Row>(dbName, query, params)
   }
   const rowBatchId = nextRowBatchId()
+  const batches: PendingRowBatches = {}
+  pendingRowBatches.set(rowBatchId, batches)
   let nativeResult: Promise<NativeQueryResult>
   try {
     nativeResult = HybridNitroSQLite.executeAsync(
@@ -107,25 +109,28 @@ export function executeAsyncNative<Row extends QueryResultRow = never>(
       rowBatchId,
     )
   } catch (error) {
+    pendingRowBatches.delete(rowBatchId)
     return Promise.reject(SQLiteError.fromError(error))
   }
   return nativeResult.then(
-    (result) => buildResultAfterRowBatches<Row>(result, rowBatchId),
+    (result) => buildResultAfterRowBatches<Row>(result, rowBatchId, batches),
     (error: unknown) => {
-      leadingRowBatches.delete(rowBatchId)
+      pendingRowBatches.delete(rowBatchId)
       return rejectWithSQLiteError(error)
     },
   )
 }
 
-// Leading row batches of async queries in flight, by row batch ID. One handler, set on the first
-// query, receives every batch, so a query passes a number to native code instead of a new callback.
-const leadingRowBatches = new Map<number, QueryResultRow[]>()
-// Results that settled before all of their row batches arrived, by row batch ID.
-const rowBatchWaiters = new Map<
-  number,
-  { batchedRowCount: number; resume: () => void }
->()
+type PendingRowBatches = {
+  rows?: QueryResultRow[]
+  waiter?: {
+    batchedRowCount: number
+    resume: (rows: QueryResultRow[]) => void
+  }
+}
+
+// Only active queries can receive batches. A native callback already posted to JS can outlive its query.
+const pendingRowBatches = new Map<number, PendingRowBatches>()
 // Older native builds have no handler and get a callback per query instead.
 const hasRowBatchHandler =
   typeof HybridNitroSQLite.setRowBatchHandler === 'function'
@@ -134,13 +139,16 @@ let lastRowBatchId = 0
 function nextRowBatchId(): number {
   if (lastRowBatchId === 0) {
     HybridNitroSQLite.setRowBatchHandler((rowBatchId, rows) => {
-      const leadingRows = appendRows(leadingRowBatches.get(rowBatchId), rows)
-      leadingRowBatches.set(rowBatchId, leadingRows)
-      const waiter = rowBatchWaiters.get(rowBatchId)
-      if (waiter === undefined) return
-      if (leadingRows.length < waiter.batchedRowCount) return
-      rowBatchWaiters.delete(rowBatchId)
-      waiter.resume()
+      const batches = pendingRowBatches.get(rowBatchId)
+      if (batches === undefined) return
+      batches.rows = appendRows(batches.rows, rows)
+      if (
+        batches.waiter &&
+        batches.rows.length >= batches.waiter.batchedRowCount
+      ) {
+        pendingRowBatches.delete(rowBatchId)
+        batches.waiter.resume(batches.rows)
+      }
     })
   }
   lastRowBatchId++
@@ -152,28 +160,27 @@ function nextRowBatchId(): number {
 function buildResultAfterRowBatches<Row extends QueryResultRow>(
   result: NativeQueryResult,
   rowBatchId: number,
+  batches: PendingRowBatches,
 ): QueryResult<Row> | Promise<QueryResult<Row>> {
   const batchedRowCount = result.batchedRowCount ?? 0
-  const receivedRowCount = leadingRowBatches.get(rowBatchId)?.length ?? 0
+  const receivedRowCount = batches.rows?.length ?? 0
   if (receivedRowCount >= batchedRowCount) {
-    return buildJSQueryResult<Row>(result, takeLeadingRows<Row>(rowBatchId))
+    pendingRowBatches.delete(rowBatchId)
+    return buildJSQueryResult<Row>(result, batches.rows as Row[] | undefined)
   }
 
-  return new Promise((resolve) => {
-    rowBatchWaiters.set(rowBatchId, {
+  return new Promise((resolve, reject) => {
+    batches.waiter = {
       batchedRowCount,
-      resume: () =>
-        resolve(
-          buildJSQueryResult<Row>(result, takeLeadingRows<Row>(rowBatchId)),
-        ),
-    })
+      resume: (rows) => {
+        try {
+          resolve(buildJSQueryResult<Row>(result, rows as Row[]))
+        } catch (error) {
+          reject(error)
+        }
+      },
+    }
   })
-}
-
-function takeLeadingRows<Row>(rowBatchId: number): Row[] | undefined {
-  const rows = leadingRowBatches.get(rowBatchId)
-  if (rows !== undefined) leadingRowBatches.delete(rowBatchId)
-  return rows as Row[] | undefined
 }
 
 function executeAsyncWithRowCallback<Row extends QueryResultRow>(

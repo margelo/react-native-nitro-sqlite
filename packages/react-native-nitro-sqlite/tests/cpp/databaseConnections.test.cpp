@@ -357,6 +357,17 @@ int main() {
     changes->setChangeHandler(std::nullopt);
     executeTracked(changes, "DELETE FROM note WHERE id = 5");
     expect(batches.size() == 3 && changes->pendingChanges.empty(), "removing the handler must stop recording");
+
+    changes->setChangeHandler([&](std::vector<SQLiteChange> batch) { batches.push_back(std::move(batch)); });
+    executeTracked(changes, "BEGIN");
+    executeTracked(changes, "INSERT INTO note VALUES (7)");
+    changes->setChangeHandler(std::nullopt);
+    changes->setChangeHandler([&](std::vector<SQLiteChange> batch) { batches.push_back(std::move(batch)); });
+    expectThrows([&]() { executeTracked(changes, "INSERT INTO note VALUES (9), (7)"); }, "a duplicate key must fail");
+    executeTracked(changes, "INSERT INTO note VALUES (10)");
+    executeTracked(changes, "COMMIT");
+    expect(batches.size() == 4 && rowIds(3) == std::vector<sqlite3_int64>{10},
+           "a replacement handler must only receive changes it recorded, and discard its failed statements");
     registry.close("changes.sqlite");
 
     registry.closeAll();
