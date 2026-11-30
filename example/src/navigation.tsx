@@ -1,19 +1,9 @@
 import { StaticParamList } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
-import { HomeScreen } from './screens/HomeScreen'
-import { UnitTestScreen } from './screens/UnitTestScreen'
-import { BenchmarkScreen } from './screens/BenchmarkScreen'
-import { SqlConsoleScreen } from './screens/SqlConsoleScreen'
-import { MigrationTestScreen } from './screens/MigrationTestScreen'
+import { rootScreens } from './rootScreens'
 
 export const RootStack = createNativeStackNavigator({
-  screens: {
-    'NitroSQLite Example': HomeScreen,
-    'Unit Tests': UnitTestScreen,
-    'Benchmarks': BenchmarkScreen,
-    'SQL Console': SqlConsoleScreen,
-    'Database Migration': MigrationTestScreen,
-  },
+  screens: rootScreens,
 })
 
 type RootStackParamList = StaticParamList<typeof RootStack>
