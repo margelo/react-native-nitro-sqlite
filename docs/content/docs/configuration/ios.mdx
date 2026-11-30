@@ -57,6 +57,8 @@ The value accepts only `-DNAME` and `-DNAME=VALUE` definitions, separated by spa
 
 ## Vector search
 
+Use bundled SQLite for vector search. Apple's system SQLite does not support the automatic extension registration that sqlite-vec uses.
+
 Install `react-native-nitro-sqlite-vec`, then refresh the Swift packages from your app directory:
 
 ```sh
