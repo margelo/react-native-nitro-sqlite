@@ -31,6 +31,8 @@ The group container takes precedence over the database location setting. An inva
 
 ## Build settings
 
+The Nitro V1 prerelease requires iOS 16.0 or later. Set the minimum deployment version for every build configuration of the app target in Xcode, then run `npx react-native spm` from your app directory. React Native regenerates the autolinking package using the lowest value across those configurations. Changing the Xcode setting without regenerating can leave the package on the old minimum.
+
 Swift Package Manager reads the SQLite build settings when it resolves Nitro SQLite's package, and it caches the result. Changed environment variables are picked up automatically, but changes to [`package.json` settings](/docs/configuration) or Expo’s generated `ios/Podfile.properties.json` require a refresh. After changing them, delete `~/Library/Caches/org.swift.swiftpm/manifests` and rebuild.
 
 ## Bundled or system SQLite

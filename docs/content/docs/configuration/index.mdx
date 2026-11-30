@@ -3,7 +3,7 @@ title: Configuration
 description: Shared SQLite settings in package.json.
 ---
 
-Add the options you want to change to your app's `package.json`. These are the defaults for bundled SQLite on iOS, Android, macOS, and visionOS:
+Add the options you want to change to your app's `package.json`. These are the defaults for bundled SQLite:
 
 ```json
 {
@@ -15,7 +15,7 @@ Add the options you want to change to your app's `package.json`. These are the d
 }
 ```
 
-All values are booleans. Rebuild your app after changes. On iOS, Swift Package Manager caches the package manifest that reads these settings, so delete `~/Library/Caches/org.swift.swiftpm/manifests` before rebuilding. On macOS, install Pods again first.
+All values are booleans. On iOS with the Nitro V1 prerelease, delete `~/Library/Caches/org.swift.swiftpm/manifests` before rebuilding so Swift Package Manager reads the new settings. On macOS and visionOS with Nitro SQLite 10.x, install Pods again before rebuilding.
 
 ## Thread safety
 
