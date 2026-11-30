@@ -5,6 +5,7 @@
     "parameters-and-results",
     "node-test-mock",
     "prepared-statements",
+    "paged-queries",
     "transactions",
     "change-listeners",
     "batch-operations",

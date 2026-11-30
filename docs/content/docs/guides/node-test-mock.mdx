@@ -3,7 +3,7 @@ title: Test SQLite in Node
 description: Test shared SQLite connections, statements, and transactions in Node.
 ---
 
-Both host packages export a Node mock. Use `react-native-nitro-sqlite/mock` for React Native or `nitro-sqlite/mock` for NitroUI. Neither entry point initializes the native runtime. See [supported platforms](/docs/supported-platforms) for native host requirements. Install `better-sqlite3` as a development dependency in your test project. The mock creates databases in a temporary directory and supports queries, atomic batches, prepared statements, and callback transactions. Separate connections share committed data and can keep consistent read snapshots under [WAL](/docs/guides/multiple-connections).
+Both host packages export a Node mock. Use `react-native-nitro-sqlite/mock` for React Native or `nitro-sqlite/mock` for NitroUI. Neither entry point initializes the native runtime. See [supported platforms](/docs/supported-platforms) for native host requirements. Install `better-sqlite3` as a development dependency in your test project. The mock creates databases in a temporary directory and supports queries, atomic batches, prepared statements, and callback transactions. Separate connections share committed data and can keep consistent read snapshots under [WAL](/docs/guides/multiple-connections). Run [paged query](/docs/guides/paged-queries) tests in a native app.
 
 ## Set up Jest
 

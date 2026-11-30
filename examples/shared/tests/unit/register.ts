@@ -13,6 +13,7 @@ import registerQueryResultUnitTests from './specs/operations/queryResults.spec'
 import registerTransactionUnitTests from './specs/operations/transaction.spec'
 import registerExecuteBatchUnitTests from './specs/operations/executeBatch.spec'
 import registerPreparedStatementUnitTests from './specs/operations/preparedStatement.spec'
+import registerCursorUnitTests from './specs/operations/cursor.spec'
 import registerTypeORMUnitTestsSpecs from './specs/typeorm.spec'
 import registerDatabaseQueueUnitTests from './specs/DatabaseQueue.spec'
 import registerSqliteVecUnitTestsSpecs from './specs/sqlite-vec.spec'
@@ -41,6 +42,7 @@ export function registerUnitTestsForEnvironment(
     'operations/preparedStatement.spec.ts',
     registerPreparedStatementUnitTests,
   )
+  describe('operations/cursor.spec.ts', registerCursorUnitTests)
   describe('DatabaseQueue.spec.ts', registerDatabaseQueueUnitTests)
   describe('Connections.spec.ts', registerConnectionUnitTests)
   describe('benchmarkDatabase.spec.ts', registerBenchmarkDatabaseUnitTests)

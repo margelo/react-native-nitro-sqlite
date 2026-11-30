@@ -14,6 +14,7 @@ import type {
 import type { PreparedStatement } from './PreparedStatement.nitro'
 
 export * from '#nitro/NitroSQLite'
+import type { NitroSQLiteCursor } from './NitroSQLiteCursor.nitro'
 
 /** Native database operations exposed through `NitroSQLite.native`.
  * These calls bypass the managed connection queue. Coordinate them with any
@@ -216,6 +217,23 @@ export declare class NitroSQLite extends HybridObject {
    * @returns A native statement with synchronous and asynchronous execution methods.
    */
   prepare(dbName: string, query: string): PreparedStatement
+  /** Prepare a cursor on a private read-only connection to the source's main database file.
+   * The cursor can outlive its source, and blocks file deletion while open.
+   * @param dbName Name or ID of an open source connection.
+   * @param query One read-only SQL query that returns rows, with optional positional placeholders.
+   * @param pageSize Maximum rows per page, from 1 to 4096.
+   * @param params Values bound to the placeholders before the first read.
+   * @param encryptionKey The source database's key for a licensed SEE build, if encrypted.
+   * @returns A cursor that starts reading when its first page is requested.
+   * @throws If the source is closed, SQLite is not thread-safe, or the query cannot be prepared or bound.
+   */
+  openCursor(
+    dbName: string,
+    query: string,
+    pageSize: number,
+    params?: SQLiteQueryParams,
+    encryptionKey?: string,
+  ): Promise<NitroSQLiteCursor>
   /** Execute commands in one exclusive transaction on the calling thread.
    * An empty batch throws; a failed command rolls back the batch.
    * @param dbName Name of an open database.
