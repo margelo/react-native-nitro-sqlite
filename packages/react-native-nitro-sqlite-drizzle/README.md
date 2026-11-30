@@ -5,7 +5,7 @@
 ## Installation
 
 ```bash
-npm install react-native-nitro-sqlite react-native-nitro-sqlite-drizzle drizzle-orm
+npm install react-native-nitro-sqlite@nitro-v1 react-native-nitro-sqlite-drizzle@nitro-v1 drizzle-orm
 ```
 
 ## Usage

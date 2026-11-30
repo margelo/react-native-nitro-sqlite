@@ -1,3 +1,4 @@
+import reservedFlags from './reserved-flags.json'
 import type { NitroSQLitePluginOptions } from './types'
 
 /** @internal Validate JavaScript/JSON options before registering any native mods. */
@@ -56,27 +57,7 @@ export function mergeFlags(
 }
 
 // These belong to the native library's package.json configuration or its ABI.
-const reserved = new Set([
-  'SQLITE_THREADSAFE',
-  'THREADSAFE',
-  'SQLITE_CORE',
-  'SQLITE_VEC_STATIC',
-  'SQLITE_ENABLE_RTREE',
-  'SQLITE_ENABLE_BATCH_ATOMIC_WRITE',
-  'HAVE_FDATASYNC',
-  'HAVE_FULLFSYNC',
-  'SQLITE_DQS',
-  'SQLITE_DEFAULT_MEMSTATUS',
-  'SQLITE_DEFAULT_WAL_SYNCHRONOUS',
-  'SQLITE_LIKE_DOESNT_MATCH_BLOBS',
-  'SQLITE_MAX_EXPR_DEPTH',
-  'SQLITE_OMIT_DEPRECATED',
-  'SQLITE_OMIT_PROGRESS_CALLBACK',
-  'SQLITE_OMIT_SHARED_CACHE',
-  'SQLITE_USE_ALLOCA',
-  'SQLITE_OMIT_MUTEX',
-  'SQLITE_OMIT_AUTOINIT',
-])
+const reserved = new Set(reservedFlags)
 
 function flags(input: unknown, prefix: string, field: string): string[] {
   if (input === undefined) return []

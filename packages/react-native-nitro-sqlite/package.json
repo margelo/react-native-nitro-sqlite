@@ -55,6 +55,7 @@
     "RNNitroSQLite.podspec",
     "app.plugin.js",
     "plugin/build",
+    "plugin/src/reserved-flags.json",
     "!plugin/build/*.tsbuildinfo",
     "!lib/typescript/example",
     "!android/build",

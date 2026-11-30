@@ -5,7 +5,7 @@ description: Configure optional native SQLite features during Expo prebuild and 
 
 SQLite compiles optional modules into the native library. FTS5 adds full-text indexes, while sqlite-vec adds vector search. Changing these modules requires a native rebuild; a JavaScript update cannot enable them.
 
-Nitro SQLite requires React Native 0.88 or later and works through autolinking without any plugin. Use an Expo SDK that meets this React Native requirement. The config plugin transforms are tested with SDK 55 to 58, but that does not establish native compatibility with their bundled React Native versions. To change native settings, add the config plugins that ship with the library. Use a development build or a production build, because Expo Go does not contain Nitro SQLite.
+Use Expo SDK 58 for the Nitro V1 prerelease. Its native runtime requires React Native 0.88 or newer and uses Swift Package Manager on iOS. Nitro SQLite autolinks without a config plugin. Add the plugins to change SQLite settings during prebuild. The repository tests these prebuild transformations on Expo SDKs 55 through 58. Run your app in a development or production build because Expo Go does not include Nitro SQLite.
 
 ## Configure SQLite
 
@@ -42,7 +42,7 @@ Shared settings such as `threadSafe`, `performanceMode`, and `enableRTree` still
 Install the companion package and add its plugin:
 
 ```sh
-npx expo install react-native-nitro-sqlite-vec
+npx expo install react-native-nitro-sqlite-vec@nitro-v1
 ```
 
 ```json
@@ -56,7 +56,7 @@ npx expo install react-native-nitro-sqlite-vec
 }
 ```
 
-The `react-native-nitro-sqlite-vec` plugin enables vector search on iOS and Android. Installing the package without adding its plugin does not enable vector search. See [vector search](/docs/integrations/vector-search) for queries.
+The `react-native-nitro-sqlite-vec` plugin enables vector search on iOS and Android. On Android, add the plugin to enable the native extension. On iOS, Swift Package Manager links the extension when the companion package is installed and autolinked. See [vector search](/docs/integrations/vector-search) for queries.
 
 ## Add compile definitions
 
@@ -75,6 +75,8 @@ Each entry must define a `SQLITE_` or `HAVE_` macro with an integer or unquoted 
 
 ## Use Apple's system SQLite
 
+Keep bundled SQLite if your iOS app uses sqlite-vec. Apple's system SQLite does not support the extension's automatic registration.
+
 Set `ios.useSystemSqlite` to `true` to link the iOS library with Apple's SQLite instead of the bundled version:
 
 ```json
@@ -89,20 +91,17 @@ The SQLite version and available modules then depend on the operating system. Pl
 
 ## Generate and rebuild
 
-Run prebuild after changing configuration, then rebuild:
+Run `npx expo prebuild` after changing the configuration. On Android, rebuild with `npx expo run:android`.
 
-```sh
-npx expo prebuild
-npx expo run:ios
-# or
-npx expo run:android
-```
+On iOS, if prebuild changed the SQLite options in `ios/Podfile.properties.json`, delete `~/Library/Caches/org.swift.swiftpm/manifests` before rebuilding. SwiftPM caches the settings for both SQLite packages. See [iOS build settings](/docs/configuration/ios#build-settings).
+
+For a generated iOS project that uses CocoaPods, run `npx react-native spm add --deintegrate` once. For an existing SwiftPM project, run `npx react-native spm` to refresh its packages. Then rebuild with `npx expo run:ios`.
 
 Repeated prebuilds merge flags and App Groups without duplicates. To remove a plugin entry or a previously generated setting, regenerate the native directories with a clean prebuild. A clean prebuild deletes those directories, so move any manual native changes into config plugins first.
 
 EAS Build runs these plugins when it generates native directories. If you commit `ios` or `android`, regenerate and commit the native changes yourself before building.
 
-Manual configuration remains supported. The plugin merges additional flags and preserves unrelated properties and entitlements. When a manual value conflicts with a requested option, remove the conflicting value or make it match. Pod-install environment switches such as `NITRO_SQLITE_VEC=1` and `NITRO_SQLITE_USE_PHONE_VERSION=1` must agree with the plugin settings. See [iOS configuration](/docs/configuration/ios) and [Android configuration](/docs/configuration/android) for manual setup.
+Manual configuration remains supported. The plugin merges additional flags and preserves unrelated properties and entitlements. When a manual value conflicts with a requested option, remove the conflicting value or make it match. Build environment switches such as `NITRO_SQLITE_VEC=1` and `NITRO_SQLITE_USE_PHONE_VERSION=1` must agree with the plugin settings. See [iOS configuration](/docs/configuration/ios) and [Android configuration](/docs/configuration/android) for manual setup.
 
 The repository's [Expo example](https://github.com/margelo/react-native-nitro-sqlite/tree/main/example/expo) uses both plugins and checks FTS5, an extra compile definition, and sqlite-vec at runtime.
 

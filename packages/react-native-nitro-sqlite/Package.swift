@@ -8,7 +8,7 @@ let package = Package(
   platforms: [.iOS(.v16)]
 )
 
-// SwiftPM caches the evaluated manifest by its contents and environment, not by the package.json it reads.
+// SwiftPM does not invalidate its manifest cache when app configuration files change.
 // After changing nitroSQLite settings, delete ~/Library/Caches/org.swift.swiftpm/manifests and rebuild.
 let sqlite = SQLiteBuildOptions.resolve()
 
@@ -47,7 +47,8 @@ struct SQLiteBuildOptions {
     let performanceMode =
       readEnvironmentFlag("NITRO_SQLITE_PERFORMANCE_MODE") ?? readConfigFlag(config, "performanceMode") ?? true
     let enableRTree = readConfigFlag(config, "enableRTree") ?? true
-    let useSystemSQLite = Context.environment["NITRO_SQLITE_USE_PHONE_VERSION"] == "1"
+    let properties = readExpoProperties()
+    let useSystemSQLite = shouldUseSystemSQLite(properties)
 
     var defines: [(name: String, value: String?)] = [("SQLITE_THREADSAFE", threadSafe ? "1" : "0")]
     // SQLite checks whether this macro is defined, so disabling RTree must omit it.
@@ -76,7 +77,9 @@ struct SQLiteBuildOptions {
     defines.removeAll {
       customNames.contains($0.name) || ($0.name == "SQLITE_THREADSAFE" && customNames.contains("THREADSAFE"))
     }
-    return SQLiteBuildOptions(defines: defines + customDefines, useSystemSQLite: useSystemSQLite)
+    defines += customDefines
+    defines += readExpoDefines(properties, customDefines: customDefines, useSystemSQLite: useSystemSQLite)
+    return SQLiteBuildOptions(defines: defines, useSystemSQLite: useSystemSQLite)
   }
 }
 
@@ -102,24 +105,96 @@ struct AppPackage: Decodable {
   var nitroSQLite: [String: ConfigValue]?
 }
 
-/// Reads `nitroSQLite` from the nearest package.json above this package, which is the app's.
-/// React Native links this package through `<app>/ios/build/generated/autolinking/libs/RNNitroSQLite`.
-func readAppConfig() -> [String: ConfigValue] {
+func findAppDirectory() -> URL? {
   var directory = URL(fileURLWithPath: Context.packageDirectory).deletingLastPathComponent()
   while directory.path != "/" {
-    let packageJson = directory.appendingPathComponent("package.json")
-    if let data = FileManager.default.contents(atPath: packageJson.path) {
-      do {
-        return try JSONDecoder().decode(AppPackage.self, from: data).nitroSQLite ?? [:]
-      } catch DecodingError.typeMismatch(_, let context) where context.codingPath.count == 1 {
-        fatalError("nitroSQLite in package.json must be an object")
-      } catch {
-        fatalError("Failed to read \(packageJson.path): \(error)")
-      }
+    if FileManager.default.fileExists(atPath: directory.appendingPathComponent("package.json").path) {
+      return directory
     }
     directory.deleteLastPathComponent()
   }
-  return [:]
+  return nil
+}
+
+/// Reads `nitroSQLite` from the nearest package.json above this package, which is the app's.
+/// React Native links this package through `<app>/ios/build/generated/autolinking/libs/RNNitroSQLite`.
+func readAppConfig() -> [String: ConfigValue] {
+  guard let packageJson = findAppDirectory()?.appendingPathComponent("package.json") else {
+    return [:]
+  }
+  do {
+    return try JSONDecoder().decode(AppPackage.self, from: Data(contentsOf: packageJson)).nitroSQLite ?? [:]
+  } catch DecodingError.typeMismatch(_, let context) where context.codingPath.count == 1 {
+    fatalError("nitroSQLite in package.json must be an object")
+  } catch {
+    fatalError("Failed to read \(packageJson.path): \(error)")
+  }
+}
+
+// Expo prebuild writes these properties even when React Native builds the project with SwiftPM.
+func readExpoProperties() -> [String: ConfigValue] {
+  guard let file = findAppDirectory()?.appendingPathComponent("ios/Podfile.properties.json"),
+    FileManager.default.fileExists(atPath: file.path)
+  else {
+    return [:]
+  }
+  do {
+    return try JSONDecoder().decode([String: ConfigValue].self, from: Data(contentsOf: file))
+  } catch {
+    fatalError("Failed to read \(file.path): \(error)")
+  }
+}
+
+func shouldUseSystemSQLite(_ properties: [String: ConfigValue]) -> Bool {
+  let key = "nitroSqlite.useSystemSqlite"
+  let environment = Context.environment["NITRO_SQLITE_USE_PHONE_VERSION"]
+  guard let property = properties[key] else { return environment == "1" }
+  guard case .string(let value) = property, value == "true" || value == "false" else {
+    fatalError("\(key) in Podfile.properties.json must be true or false")
+  }
+  if let environment, (environment == "1") != (value == "true") {
+    fatalError("NITRO_SQLITE_USE_PHONE_VERSION conflicts with \(key) in Podfile.properties.json")
+  }
+  return value == "true"
+}
+
+func readExpoDefines(
+  _ properties: [String: ConfigValue], customDefines: [(name: String, value: String?)], useSystemSQLite: Bool
+) -> [(name: String, value: String?)] {
+  guard let property = properties["nitroSqlite.flags"] else { return [] }
+  guard case .string(let flags) = property else { fatalError("nitroSqlite.flags must be a string") }
+  let entries = flags.split(whereSeparator: \.isWhitespace)
+  guard !entries.isEmpty else { return [] }
+  if useSystemSQLite { fatalError("nitroSqlite.flags cannot configure Apple's system SQLite") }
+
+  let policy = URL(fileURLWithPath: Context.packageDirectory).appendingPathComponent("plugin/src/reserved-flags.json")
+  let reserved: Set<String>
+  do {
+    reserved = try JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: policy))
+  } catch {
+    fatalError("Failed to read \(policy.path): \(error)")
+  }
+  var definitions: [String: String] = [:]
+  for flag in entries {
+    guard flag.wholeMatch(of: /(?:SQLITE_|HAVE_)[A-Z0-9_]+=(-?[0-9]+|[A-Z_][A-Z0-9_]*)/) != nil else {
+      fatalError("Invalid nitroSqlite.flags definition: \(flag)")
+    }
+    let parts = flag.split(separator: "=", maxSplits: 1)
+    let name = String(parts[0])
+    let value = String(parts[1])
+    if let previous = definitions[name], previous != value {
+      fatalError("Conflicting nitroSqlite.flags definitions for \(name)")
+    }
+    if reserved.contains(name) {
+      fatalError("\(name) is reserved by Nitro SQLite's native configuration")
+    }
+    let custom = customDefines.filter { $0.name == name }
+    if custom.contains(where: { ($0.value ?? "1") != value }) {
+      fatalError("nitroSqlite.flags conflicts with iosSqliteFlags for \(name)")
+    }
+    if custom.isEmpty { definitions[name] = value }
+  }
+  return definitions.sorted(by: { $0.key < $1.key }).map { ($0.key, $0.value) }
 }
 
 func readConfigFlag(_ config: [String: ConfigValue], _ name: String) -> Bool? {

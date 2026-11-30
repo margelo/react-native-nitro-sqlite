@@ -7,7 +7,7 @@ Opt-in [sqlite-vec](https://github.com/asg017/sqlite-vec) support for [`react-na
 Install both this package and `react-native-nitro-sqlite`, then enable it in the native build.
 
 ```bash
-npm install react-native-nitro-sqlite react-native-nitro-sqlite-vec
+npm install react-native-nitro-sqlite@nitro-v1 react-native-nitro-sqlite-vec@nitro-v1
 ```
 
 - **iOS:** refresh the Swift packages from your app directory:

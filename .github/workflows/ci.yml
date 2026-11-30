@@ -140,9 +140,6 @@ jobs:
       - name: Test C++ database lifecycle and SQLite symbols
         if: steps.select.outputs.cpp_tests == 'true'
         run: bash scripts/test-cpp.sh
-      - name: Test SQLite Swift package configuration
-        if: steps.select.outputs.ios == 'true'
-        run: node --test scripts/sqlite-package-config.test.ts
       - name: Check documentation
         if: steps.select.outputs.docs == 'true'
         run: |
@@ -203,6 +200,23 @@ jobs:
     with:
       full: ${{ inputs.full || github.event_name == 'schedule' }}
       configuration: ${{ needs.checks.outputs.android_configuration == 'true' }}
+
+  swiftpm:
+    name: SQLite Swift package configuration
+    needs: checks
+    if: needs.checks.outputs.ios == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test SQLite Swift package configuration
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+        run: node --test scripts/sqlite-package-config.test.ts
 
   ios:
     name: iOS

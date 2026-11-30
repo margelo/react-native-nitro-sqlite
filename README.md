@@ -21,7 +21,7 @@ If you use a coding agent, give it the [NitroSQLite skill](https://github.com/ma
 Requires React Native 0.88 or newer and Nitro V1. iOS builds use Swift Package Manager and require Xcode with Swift 6.4 or newer.
 
 ```sh
-npm install react-native-nitro-sqlite react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101
+npm install react-native-nitro-sqlite@nitro-v1 react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101
 npx react-native spm
 ```
 
