@@ -112,7 +112,7 @@ await db.insert(users).values({ id: 1, name: 'Ada' }).onConflictDoNothing()
 const rows = await db.select().from(users)
 ```
 
-Calls using the same connection wait for earlier migration calls before checking which migrations are pending. React Strict Mode can replay `useMigrations` without applying the same migration twice. If a migration fails, its transaction rolls back and a later call can retry it.
+Calls using the same connection wait for earlier migration calls before checking which migrations are pending. React Strict Mode can replay `useMigrations` without applying the same migration twice. If a migration fails, its transaction rolls back and a later call can retry it. Unmounting the component or changing the migration bundle leaves earlier migrations queued or running. The hook reports results for its current inputs.
 
 ## Transactions
 
