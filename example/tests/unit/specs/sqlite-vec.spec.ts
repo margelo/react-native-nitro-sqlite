@@ -2,6 +2,12 @@ import { describe, it, beforeEach, afterAll } from '@tests/TestApi'
 import { expect, isNitroSQLiteError } from '@tests/unit/common'
 import { open } from 'react-native-nitro-sqlite'
 import type { NitroSQLiteConnection } from 'react-native-nitro-sqlite'
+import {
+  createVectorTable,
+  isVecAvailable,
+  knnSearch,
+  vecVersion,
+} from 'react-native-nitro-sqlite-vec'
 
 type Param = string | number | null
 type Row = Record<string, unknown>
@@ -51,6 +57,36 @@ export default function registerSqliteVecUnitTests() {
       expect(typeof version).toBe('string')
       expect(version.length > 0).toBe(true)
       expect(version.startsWith('v')).toBe(true)
+    })
+
+    it('finds the nearest vectors in a custom column using the public helpers', () => {
+      expect(isVecAvailable(db)).toBe(true)
+      expect(vecVersion(db)).toBe(val<string>('SELECT vec_version() AS value'))
+
+      createVectorTable(db, 'vec_public_helpers', {
+        dimensions: 2,
+        column: 'coordinates',
+      })
+      db.executeBatch([
+        {
+          query:
+            'INSERT INTO vec_public_helpers(rowid, coordinates) VALUES (?, ?)',
+          params: [
+            [1, '[6, 8]'],
+            [2, '[3, 4]'],
+            [3, '[0, 0]'],
+          ],
+        },
+      ])
+
+      expect(
+        knnSearch(db, 'vec_public_helpers', [0, 0], 2, {
+          column: 'coordinates',
+        }),
+      ).toEqual([
+        { rowid: 3, distance: 0 },
+        { rowid: 2, distance: 5 },
+      ])
     })
 
     it('vec_debug() returns a non-empty build string', () => {
