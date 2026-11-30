@@ -491,6 +491,75 @@ test('rolls back a failed dump before queued work acquires the connection', asyn
   }
 })
 
+for (const previous of ['ON', 'OFF']) {
+  for (const { name, sql, expectedIds } of [
+    {
+      name: 'without a transaction',
+      sql: 'INSERT INTO note VALUES (2); SELECT * FROM missing;',
+      expectedIds: [1, 2],
+    },
+    {
+      name: 'with an unfinished transaction',
+      sql: 'BEGIN; INSERT INTO note VALUES (2); SELECT 99 AS dump_checkpoint;',
+      expectedIds: [1],
+    },
+    {
+      name: 'with a failed transaction',
+      sql: 'BEGIN; INSERT INTO note VALUES (2); SELECT * FROM missing; COMMIT;',
+      expectedIds: [1],
+    },
+    {
+      name: 'after a committed transaction',
+      sql: 'BEGIN; INSERT INTO note VALUES (2); COMMIT; SELECT * FROM missing;',
+      expectedIds: [1, 2],
+    },
+  ]) {
+    test(`restores foreign_keys ${previous} after a rejected dump ${name} before queued work`, async () => {
+      const orm = createOrm('dump-foreign-keys.db')
+      const connection = orm.em.getConnection()
+      const started = Promise.withResolvers<void>()
+      const resume = Promise.withResolvers<void>()
+      let queued: Promise<unknown> | undefined
+      try {
+        await orm.schema.create()
+        await connection.execute(
+          'CREATE TABLE entry (note_id INTEGER REFERENCES note(id))',
+        )
+        await connection.execute('INSERT INTO note VALUES (1)')
+        await connection.execute(`PRAGMA foreign_keys = ${previous}`)
+        beforeExecute = (sql) => {
+          if (!sql.includes('missing') && !sql.includes('dump_checkpoint'))
+            return
+          started.resolve()
+          return resume.promise
+        }
+        const rejected = assert.rejects(
+          connection.executeDump(
+            `PRAGMA foreign_keys = ${previous === 'ON' ? 'OFF' : 'ON'}; ${sql}`,
+          ),
+          /no such table: missing|unfinished transaction/,
+        )
+        await Promise.race([started.promise, rejected])
+        const insert = connection.execute('INSERT INTO entry VALUES (404)')
+        queued =
+          previous === 'ON'
+            ? assert.rejects(insert, /FOREIGN KEY constraint failed/)
+            : assert.doesNotReject(insert)
+        resume.resolve()
+        await Promise.all([rejected, queued])
+        assert.deepEqual(
+          await connection.execute('SELECT id FROM note ORDER BY id'),
+          expectedIds.map((id) => ({ id })),
+        )
+      } finally {
+        resume.resolve()
+        await Promise.allSettled([queued])
+        await orm.close()
+      }
+    })
+  }
+}
+
 for (const start of ['BEGIN', 'SAVEPOINT unfinished']) {
   test(`rejects an unfinished ${start} and rolls it back before queued work`, async () => {
     const name = 'unfinished-dump.db'
