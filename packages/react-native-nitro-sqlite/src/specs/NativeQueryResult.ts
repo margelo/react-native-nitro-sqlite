@@ -23,6 +23,11 @@ export interface NativeQueryResult {
   /** Rows keyed by result column names. */
   readonly results: NativeQueryRows
 
+  /** Number of leading rows that `executeAsync` sent in row batches before settling. `results`
+   * then holds only the rows after them. Undefined when no rows were sent in batches.
+   */
+  readonly batchedRowCount?: number
+
   /** Column metadata keyed by result column name, when available. */
   readonly metadata?: Record<string, QueryColumnMetadata>
 
@@ -32,6 +37,23 @@ export interface NativeQueryResult {
    * An omitted count is treated as zero. Batch tracking requires an updated native build.
    */
   readonly rowBatchCount?: number
+}
+
+/** Result rows as arrays of column values, in column order. */
+export type NativeRawQueryRows = SQLiteValue[][]
+
+/** Native result of one SQL statement, with rows as arrays of column values. */
+export interface NativeRawQueryResult {
+  /** SQLite's latest row change count. For a read-only query it may reflect an earlier write. */
+  readonly rowsAffected: number
+  /** Last insert row ID for this connection. It may refer to an earlier statement. */
+  readonly insertId?: number
+
+  /** Result column names in column order. Repeated names are kept. */
+  readonly columnNames: string[]
+
+  /** Rows as arrays of column values, in the order of `columnNames`. */
+  readonly rows: NativeRawQueryRows
 }
 
 // TODO: Investigate why this cannot be represented in Nitro

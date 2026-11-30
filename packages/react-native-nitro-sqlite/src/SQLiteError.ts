@@ -1,4 +1,4 @@
-const SQLITE_ERROR_NAME = 'NitroSQLiteError' as const
+const SQLITE_ERROR_NAME = 'SQLiteError' as const
 const NATIVE_EXCEPTION_PREFIX = '[NativeNitroSQLiteException]['
 
 /**

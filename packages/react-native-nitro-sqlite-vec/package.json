@@ -11,9 +11,10 @@
     "!**/__tests__",
     "cpp",
     "RNNitroSqliteVec.podspec",
-    "Package.swift",
+    "app.plugin.js",
     "react-native.config.js",
-    "README.md"
+    "README.md",
+    "Package.swift"
   ],
   "scripts": {
     "test": "jest",
@@ -43,7 +44,13 @@
     "access": "public"
   },
   "peerDependencies": {
-    "react-native-nitro-sqlite": ">=11.0.0-0"
+    "react-native-nitro-sqlite": ">=11.0.0-0",
+    "expo": ">=55.0.0"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "react-native-nitro-sqlite": "11.0.0-nitro-v1.0",

@@ -23,6 +23,12 @@ const deprecatedExports = [
 ]
 
 const requiredExports = {
+  'react-native-nitro-sqlite/plugin': [
+    'default',
+    'NitroSQLitePluginOptions',
+    'NitroSQLiteIOSOptions',
+    'SQLiteFlags',
+  ],
   'react-native-nitro-sqlite': [
     'open',
     'NitroSQLite',
@@ -37,6 +43,9 @@ const requiredExports = {
     'NativePreparedStatement',
     'NativeQueryResult',
     'NativeQueryRows',
+    'NativeRawQueryResult',
+    'NitroSQLiteRawQueryResult',
+    'NitroSQLiteRawQueryRows',
     'QueryResultRows',
     'QueryColumnMetadata',
     'TypeOrmConnection',
@@ -59,6 +68,18 @@ const requiredExports = {
     'isVecAvailable',
     'createVectorTable',
     'knnSearch',
+  ],
+  'react-native-nitro-sqlite-drizzle': [
+    'drizzle',
+    'migrate',
+    'useMigrations',
+    'MigrationConfig',
+    'MigrationState',
+    'NitroSQLiteDatabase',
+    'NitroSQLiteSessionOptions',
+    'NitroSQLiteSession',
+    'NitroSQLiteTransaction',
+    'NitroSQLitePreparedQuery',
   ],
 }
 
@@ -84,6 +105,8 @@ const requiredMembers = {
       'transaction',
       'execute',
       'executeAsync',
+      'executeRaw',
+      'executeRawAsync',
       'executeBatch',
       'executeBatchAsync',
     ],

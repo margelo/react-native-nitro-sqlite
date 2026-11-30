@@ -2,10 +2,15 @@ import { Android, iOS, type HybridObject } from 'react-native-nitro-modules'
 import type {
   BatchQueryCommand,
   BatchQueryResult,
+  DatabaseChange,
   FileLoadResult,
   SQLiteQueryParams,
 } from '../types'
-import type { NativeQueryResult, NativeQueryRows } from './NativeQueryResult'
+import type {
+  NativeQueryResult,
+  NativeQueryRows,
+  NativeRawQueryResult,
+} from './NativeQueryResult'
 import type { PreparedStatement } from './PreparedStatement.nitro'
 
 export * from '#nitro/NitroSQLite'
@@ -123,16 +128,66 @@ export declare class NitroSQLite extends HybridObject {
    * @param params Positional values bound to SQL placeholders.
    * @param onRows Receives leading rows in batches, in order, while SQLite still reads the rest, so
    * JavaScript can convert a batch while the next one is read. Batched rows are not repeated in the
-   * result's `results`, which then holds only the rows after the last batch.
-   * @returns A promise of the native query result. Row callbacks may still be queued when it
-   * resolves. Wait for `rowBatchCount` callbacks before combining their rows with `results`.
+   * result's `results`, which then holds only the rows after the last batch. The promise can settle
+   * before the last batches arrive, so wait until `batchedRowCount` rows have arrived.
+   * @param rowBatchId Without `onRows`, sends the same batches to the handler set with
+   * `setRowBatchHandler`, tagged with this ID. Unlike `onRows`, no function crosses to native code
+   * for each query.
+   * @returns A promise of the native query result.
    */
   executeAsync(
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
     onRows?: (rows: NativeQueryRows) => void,
+    rowBatchId?: number,
   ): Promise<NativeQueryResult>
+  /** Set the function that receives row batches for `executeAsync` calls made with a `rowBatchId`.
+   * The managed API sets it on its first async query and relies on it, so replacing it leaves managed
+   * async queries with batched rows waiting for rows that never arrive.
+   * @param handler Receives the query's row batch ID and its next batch of leading rows, in order.
+   * Batches can arrive after the query's promise settles; its `batchedRowCount` says how many rows
+   * to expect. A query's next batch is posted to the JS thread only after the handler has returned
+   * for the previous one, so frames and other JavaScript work can run between batches. If the query
+   * fails, batches that were not posted yet are dropped.
+   */
+  setRowBatchHandler(
+    handler: (rowBatchId: number, rows: NativeQueryRows) => void,
+  ): void
+  /** Report committed row changes on a connection, or stop reporting them.
+   * While a handler is set, SQLite's update hook records each inserted, updated, or deleted row.
+   * A rollback discards the recorded changes, and so does a statement that throws. Once no
+   * transaction is open, the handler receives the recorded changes, asynchronously on the JS thread.
+   * Closing the connection removes the handler.
+   * @param dbName Name or ID of an open database connection.
+   * @param handler Receives each batch of committed changes. Omit it to stop reporting changes.
+   */
+  setChangeHandler(
+    dbName: string,
+    handler?: (changes: DatabaseChange[]) => void,
+  ): void
+  /** Execute one SQL statement synchronously on the calling thread, returning rows as arrays of column values.
+   * @param dbName Name of an open database.
+   * @param query SQL statement with optional positional placeholders.
+   * @param params Positional values bound to SQL placeholders.
+   * @returns Column names, rows as value arrays, affected row count, and insert ID.
+   */
+  executeRaw(
+    dbName: string,
+    query: string,
+    params?: SQLiteQueryParams,
+  ): NativeRawQueryResult
+  /** Execute one SQL statement on a background thread, returning rows as arrays of column values.
+   * @param dbName Name of an open database.
+   * @param query SQL statement with optional positional placeholders.
+   * @param params Positional values bound to SQL placeholders.
+   * @returns A promise of the native raw query result.
+   */
+  executeRawAsync(
+    dbName: string,
+    query: string,
+    params?: SQLiteQueryParams,
+  ): Promise<NativeRawQueryResult>
   /** Prepare one SQL statement on an open native connection for repeated execution.
    * Finalize the returned statement before closing its connection.
    * @param dbName Name or ID of an open database connection.

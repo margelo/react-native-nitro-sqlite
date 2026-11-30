@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 
 const script = fileURLToPath(new URL('./publish-release.ts', import.meta.url))
 
-test('publishing validates both packages and publishers before publishing in dependency order', () => {
+test('publishing validates all packages and publishers before publishing in dependency order', () => {
   const result = runPublication()
   assert.equal(result.status, 0, result.stderr)
   const publish = result.calls.findIndex((line) => line.startsWith('npm:'))
@@ -39,11 +39,12 @@ test('publishing validates both packages and publishers before publishing in dep
     [
       'npm:react-native-nitro-sqlite:publish --access public --provenance --tag latest --workspaces=false',
       'npm:react-native-nitro-sqlite-vec:publish --access public --provenance --tag latest --workspaces=false',
+      'npm:react-native-nitro-sqlite-drizzle:publish --access public --provenance --tag latest --workspaces=false',
     ],
   )
 })
 
-test('validation failure prevents publishing either package', () => {
+test('validation failure prevents publishing any package', () => {
   const result = runPublication({ PUBLISH_TEST_FAIL_VALIDATION: '1' })
   assert.notEqual(result.status, 0)
   assert.equal(
@@ -52,7 +53,7 @@ test('validation failure prevents publishing either package', () => {
   )
 })
 
-test('second trusted publisher failure prevents publishing either package', () => {
+test('second trusted publisher failure prevents publishing any package', () => {
   const result = runPublication({ PUBLISH_TEST_FAIL_OIDC: '1' })
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /OIDC exchange failed/)
@@ -66,8 +67,32 @@ test('retry skips a package already published from the selected commit', () => {
   const result = runPublication({ PUBLISH_TEST_CORE_EXISTS: '1' })
   assert.equal(result.status, 0, result.stderr)
   const published = result.calls.filter((line) => line.startsWith('npm:'))
-  assert.equal(published.length, 1)
+  assert.equal(published.length, 2)
   assert.match(published[0]!, /^npm:react-native-nitro-sqlite-vec:/)
+  assert.match(published[1]!, /^npm:react-native-nitro-sqlite-drizzle:/)
+})
+
+test('a retry continues when npm still processes a version from the same commit', () => {
+  const result = runPublication({ PUBLISH_TEST_CORE_STAGED: '1' })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stderr, /previously staged version/)
+  assert.deepEqual(
+    result.calls
+      .filter((line) => line.startsWith('npm:'))
+      .map((line) => line.split(':')[1]),
+    [
+      'react-native-nitro-sqlite',
+      'react-native-nitro-sqlite-vec',
+      'react-native-nitro-sqlite-drizzle',
+    ],
+  )
+})
+
+test('other npm publish failures stop before the next package', () => {
+  const result = runPublication({ PUBLISH_TEST_CORE_FAILS: '1' })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /react-native-nitro-sqlite: npm publish failed/)
+  assert.equal(result.calls.filter((line) => line.startsWith('npm:')).length, 1)
 })
 
 function runPublication(extraEnv: Record<string, string> = {}) {
@@ -84,6 +109,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
       'example',
       'packages/react-native-nitro-sqlite',
       'packages/react-native-nitro-sqlite-vec',
+      'packages/react-native-nitro-sqlite-drizzle',
     ]) {
       mkdirSync(join(project, path), { recursive: true })
       writeFileSync(
@@ -94,6 +120,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
           dependencies: {
             'react-native-nitro-sqlite': '1.0.0',
             'react-native-nitro-sqlite-vec': '1.0.0',
+            'react-native-nitro-sqlite-drizzle': '1.0.0',
           },
         }),
       )
@@ -118,6 +145,12 @@ function runPublication(extraEnv: Record<string, string> = {}) {
           'if [ "' +
             command +
             '" = "bun" ] && [ "$(basename "$PWD")" = "react-native-nitro-sqlite-vec" ] && [ "$*" = "run typecheck" ] && [ "$PUBLISH_TEST_FAIL_VALIDATION" = "1" ]; then exit 1; fi',
+          'if [ "' +
+            command +
+            '" = "npm" ] && [ "$(basename "$PWD")" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_STAGED" ]; then echo "npm error 409 Conflict - Cannot publish over previously staged version \\"1.0.0\\"." >&2; exit 1; fi',
+          'if [ "' +
+            command +
+            '" = "npm" ] && [ "$(basename "$PWD")" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_FAILS" ]; then echo "npm error 403 Forbidden" >&2; exit 1; fi',
         ].join('\n'),
         { mode: 0o755 },
       )
@@ -129,7 +162,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
         'globalThis.fetch = async (input) => {',
         '  const url = String(input)',
         "  if (url.startsWith('https://oidc.example.invalid')) return Response.json({ value: 'fixture-identity' })",
-        "  const name = url.includes('react-native-nitro-sqlite-vec') ? 'react-native-nitro-sqlite-vec' : 'react-native-nitro-sqlite'",
+        "  const name = ['react-native-nitro-sqlite-vec', 'react-native-nitro-sqlite-drizzle'].find((addon) => url.includes(addon)) ?? 'react-native-nitro-sqlite'",
         "  if (url.includes('/token/exchange/')) {",
         "    appendFileSync(process.env.PUBLISH_TEST_LOG, 'trusted:' + name + '\\n')",
         "    if (name.endsWith('-vec') && process.env.PUBLISH_TEST_FAIL_OIDC) return new Response('', { status: 403 })",

@@ -3,6 +3,7 @@
 #include "SQLiteDatabaseConnections.hpp"
 #include "sqlite/sqlite3.h"
 #include <RNNitroSQLite/NativeQueryResult.hpp>
+#include <RNNitroSQLite/NativeRawQueryResult.hpp>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -26,10 +27,14 @@ public:
 
   /** Reset and execute with new bindings. Throws after finalization or connection closure. */
   NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params);
+  /** Reset and execute with new bindings, returning rows as arrays of column values. */
+  NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryParams>& params);
   /** Release the native statement. Repeated calls are safe. */
   void finalize();
   /** Check whether the native statement has been released. */
   bool isFinalized() const;
+  /** The connection this statement was prepared on. */
+  const SQLiteConnectionPtr& connection() const noexcept;
   /** Report this object's native memory size to the Nitro runtime. */
   size_t getExternalMemorySize() const noexcept;
 
@@ -37,6 +42,9 @@ private:
   struct State;
 
   explicit SQLitePreparedStatement(std::shared_ptr<State> state);
+
+  template <typename Execute>
+  auto executeBound(const std::optional<SQLiteQueryParams>& params, Execute&& execute);
 
   std::shared_ptr<State> _state;
 
@@ -59,6 +67,10 @@ void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& al
  */
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
                                 const std::optional<SQLiteQueryParams>& params, const SQLiteRowBatchHandler& onRows = nullptr);
+
+/** Execute one statement, returning rows as arrays of column values. */
+NativeRawQueryResult sqliteExecuteRaw(const SQLiteConnectionPtr& connection, const std::string& query,
+                                      const std::optional<SQLiteQueryParams>& params);
 
 SQLiteOperationResult sqliteExecuteCommand(const SQLiteConnectionPtr& connection, const std::string& query,
                                            const std::optional<SQLiteQueryParams>& params = std::nullopt);

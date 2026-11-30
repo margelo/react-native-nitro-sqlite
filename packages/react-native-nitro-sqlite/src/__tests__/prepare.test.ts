@@ -9,7 +9,7 @@ import {
 import type { PreparedStatement } from '../specs/PreparedStatement.nitro'
 import { prepare } from '../operations/prepare'
 import { open } from '../operations/session'
-import { nativeResult } from './testUtils'
+import { nativeRawResult, nativeResult } from './testUtils'
 
 const dbName = 'prepare-test'
 const query = 'SELECT ? AS value'
@@ -34,6 +34,8 @@ function mockStatement(): PreparedStatement {
     },
     execute: jest.fn(() => nativeResult([{ value: 7 }])),
     executeAsync: jest.fn(async () => nativeResult([{ value: 8 }])),
+    executeRaw: jest.fn(() => nativeRawResult(['value'], [[9]])),
+    executeRawAsync: jest.fn(async () => nativeRawResult(['value'], [[10]])),
     finalize: jest.fn(() => {
       finalized = true
     }),
@@ -94,6 +96,56 @@ it('keeps synchronous calls from overtaking an asynchronous execution', async ()
   statement.finalize()
 })
 
+it('submits several executions before waiting for native results', async () => {
+  const native = mockStatement()
+  let finishFirst: (() => void) | undefined
+  jest.mocked(native.executeAsync).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finishFirst = () => resolve(nativeResult([{ value: 1 }]))
+      }),
+  )
+  jest.mocked(HybridNitroSQLite.prepare).mockReturnValue(native)
+  const statement = prepare(dbName, query)
+
+  const first = statement.executeAsync([1])
+  const second = statement.executeAsync([2])
+  const raw = statement.executeRawAsync([3])
+  expect(native.executeAsync).toHaveBeenCalledTimes(2)
+  expect(native.executeRawAsync).toHaveBeenCalledTimes(1)
+
+  finishFirst!()
+  await Promise.all([first, second, raw])
+  statement.finalize()
+})
+
+it('runs raw executions through the statement queue', async () => {
+  const native = mockStatement()
+  jest.mocked(HybridNitroSQLite.prepare).mockReturnValue(native)
+  const statement = prepare(dbName, query)
+
+  expect(statement.executeRaw([9]).rows).toEqual([[9]])
+  const pending = statement.executeRawAsync([10])
+  expect(() => statement.executeRaw()).toThrow('busy with another operation')
+  await expect(pending).resolves.toMatchObject({
+    columnNames: ['value'],
+    rows: [[10]],
+  })
+  expect(native.executeRaw).toHaveBeenCalledWith([9])
+  expect(native.executeRawAsync).toHaveBeenCalledWith([10])
+
+  jest.mocked(native.executeRaw).mockImplementationOnce(() => {
+    throw new Error('raw failed')
+  })
+  expect(() => statement.executeRaw()).toThrow('raw failed')
+  jest.mocked(native.executeRawAsync).mockRejectedValueOnce('async raw failed')
+  await expect(statement.executeRawAsync()).rejects.toMatchObject({
+    name: 'SQLiteError',
+    message: 'async raw failed',
+  })
+  statement.finalize()
+})
+
 it('converts preparation and execution errors', async () => {
   jest.mocked(HybridNitroSQLite.prepare).mockImplementationOnce(() => {
     throw new Error('prepare failed')
@@ -111,7 +163,7 @@ it('converts preparation and execution errors', async () => {
 
   jest.mocked(native.executeAsync).mockRejectedValueOnce('async failed')
   await expect(statement.executeAsync()).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
     message: 'async failed',
   })
   await expect(statement.executeAsync()).resolves.toMatchObject({

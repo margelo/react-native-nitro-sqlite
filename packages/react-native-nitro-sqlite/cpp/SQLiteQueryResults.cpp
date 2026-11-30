@@ -9,7 +9,6 @@ namespace margelo::nitro::rnnitrosqlite {
 
 namespace {
   std::string_view readText(sqlite3_stmt* statement, int columnIndex);
-  SQLiteValue readNativeColumn(sqlite3_stmt* statement, int columnIndex);
 } // namespace
 
 SQLiteQueryResults::SQLiteQueryResults() : data(std::make_shared<const SQLiteQueryResultData>()) {}
@@ -37,7 +36,7 @@ void SQLiteQueryResultBuilder::appendRow(sqlite3_stmt* statement) {
     SQLiteQueryResultRow row;
     row.reserve(_columnNames.size());
     for (size_t columnIndex = 0; columnIndex < _columnNames.size(); columnIndex++) {
-      row.push_back(readNativeColumn(statement, static_cast<int>(columnIndex)));
+      row.push_back(readSQLiteResultColumn(statement, static_cast<int>(columnIndex)));
     }
     native->rows.push_back(std::move(row));
     _rowCount++;
@@ -73,7 +72,7 @@ void SQLiteQueryResultBuilder::appendRow(sqlite3_stmt* statement) {
         break;
       }
       case SQLITE_BLOB:
-        appendPatch(columnIndex, readNativeColumn(statement, index));
+        appendPatch(columnIndex, readSQLiteResultColumn(statement, index));
         break;
       case SQLITE_NULL:
       default:
@@ -115,24 +114,25 @@ namespace {
     return {text, static_cast<size_t>(sqlite3_column_bytes(statement, columnIndex))};
   }
 
-  SQLiteValue readNativeColumn(sqlite3_stmt* statement, int columnIndex) {
-    switch (sqlite3_column_type(statement, columnIndex)) {
-      case SQLITE_INTEGER:
-      case SQLITE_FLOAT:
-        return sqlite3_column_double(statement, columnIndex);
-      case SQLITE_TEXT:
-        return std::string(readText(statement, columnIndex));
-      case SQLITE_BLOB: {
-        const int size = sqlite3_column_bytes(statement, columnIndex);
-        const auto* bytes = reinterpret_cast<const uint8_t*>(sqlite3_column_blob(statement, columnIndex));
-        return size > 0 ? ArrayBuffer::copy(bytes, static_cast<size_t>(size)) : ArrayBuffer::allocate(0);
-      }
-      case SQLITE_NULL:
-      default:
-        return NullType::null;
-    }
-  }
 } // namespace
+
+SQLiteValue readSQLiteResultColumn(sqlite3_stmt* statement, int columnIndex) {
+  switch (sqlite3_column_type(statement, columnIndex)) {
+    case SQLITE_INTEGER:
+    case SQLITE_FLOAT:
+      return sqlite3_column_double(statement, columnIndex);
+    case SQLITE_TEXT:
+      return std::string(readText(statement, columnIndex));
+    case SQLITE_BLOB: {
+      const int size = sqlite3_column_bytes(statement, columnIndex);
+      const auto* bytes = reinterpret_cast<const uint8_t*>(sqlite3_column_blob(statement, columnIndex));
+      return size > 0 ? ArrayBuffer::copy(bytes, static_cast<size_t>(size)) : ArrayBuffer::allocate(0);
+    }
+    case SQLITE_NULL:
+    default:
+      return NullType::null;
+  }
+}
 
 } // namespace margelo::nitro::rnnitrosqlite
 
