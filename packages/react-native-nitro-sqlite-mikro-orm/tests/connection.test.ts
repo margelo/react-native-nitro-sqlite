@@ -66,6 +66,65 @@ afterEach(() => {
   resetAllDatabases()
 })
 
+for (const pauseAt of ['hook', 'handoff']) {
+  test(`rejects close during first-query ${pauseAt} and lets queued callers finish`, async (t) => {
+    const name = `initialization-${pauseAt}.db`
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    const pause = async () => {
+      started.resolve()
+      await resume.promise
+    }
+    const orm = new MikroORM({
+      driver: NitroSQLiteDriver,
+      dbName: name,
+      entities: [Note],
+      onCreateConnection: pauseAt === 'hook' ? pause : undefined,
+    })
+    const connection = orm.em.getConnection()
+    if (pauseAt === 'handoff') {
+      const createDialect = connection.createKyselyDialect.bind(connection)
+      t.mock.method(connection, 'createKyselyDialect', (options) => {
+        const dialect = createDialect(options)
+        const createDriver = dialect.createDriver.bind(dialect)
+        dialect.createDriver = () => {
+          const driver = createDriver()
+          const initialize = driver.init.bind(driver)
+          driver.init = async (options) => {
+            await initialize(options)
+            await pause()
+          }
+          return driver
+        }
+        return dialect
+      })
+    }
+    const client = connection.getClient()
+    const queries = [
+      client.executeQuery(CompiledQuery.raw('select 42 as value')),
+      client.executeQuery(CompiledQuery.raw('select 73 as value')),
+    ]
+    const result = Promise.all(queries)
+    // Attach before attempting close so the regression cannot cause an unhandled rejection.
+    void result.catch(() => {})
+    try {
+      await started.promise
+      const closing = assert.rejects(connection.close(), /busy/)
+      resume.resolve()
+      await closing
+      assert.deepEqual((await result).map((query) => query.rows), [
+        [{ value: 42 }],
+        [{ value: 73 }],
+      ])
+    } finally {
+      resume.resolve()
+      await Promise.allSettled(queries)
+      await orm.close()
+    }
+    open({ name }).delete()
+  })
+}
+
 test('awaits the Kysely connection hook once per handle and runs it again after reconnect', async () => {
   let hookCalls = 0
   const orm = new MikroORM({
