@@ -3,6 +3,7 @@
 #include "sqlite/sqlite3.h"
 #include <cctype>
 #include <list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -11,11 +12,26 @@
 namespace margelo::nitro::rnnitrosqlite {
 
 /** Least recently used prepared statements of one connection, keyed by SQL text.
- * Callers hold the connection's mutex. Cached statements are always reset with cleared bindings.
+ * Callers hold the connection's mutex. Only statements available for reuse count toward capacity.
  */
 class SQLiteStatementCache final {
+  struct Entry;
+  using Entries = std::list<Entry>;
+
 public:
   static constexpr size_t kCapacity = 32;
+
+  /** Keeps a cache hit's list position until the caller returns the statement or clears the cache. */
+  class Checkout final {
+  public:
+    Checkout() = default;
+    Checkout(const Checkout&) = delete;
+    Checkout& operator=(const Checkout&) = delete;
+
+  private:
+    friend class SQLiteStatementCache;
+    std::optional<Entries::iterator> _entry;
+  };
 
   SQLiteStatementCache() = default;
   ~SQLiteStatementCache() {
@@ -39,44 +55,73 @@ public:
     return false;
   }
 
-  /** Remove and return the statement cached for @p sql, or nullptr if there is none. */
-  sqlite3_stmt* take(const std::string& sql) {
+  /** Borrow the idle statement for @p sql, or return nullptr on a miss.
+   * Keep @p checkout alive until the statement is returned with put() or the cache is cleared.
+   */
+  sqlite3_stmt* take(const std::string& sql, Checkout& checkout) {
     const auto found = _index.find(sql);
-    if (found == _index.end()) {
+    if (found == _index.end() || found->second->checkout != nullptr) {
       return nullptr;
     }
-    sqlite3_stmt* statement = found->second->second;
-    _entries.erase(found->second);
-    _index.erase(found);
-    return statement;
+    const auto entry = found->second;
+    checkout._entry = entry;
+    entry->checkout = &checkout;
+    _checkedOut.splice(_checkedOut.begin(), _entries, entry);
+    return std::exchange(entry->statement, nullptr);
   }
 
-  /** Cache a reset statement for @p sql, finalizing the least recently used one when full. */
-  void put(const std::string& sql, sqlite3_stmt* statement) {
-    if (const auto found = _index.find(sql); found != _index.end()) {
-      sqlite3_finalize(statement);
-      return;
+  /** Return a reset statement with cleared bindings, reusing its entry on a cache hit.
+   * The first statement returned for @p sql wins if executions overlap.
+   */
+  void put(const std::string& sql, sqlite3_stmt* statement, Checkout& checkout) {
+    auto position = checkout._entry;
+    if (!position) {
+      if (const auto found = _index.find(sql); found != _index.end()) {
+        if (found->second->checkout == nullptr) {
+          sqlite3_finalize(statement);
+          return;
+        }
+        position = found->second;
+      }
     }
     if (_entries.size() == kCapacity) {
-      sqlite3_finalize(_entries.back().second);
-      _index.erase(_entries.back().first);
+      sqlite3_finalize(_entries.back().statement);
+      _index.erase(_entries.back().sql);
       _entries.pop_back();
     }
-    _entries.emplace_front(sql, statement);
-    _index.emplace(_entries.front().first, _entries.begin());
+    if (position) {
+      auto& entry = **position;
+      entry.checkout->_entry.reset();
+      entry.checkout = nullptr;
+      entry.statement = statement;
+      _entries.splice(_entries.begin(), _checkedOut, *position);
+      return;
+    }
+    _entries.emplace_front(Entry{sql, statement, nullptr});
+    _index.emplace(_entries.front().sql, _entries.begin());
   }
 
-  /** Finalize every cached statement. Call before closing the connection. */
+  /** Finalize idle statements and invalidate checkouts before the connection closes.
+   * The callers that hold checked-out statements still own their finalization.
+   */
   void clear() noexcept {
     for (const auto& entry : _entries) {
-      sqlite3_finalize(entry.second);
+      sqlite3_finalize(entry.statement);
+    }
+    for (const auto& entry : _checkedOut) {
+      entry.checkout->_entry.reset();
     }
     _index.clear();
     _entries.clear();
+    _checkedOut.clear();
   }
 
 private:
-  using Entries = std::list<std::pair<std::string, sqlite3_stmt*>>;
+  struct Entry {
+    std::string sql;
+    sqlite3_stmt* statement;
+    Checkout* checkout;
+  };
 
   // Skips whitespace and SQL comments, then returns the leading run of letters.
   static std::string_view firstKeyword(std::string_view sql) {
@@ -114,6 +159,7 @@ private:
   }
 
   Entries _entries;
+  Entries _checkedOut;
   std::unordered_map<std::string_view, Entries::iterator> _index;
 };
 
