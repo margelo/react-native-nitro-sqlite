@@ -3,7 +3,7 @@ title: Windows
 description: Install Nitro SQLite in a packaged React Native Windows app.
 ---
 
-SQLite stores a database in a local file and can create journal files beside it. On Windows, Nitro SQLite puts these files in the packaged app's per-user LocalState directory. The `location` option to `open()` can select a subdirectory.
+SQLite stores a database in a local file and can create journal files beside it. On Windows, Nitro SQLite uses the packaged app's per-user LocalState directory by default. Pass an app-controlled database name and relative `location` when selecting a subdirectory. The [database path rules](/docs/guides/database-lifecycle) allow path components such as `..`, so a supplied path can resolve outside LocalState.
 
 Use a packaged WinAppSDK x64 app with the React Native Windows 0.85 C++ template and its matching React Native version. Follow the [React Native Windows setup guide](https://microsoft.github.io/react-native-windows/docs/getting-started) for Visual Studio and Windows SDK requirements.
 

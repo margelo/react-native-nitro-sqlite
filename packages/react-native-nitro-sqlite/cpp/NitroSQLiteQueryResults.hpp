@@ -48,11 +48,19 @@ inline jsi::Value sqliteValueToJSI(jsi::Runtime& runtime, const SQLiteValue& val
   if (value) {
     if (const auto* blob = std::get_if<std::shared_ptr<ArrayBuffer>>(&*value)) {
       const auto size = (*blob)->size();
-      auto buffer = runtime.global().getPropertyAsFunction(runtime, "ArrayBuffer").callAsConstructor(runtime, static_cast<double>(size));
-      if (size > 0) {
-        std::memcpy(buffer.asObject(runtime).getArrayBuffer(runtime).data(runtime), (*blob)->data(), size);
+      auto result = runtime.global().getPropertyAsFunction(runtime, "ArrayBuffer").callAsConstructor(runtime, static_cast<double>(size));
+      auto object = result.asObject(runtime);
+      if (!object.isArrayBuffer(runtime)) {
+        throw jsi::JSError(runtime, "Expected an ArrayBuffer for the SQLite BLOB");
       }
-      return buffer;
+      auto buffer = std::move(object).getArrayBuffer(runtime);
+      if (buffer.size(runtime) != size) {
+        throw jsi::JSError(runtime, "ArrayBuffer length does not match the SQLite BLOB");
+      }
+      if (size > 0) {
+        std::memcpy(buffer.data(runtime), (*blob)->data(), size);
+      }
+      return result;
     }
   }
 #endif
