@@ -242,6 +242,75 @@ for (const shouldQuery of [false, true]) {
   })
 }
 
+test('skips cancelled queued setup after a failed initialization and advances to live work', async () => {
+  const started = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const hookError = new Error('first setup failed')
+  const controllers = [new AbortController(), new AbortController()]
+  let hookCalls = 0
+  let cancelledHookCalls = 0
+  const orm = new MikroORM({
+    driver: NitroSQLiteDriver,
+    dbName: 'cancelled-queued-setup.db',
+    entities: [Note],
+    onCreateConnection: async (
+      _connection,
+      options?: AbortableOperationOptions,
+    ) => {
+      hookCalls++
+      if (options?.signal?.aborted) cancelledHookCalls++
+      if (hookCalls !== 1) return
+      started.resolve()
+      await resume.promise
+      throw hookError
+    },
+  })
+  const connection = orm.em.getConnection()
+  const client = connection.getClient()
+  const first = assert.rejects(
+    client.executeQuery(CompiledQuery.raw('SELECT 1')),
+    (error) => error === hookError,
+  )
+  const queued: Promise<unknown>[] = []
+  try {
+    await started.promise
+    for (const controller of controllers) {
+      // Hermes supports aborted/reason but does not require throwIfAborted.
+      Object.defineProperty(controller.signal, 'throwIfAborted', {
+        value: undefined,
+      })
+      queued.push(
+        assert.rejects(
+          client
+            .connection()
+            .execute(
+              (lease) => lease.executeQuery(CompiledQuery.raw('SELECT 2')),
+              { signal: controller.signal },
+            ),
+          { name: 'AbortError' },
+        ),
+      )
+    }
+    // Let both acquisitions join the driver's queue before cancelling them.
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    for (const controller of controllers) controller.abort()
+    await Promise.all(queued)
+    const live = client.executeQuery(CompiledQuery.raw('SELECT 42 AS value'))
+    queued.push(live)
+    await assert.rejects(connection.close(), /busy/)
+    resume.resolve()
+    await first
+    assert.deepEqual((await live).rows, [{ value: 42 }])
+    assert.equal(cancelledHookCalls, 0)
+    assert.equal(hookCalls, 2)
+    await connection.close()
+  } finally {
+    resume.resolve()
+    await Promise.allSettled([first, ...queued])
+    await orm.close()
+  }
+})
+
 test('awaits the Kysely connection hook once per handle and runs it again after reconnect', async () => {
   let hookCalls = 0
   const orm = new MikroORM({
@@ -602,7 +671,13 @@ for (const previous of ['ON', 'OFF']) {
           ),
           /no such table: missing|unfinished transaction/,
         )
-        await Promise.race([started.promise, rejected])
+        assert.equal(
+          await Promise.race([
+            started.promise.then(() => 'paused'),
+            rejected.then(() => 'rejected'),
+          ]),
+          'paused',
+        )
         const insert = connection.execute('INSERT INTO entry VALUES (404)')
         queued =
           previous === 'ON'
@@ -674,6 +749,361 @@ for (const previous of ['ON', 'OFF']) {
   })
 }
 
+test('does not rewrite an unchanged foreign_keys setting after a failed dump', async () => {
+  const orm = createOrm('unchanged-foreign-keys.db')
+  const connection = orm.em.getConnection()
+  try {
+    await orm.schema.create()
+    beforeExecute = async (sql) => {
+      if (sql === 'PRAGMA foreign_keys = ON')
+        throw new Error('unnecessary setter')
+    }
+    await assert.rejects(
+      connection.executeDump('SELECT * FROM missing;'),
+      /no such table: missing/,
+    )
+    assert.deepEqual(await connection.execute('PRAGMA foreign_keys'), [
+      { foreign_keys: 1 },
+    ])
+    assert.deepEqual(await connection.execute('SELECT id FROM note'), [])
+  } finally {
+    await orm.close()
+  }
+})
+
+for (const previous of ['ON', 'OFF']) {
+  for (const [scope, sql, ids] of [
+    ['before a transaction', 'SELECT * FROM missing;', [1]],
+    [
+      'autocommit',
+      'INSERT INTO note VALUES (2); SELECT * FROM missing;',
+      [1, 2],
+    ],
+    [
+      'failed transaction',
+      'BEGIN; INSERT INTO note VALUES (2); SELECT * FROM missing;',
+      [1],
+    ],
+    [
+      'unfinished transaction',
+      'BEGIN; INSERT INTO note VALUES (2); SELECT 99 AS dump_checkpoint;',
+      [1],
+    ],
+    [
+      'committed transaction',
+      'BEGIN; INSERT INTO note VALUES (2); COMMIT; SELECT * FROM missing;',
+      [1, 2],
+    ],
+  ] as const) {
+    test(`restores defer_foreign_keys ${previous} after a rejected ${scope} dump before queued work`, async () => {
+      const orm = createOrm('rejected-deferred-dump.db')
+      const connection = orm.em.getConnection()
+      const started = Promise.withResolvers<void>()
+      const resume = Promise.withResolvers<void>()
+      let queued: Promise<unknown> | undefined
+      let rejected: Promise<void> | undefined
+      try {
+        await orm.schema.create()
+        await connection.execute(
+          'CREATE TABLE entry (note_id REFERENCES note(id))',
+        )
+        await connection.execute('INSERT INTO note VALUES (1)')
+        await connection.execute(`PRAGMA defer_foreign_keys = ${previous}`)
+        beforeExecute = (statement) => {
+          if (
+            !statement.includes('missing') &&
+            !statement.includes('dump_checkpoint')
+          )
+            return
+          started.resolve()
+          return resume.promise
+        }
+        rejected = assert.rejects(
+          connection.executeDump(
+            `PRAGMA defer_foreign_keys = ${previous === 'ON' ? 'OFF' : 'ON'}; PRAGMA busy_timeout = 37; ${sql}`,
+          ),
+          /no such table: missing|unfinished transaction/,
+        )
+        assert.equal(
+          await Promise.race([
+            started.promise.then(() => 'paused'),
+            rejected.then(() => 'rejected'),
+          ]),
+          'paused',
+        )
+        queued = connection.execute('PRAGMA defer_foreign_keys')
+        resume.resolve()
+        await rejected
+        assert.deepEqual(await queued, [
+          { defer_foreign_keys: previous === 'ON' ? 1 : 0 },
+        ])
+        await connection.execute('BEGIN')
+        const insert = connection.execute('INSERT INTO entry VALUES (404)')
+        if (previous === 'ON') await assert.doesNotReject(insert)
+        else await assert.rejects(insert, /FOREIGN KEY constraint failed/)
+        await connection.execute('ROLLBACK')
+        assert.deepEqual(
+          await connection.execute('SELECT id FROM note ORDER BY id'),
+          ids.map((id) => ({ id })),
+        )
+        assert.deepEqual(await connection.execute('PRAGMA busy_timeout'), [
+          { timeout: 37 },
+        ])
+      } finally {
+        resume.resolve()
+        await Promise.allSettled([rejected, queued])
+        await orm.close()
+      }
+    })
+  }
+
+  test(`keeps successful dump changes to defer_foreign_keys ${previous} for queued work`, async () => {
+    const orm = createOrm('successful-deferred-dump.db')
+    const connection = orm.em.getConnection()
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    let dump: Promise<void> | undefined
+    let queued: Promise<unknown> | undefined
+    try {
+      await orm.schema.create()
+      await connection.execute(`PRAGMA defer_foreign_keys = ${previous}`)
+      beforeExecute = (sql) => {
+        if (!sql.includes('dump_checkpoint')) return
+        started.resolve()
+        return resume.promise
+      }
+      dump = connection.executeDump(
+        `BEGIN; INSERT INTO note VALUES (1); COMMIT; PRAGMA defer_foreign_keys = ${previous === 'ON' ? 'OFF' : 'ON'}; SELECT 99 AS dump_checkpoint;`,
+      )
+      assert.equal(
+        await Promise.race([
+          started.promise.then(() => 'paused'),
+          dump.then(() => 'finished'),
+        ]),
+        'paused',
+      )
+      queued = connection.execute('PRAGMA defer_foreign_keys')
+      resume.resolve()
+      await dump
+      assert.deepEqual(await queued, [
+        { defer_foreign_keys: previous === 'ON' ? 0 : 1 },
+      ])
+      assert.deepEqual(await connection.execute('SELECT id FROM note'), [
+        { id: 1 },
+      ])
+    } finally {
+      resume.resolve()
+      await Promise.allSettled([dump, queued])
+      await orm.close()
+    }
+  })
+
+  test(`restores defer_foreign_keys ${previous} in a caller transaction without violations`, async () => {
+    const orm = createOrm('caller-deferred-dump.db')
+    const connection = orm.em.getConnection()
+    try {
+      await orm.schema.create()
+      await connection.execute('BEGIN')
+      await connection.execute('INSERT INTO note VALUES (1)')
+      await connection.execute(`PRAGMA defer_foreign_keys = ${previous}`)
+      await assert.rejects(
+        connection.executeDump(
+          `SAVEPOINT nested; PRAGMA defer_foreign_keys = ${previous === 'ON' ? 'OFF' : 'ON'}; INSERT INTO note VALUES (2); SELECT * FROM missing;`,
+        ),
+        /no such table: missing/,
+      )
+      assert.deepEqual(await connection.execute('PRAGMA defer_foreign_keys'), [
+        { defer_foreign_keys: previous === 'ON' ? 1 : 0 },
+      ])
+      await connection.execute('ROLLBACK TO nested')
+      await connection.execute('COMMIT')
+      assert.deepEqual(await connection.execute('SELECT id FROM note'), [
+        { id: 1 },
+      ])
+    } finally {
+      await orm.close()
+    }
+  })
+}
+
+for (const failure of ['error', 'ignored']) {
+  test(`blocks queued work when defer_foreign_keys restoration is ${failure}`, async () => {
+    const orm = createOrm('deferred-restoration-failure.db')
+    const connection = orm.em.getConnection()
+    let attemptedRestore = false
+    try {
+      await orm.schema.create()
+      await connection.execute('PRAGMA defer_foreign_keys = ON')
+      beforeExecute = async (sql, database) => {
+        if (sql === 'PRAGMA defer_foreign_keys = ON') {
+          attemptedRestore = true
+          if (failure === 'error')
+            throw new Error('injected restoration failure')
+        }
+        if (
+          failure === 'ignored' &&
+          attemptedRestore &&
+          sql === 'PRAGMA defer_foreign_keys'
+        ) {
+          database.execute('PRAGMA defer_foreign_keys = OFF')
+        }
+      }
+      await assert.rejects(
+        connection.executeDump(
+          'PRAGMA defer_foreign_keys = OFF; SELECT * FROM missing;',
+        ),
+        /no such table: missing/,
+      )
+      assert.equal(attemptedRestore, true)
+      await assert.rejects(
+        connection.execute('SELECT id FROM note'),
+        /failed dump foreign-key restoration/,
+      )
+      beforeExecute = undefined
+      await orm.reconnect()
+      assert.deepEqual(await connection.execute('SELECT id FROM note'), [])
+    } finally {
+      await orm.close()
+    }
+  })
+}
+
+test('queues an outside dump behind a managed transaction on the shared driver connection', async () => {
+  const name = 'managed-transaction-dump.db'
+  const orm = createOrm(name)
+  const connection = orm.em.getConnection()
+  const started = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  let transaction: Promise<unknown> | undefined
+  let dump: Promise<void> | undefined
+  try {
+    await orm.schema.create()
+    beforeExecute = async (sql) => {
+      if (!sql.includes('VALUES (2)')) return
+      const observer = open({ name, connection: 'independent' })
+      try {
+        assert.deepEqual(observer.execute('SELECT id FROM note').results, [
+          { id: 1 },
+        ])
+      } finally {
+        observer.close()
+      }
+    }
+    transaction = orm.em.fork().transactional(async (em) => {
+      assert.equal(em.getConnection(), connection)
+      await em.execute('INSERT INTO note VALUES (1)')
+      started.resolve()
+      await resume.promise
+    })
+    assert.equal(
+      await Promise.race([
+        started.promise.then(() => 'paused'),
+        transaction.then(() => 'finished'),
+      ]),
+      'paused',
+    )
+    dump = connection.executeDump('INSERT INTO note VALUES (2);')
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    await assert.rejects(orm.close(), /busy/)
+    resume.resolve()
+    await Promise.all([transaction, dump])
+    assert.deepEqual(
+      await connection.execute('SELECT id FROM note ORDER BY id'),
+      [{ id: 1 }, { id: 2 }],
+    )
+  } finally {
+    resume.resolve()
+    await Promise.allSettled([transaction, dump])
+    await orm.close()
+  }
+})
+
+for (const schema of ['main', 'temp', 'other"db']) {
+  for (const previous of ['OFF', 'ON']) {
+    test(`blocks unsafe deferral restoration from ${previous} in a caller transaction with unresolved ${schema} violations`, async () => {
+      const orm = createOrm('unsafe-deferred-dump.db')
+      const connection = orm.em.getConnection()
+      const started = Promise.withResolvers<void>()
+      const resume = Promise.withResolvers<void>()
+      const quotedSchema = `"${schema.replaceAll('"', '""')}"`
+      let native: Parameters<NonNullable<typeof beforeExecute>>[1] | undefined
+      let rejected: Promise<void> | undefined
+      let queued: Promise<unknown> | undefined
+      try {
+        await orm.schema.create()
+        await connection.execute('INSERT INTO main.note VALUES (1)')
+        if (schema === 'other"db')
+          await connection.execute(`ATTACH ':memory:' AS ${quotedSchema}`)
+        if (schema !== 'main')
+          await connection.execute(
+            `CREATE TABLE ${quotedSchema}.note (id INTEGER PRIMARY KEY)`,
+          )
+        await connection.execute(
+          `CREATE TABLE ${quotedSchema}.entry (note_id REFERENCES note(id))`,
+        )
+        await connection.execute('BEGIN')
+        await connection.execute('INSERT INTO main.note VALUES (2)')
+        if (previous === 'ON') {
+          await connection.execute('PRAGMA defer_foreign_keys = ON')
+          await connection.execute(
+            `INSERT INTO ${quotedSchema}.entry VALUES (404)`,
+          )
+        }
+        beforeExecute = (sql, database) => {
+          if (!sql.includes('missing')) return
+          native = database
+          started.resolve()
+          return resume.promise
+        }
+        rejected = assert.rejects(
+          connection.executeDump(
+            previous === 'OFF'
+              ? `PRAGMA defer_foreign_keys = ON; INSERT INTO ${quotedSchema}.entry VALUES (404); SELECT * FROM missing;`
+              : 'PRAGMA defer_foreign_keys = OFF; SELECT * FROM missing;',
+          ),
+          /no such table: missing/,
+        )
+        assert.equal(
+          await Promise.race([
+            started.promise.then(() => 'paused'),
+            rejected.then(() => 'rejected'),
+          ]),
+          'paused',
+        )
+        queued = assert.rejects(
+          connection.execute('SELECT id FROM note'),
+          /failed dump foreign-key restoration/,
+        )
+        resume.resolve()
+        await Promise.all([rejected, queued])
+        assert.ok(native)
+        assert.deepEqual(native.execute('PRAGMA defer_foreign_keys').results, [
+          { defer_foreign_keys: previous === 'OFF' ? 1 : 0 },
+        ])
+        if (previous === 'OFF')
+          assert.throws(
+            () => native.execute('COMMIT'),
+            /FOREIGN KEY constraint failed/,
+          )
+        assert.deepEqual(
+          native.execute('SELECT id FROM main.note ORDER BY id').results,
+          [{ id: 1 }, { id: 2 }],
+        )
+        native.execute('ROLLBACK')
+        beforeExecute = undefined
+        await orm.reconnect()
+        assert.deepEqual(await connection.execute('SELECT id FROM note'), [
+          { id: 1 },
+        ])
+      } finally {
+        resume.resolve()
+        await Promise.allSettled([rejected, queued])
+        await orm.close()
+      }
+    })
+  }
+}
+
 for (const failure of ['error', 'ignored']) {
   test(`preserves the SQL error and blocks queued work when foreign-key restoration is ${failure}`, async () => {
     const orm = createOrm('foreign-key-restoration-failure.db')
@@ -698,7 +1128,13 @@ for (const failure of ['error', 'ignored']) {
         ),
         /no such table: missing/,
       )
-      await Promise.race([started.promise, rejected])
+      assert.equal(
+        await Promise.race([
+          started.promise.then(() => 'paused'),
+          rejected.then(() => 'rejected'),
+        ]),
+        'paused',
+      )
       const queued = assert.rejects(
         connection.execute('INSERT INTO entry VALUES (404)'),
         /failed dump foreign-key restoration/,
@@ -746,7 +1182,13 @@ for (const start of ['BEGIN', 'SAVEPOINT unfinished']) {
         `BEGIN; INSERT INTO note VALUES (1); COMMIT; ${start}; INSERT INTO note VALUES (2);`,
       )
       const rejected = assert.rejects(dump, /unfinished transaction/)
-      await Promise.race([started.promise, rejected])
+      assert.equal(
+        await Promise.race([
+          started.promise.then(() => 'paused'),
+          rejected.then(() => 'rejected'),
+        ]),
+        'paused',
+      )
       waitingQuery = connection.execute('INSERT INTO note VALUES (3)')
       resume.resolve()
       await Promise.all([rejected, waitingQuery])
