@@ -60,6 +60,7 @@ export class NitroSQLiteSession<
    * @param dialect Asynchronous SQLite dialect used to compile queries.
    * @param schema Relational schema configuration, or `undefined` when none was supplied.
    * @param options Query logging options, inherited by transactions.
+   * @param assertActive Internal callback-scope check, run before executing queries.
    */
   constructor(
     private connection: NitroSQLiteConnection,
@@ -68,6 +69,7 @@ export class NitroSQLiteSession<
     dialect: SQLiteAsyncDialect,
     private schema: RelationalSchemaConfig<TSchema> | undefined,
     private options: NitroSQLiteSessionOptions = {},
+    private assertActive?: () => void,
   ) {
     super(dialect)
     this.logger = options.logger ?? new NoopLogger()
@@ -98,6 +100,21 @@ export class NitroSQLiteSession<
       executeMethod,
       isResponseInArrayMode,
       customResultMapper,
+      this.assertActive,
+    )
+  }
+
+  /** @internal Bind queries, including prepared queries, to one transaction callback's lifetime. */
+  withScope(
+    assertActive: () => void,
+  ): NitroSQLiteSession<TFullSchema, TSchema> {
+    return new NitroSQLiteSession(
+      this.connection,
+      this.client,
+      this.dialect,
+      this.schema,
+      this.options,
+      assertActive,
     )
   }
 
@@ -145,6 +162,8 @@ export class NitroSQLiteSession<
  * Use it for queries and nested transactions only while the callback is active.
  * Await each nested call before using its parent handle again. Descendants must
  * nest through the handle supplied to their own callback, not an ancestor handle.
+ * Queries and prepared queries through a child reject after its callback ends,
+ * even while the parent transaction remains active.
  * Inherited `rollback()` throws Drizzle's `TransactionRollbackError`; an error
  * escaping the outer callback becomes a `NitroSQLiteError` with message `Rollback`.
  * @typeParam TFullSchema Full schema object supplied to Drizzle.
@@ -168,6 +187,39 @@ export class NitroSQLiteTransaction<
 
   // Savepoint failures leave the stack uncertain, so the outer transaction must fail.
   private context: { failure?: { error: unknown } } = {}
+
+  /**
+   * Bind a Drizzle transaction to its own callback scope.
+   * @param resultType Drizzle's asynchronous execution mode.
+   * @param dialect SQLite SQL compiler.
+   * @param transactionSession Session using the outer managed transaction's connection.
+   * @param schema Relational schema configuration, if supplied.
+   * @param nestedIndex Savepoint depth, starting at zero for the outer transaction.
+   */
+  constructor(
+    resultType: 'async',
+    dialect: SQLiteAsyncDialect,
+    private readonly transactionSession: NitroSQLiteSession<
+      TFullSchema,
+      TSchema
+    >,
+    schema: RelationalSchemaConfig<TSchema> | undefined,
+    nestedIndex = 0,
+  ) {
+    super(
+      resultType,
+      dialect,
+      transactionSession.withScope(() => {
+        if (this.nestedState.kind === 'closed') {
+          throw new Error(
+            'Cannot execute query on a finished transaction handle.',
+          )
+        }
+      }),
+      schema,
+      nestedIndex,
+    )
+  }
 
   /**
    * Run a nested transaction using a SQLite savepoint.
@@ -260,7 +312,7 @@ export class NitroSQLiteTransaction<
     const tx = new NitroSQLiteTransaction<TFullSchema, TSchema>(
       'async',
       this.dialect,
-      this.session,
+      this.transactionSession,
       this.schema,
       this.nestedIndex + 1,
     )
@@ -285,7 +337,7 @@ export class NitroSQLiteTransaction<
 
   private async runSavepoint(query: string): Promise<void> {
     try {
-      await this.session.run(sql.raw(query))
+      await this.transactionSession.run(sql.raw(query))
     } catch (error) {
       this.context.failure ??= { error }
       throw error
@@ -322,6 +374,7 @@ export class NitroSQLitePreparedQuery<
    * @param executeMethod Method invoked by `execute()`.
    * @param _isResponseInArrayMode Whether Drizzle expects positional rows.
    * @param customResultMapper Optional decoder for relational query results.
+   * @param assertActive Internal transaction callback-scope check, run at execution.
    */
   constructor(
     private client: NitroSQLiteConnection | Transaction,
@@ -331,6 +384,7 @@ export class NitroSQLitePreparedQuery<
     executeMethod: SQLiteExecuteMethod,
     private _isResponseInArrayMode: boolean,
     private customResultMapper?: (rows: unknown[][]) => unknown,
+    private assertActive?: () => void,
   ) {
     super('async', executeMethod, query)
   }
@@ -441,6 +495,7 @@ export class NitroSQLitePreparedQuery<
         : value,
     )
     this.logger.logQuery(this.query.sql, params)
+    this.assertActive?.()
     return params as SQLiteQueryParams
   }
 }

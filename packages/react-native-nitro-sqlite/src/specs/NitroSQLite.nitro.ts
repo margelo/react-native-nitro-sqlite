@@ -115,12 +115,17 @@ export declare class NitroSQLite extends HybridObject {
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
    * @param params Positional values bound to SQL placeholders.
+   * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
+   * The check runs under the connection lock, including for queued background calls.
+   * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
+   * @throws If the connection is closed or a required transaction has ended.
    * @returns Native query rows, affected row count, insert ID, and metadata.
    */
   execute(
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
+    requireTransaction?: boolean,
   ): NativeQueryResult
   /** Execute one SQL statement on a background thread.
    * @param dbName Name of an open database.
@@ -133,6 +138,10 @@ export declare class NitroSQLite extends HybridObject {
    * @param rowBatchId Without `onRows`, sends the same batches to the handler set with
    * `setRowBatchHandler`, tagged with this ID. Unlike `onRows`, no function crosses to native code
    * for each query.
+   * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
+   * The check runs under the connection lock, including for queued background calls.
+   * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
+   * @throws If the connection is closed or a required transaction has ended.
    * @returns A promise of the native query result.
    */
   executeAsync(
@@ -141,6 +150,7 @@ export declare class NitroSQLite extends HybridObject {
     params?: SQLiteQueryParams,
     onRows?: (rows: NativeQueryRows) => void,
     rowBatchId?: number,
+    requireTransaction?: boolean,
   ): Promise<NativeQueryResult>
   /** Set the function that receives row batches for `executeAsync` calls made with a `rowBatchId`.
    * The managed API sets it on its first async query and relies on it, so replacing it leaves managed
@@ -171,23 +181,33 @@ export declare class NitroSQLite extends HybridObject {
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
    * @param params Positional values bound to SQL placeholders.
+   * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
+   * The check runs under the connection lock, including for queued background calls.
+   * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
+   * @throws If the connection is closed or a required transaction has ended.
    * @returns Column names, rows as value arrays, affected row count, and insert ID.
    */
   executeRaw(
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
+    requireTransaction?: boolean,
   ): NativeRawQueryResult
   /** Execute one SQL statement on a background thread, returning rows as arrays of column values.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
    * @param params Positional values bound to SQL placeholders.
+   * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
+   * The check runs under the connection lock, including for queued background calls.
+   * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
+   * @throws If the connection is closed or a required transaction has ended.
    * @returns A promise of the native raw query result.
    */
   executeRawAsync(
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
+    requireTransaction?: boolean,
   ): Promise<NativeRawQueryResult>
   /** Prepare one SQL statement on an open native connection for repeated execution.
    * Finalize the returned statement before closing its connection.

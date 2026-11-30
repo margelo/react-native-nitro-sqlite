@@ -19,6 +19,8 @@ import type { DatabaseQueueKey } from '../DatabaseQueue'
  * Use only the supplied `tx` for work on this database inside the callback.
  * A successful callback commits unless it explicitly committed or rolled back;
  * a thrown error rolls back unless the transaction was already finalized.
+ * Statements reject before execution if SQLite has implicitly ended the transaction.
+ * A caught ABORT constraint error leaves the transaction usable.
  * Failed commits trigger rollback and rejection unless the callback explicitly rolls back.
  * If rollback also fails, the error cause is an AggregateError with both failures.
  * @param dbName Name of the open database.
@@ -79,25 +81,29 @@ export const transaction = <Result = void>(
     query: string,
     params?: SQLiteQueryParams,
   ): QueryResult<Row> =>
-    runOnTransaction(() => executeNative<Row>(dbName, query, params))
+    runOnTransaction(() => executeNative<Row>(dbName, query, params, true))
 
   const executeAsyncOnTransaction = <Row extends QueryResultRow = never>(
     query: string,
     params?: SQLiteQueryParams,
   ): Promise<QueryResult<Row>> =>
-    runAsyncOnTransaction(() => executeAsyncNative<Row>(dbName, query, params))
+    runAsyncOnTransaction(() =>
+      executeAsyncNative<Row>(dbName, query, params, true),
+    )
 
   const executeRawOnTransaction = (
     query: string,
     params?: SQLiteQueryParams,
   ): NativeRawQueryResult =>
-    runOnTransaction(() => executeRawNative(dbName, query, params))
+    runOnTransaction(() => executeRawNative(dbName, query, params, true))
 
   const executeRawAsyncOnTransaction = (
     query: string,
     params?: SQLiteQueryParams,
   ): Promise<NativeRawQueryResult> =>
-    runAsyncOnTransaction(() => executeRawAsyncNative(dbName, query, params))
+    runAsyncOnTransaction(() =>
+      executeRawAsyncNative(dbName, query, params, true),
+    )
 
   const commit = () => {
     if (state.current.kind !== 'active') {
