@@ -121,37 +121,8 @@ void bindStatement(sqlite3_stmt* statement, const SQLiteQueryParams& values) {
 
 namespace {
 
-  struct SQLiteStatementFinalizer {
-    void operator()(sqlite3_stmt* statement) const noexcept {
-      if (statement != nullptr) {
-        sqlite3_finalize(statement);
-      }
-    }
-  };
-
-  using SQLiteStatement = std::unique_ptr<sqlite3_stmt, SQLiteStatementFinalizer>;
-
   SQLiteStatement prepareStatement(sqlite3* db, const std::string& query, const std::optional<SQLiteQueryParams>& params) {
-    sqlite3_stmt* rawStatement = nullptr;
-    const char* tail = nullptr;
-    int statementStatus = sqlite3_prepare_v2(db, query.c_str(), -1, &rawStatement, &tail);
-    SQLiteStatement statement(rawStatement);
-
-    if (statementStatus != SQLITE_OK) {
-      throw SQLiteException::SqlExecution(sqlite3_errmsg(db));
-    }
-
-    // sqlite3_prepare_v2 reports SQLITE_OK with a null statement when the query holds no SQL,
-    // such as an empty string or nothing but comments.
-    if (!statement) {
-      throw SQLiteException::SqlExecution("Query does not contain any SQL statement");
-    }
-
-    // Only the first statement would run, so reject the query instead of silently skipping the rest.
-    if (hasTrailingStatement(db, tail)) {
-      throw SQLiteException::SqlExecution("Query contains more than one SQL statement");
-    }
-
+    auto statement = prepareSingleStatement(db, query);
     if (params) {
       bindStatement(statement.get(), *params);
     }

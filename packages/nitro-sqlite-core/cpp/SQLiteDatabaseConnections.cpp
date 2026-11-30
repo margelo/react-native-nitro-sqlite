@@ -72,7 +72,12 @@ namespace {
   }
 
   template <typename Predicate>
-  bool anyDatabasePath(sqlite3* database, Predicate&& predicate) {
+  bool anyDatabasePath(SQLiteConnection& connection, Predicate&& predicate) {
+    if (connection.readOnly) {
+      // Read-only connections cannot attach another database. Cursor readers also reject PRAGMAs.
+      return predicate(connection.physicalPath);
+    }
+    sqlite3* database = connection.database;
     sqlite3_stmt* rawStatement = nullptr;
     const int prepared = sqlite3_prepare_v2(database, "PRAGMA database_list", -1, &rawStatement, nullptr);
     std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(rawStatement, sqlite3_finalize);
@@ -153,6 +158,35 @@ namespace {
 #else
     (void)database;
 #endif
+  }
+
+  SQLiteConnectionPtr openHandle(const std::string& name, const fs::path& path, bool readOnly,
+                                 const std::optional<std::string>& encryptionKey, int extraFlags = 0) {
+    if (path.string().find('\0') != std::string::npos) {
+      throw SQLiteException(SQLiteExceptionType::DatabaseCannotBeOpened, "Database path contains a NUL byte");
+    }
+    validateEncryptionKey(encryptionKey);
+    const auto physicalPath = canonicalDatabasePath(path);
+    rejectPlaintextDatabase(physicalPath, encryptionKey);
+    // Every use of the handle and its statements holds SQLiteConnection::mutex.
+    const int flags = (readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE) | SQLITE_OPEN_NOMUTEX | extraFlags;
+    sqlite3* rawDatabase = nullptr;
+    const int result = sqlite3_open_v2(physicalPath.string().c_str(), &rawDatabase, flags, nullptr);
+    std::unique_ptr<sqlite3, decltype(&sqlite3_close_v2)> database(rawDatabase, sqlite3_close_v2);
+    if (result != SQLITE_OK) {
+      const std::string message = rawDatabase == nullptr ? sqlite3_errstr(result) : sqlite3_errmsg(rawDatabase);
+      throw SQLiteException(SQLiteExceptionType::DatabaseCannotBeOpened, message);
+    }
+    applyEncryptionKey(database.get(), encryptionKey);
+    if (readOnly) {
+      sqlite3_set_authorizer(database.get(), readOnlyAuthorizer, nullptr);
+    }
+    auto connection = std::make_shared<SQLiteConnection>(name, physicalPath, readOnly, database.get());
+    database.release();
+    auto& liveConnections = processConnections().connections;
+    std::erase_if(liveConnections, [](const auto& weak) { return weak.expired(); });
+    liveConnections.emplace_back(connection);
+    return connection;
   }
 
 } // namespace
@@ -370,32 +404,22 @@ std::string DatabaseConnections::openIndependent(const fs::path& path, bool read
 
 void DatabaseConnections::openKey(const std::string& key, const fs::path& path, bool readOnly,
                                   const std::optional<std::string>& encryptionKey) {
-  if (path.string().find('\0') != std::string::npos) {
-    throw SQLiteException(SQLiteExceptionType::DatabaseCannotBeOpened, "Database path contains a NUL byte");
+  connections.emplace(key, openHandle(connectionLabel(key), path, readOnly, encryptionKey));
+}
+
+SQLiteConnectionPtr DatabaseConnections::openCursorReader(const SQLiteConnectionPtr& source,
+                                                          const std::optional<std::string>& encryptionKey) {
+  if (sqlite3_threadsafe() == 0) {
+    throw SQLiteException(SQLiteExceptionType::DatabaseCannotBeOpened, "Query cursors require a thread-safe SQLite build");
   }
-  validateEncryptionKey(encryptionKey);
-  const auto physicalPath = canonicalDatabasePath(path);
-  rejectPlaintextDatabase(physicalPath, encryptionKey);
-  // Every use of the handle and its statements holds SQLiteConnection::mutex, so SQLite's own
-  // per-call connection mutex would only add a lock and unlock to each API call.
-  const int flags = (readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE) | SQLITE_OPEN_NOMUTEX;
-  sqlite3* rawDatabase = nullptr;
-  const int result = sqlite3_open_v2(physicalPath.string().c_str(), &rawDatabase, flags, nullptr);
-  std::unique_ptr<sqlite3, decltype(&sqlite3_close_v2)> database(rawDatabase, sqlite3_close_v2);
-  if (result != SQLITE_OK) {
-    const std::string message = rawDatabase == nullptr ? sqlite3_errstr(result) : sqlite3_errmsg(rawDatabase);
-    throw SQLiteException(SQLiteExceptionType::DatabaseCannotBeOpened, message);
+  std::lock_guard lifecycleLock(processConnections().lifecycleMutex);
+  {
+    std::lock_guard sourceLock(source->mutex);
+    if (source->database == nullptr) {
+      throw SQLiteException::DatabaseNotOpen(source->name);
+    }
   }
-  applyEncryptionKey(database.get(), encryptionKey);
-  if (readOnly) {
-    sqlite3_set_authorizer(database.get(), readOnlyAuthorizer, nullptr);
-  }
-  auto connection = std::make_shared<SQLiteConnection>(connectionLabel(key), physicalPath, readOnly, database.get());
-  database.release();
-  auto& liveConnections = processConnections().connections;
-  std::erase_if(liveConnections, [](const auto& weak) { return weak.expired(); });
-  liveConnections.emplace_back(connection);
-  connections.emplace(key, std::move(connection));
+  return openHandle(source->name, source->physicalPath, true, encryptionKey, SQLITE_OPEN_PRIVATECACHE);
 }
 
 void DatabaseConnections::close(const std::string& key) {
@@ -449,7 +473,7 @@ std::optional<fs::path> DatabaseConnections::findLivePath(const fs::path& first,
       if (!connection || connection->database == nullptr) {
         continue;
       }
-      anyDatabasePath(connection->database, [&](const fs::path& candidate) {
+      anyDatabasePath(*connection, [&](const fs::path& candidate) {
         if (sameFile(candidate, first)) {
           found = first;
           return true;
@@ -540,7 +564,7 @@ bool DatabaseConnections::isPathInUse(const fs::path& path, const SQLiteConnecti
     if (connection->database == nullptr) {
       continue;
     }
-    if (anyDatabasePath(connection->database, [&](const fs::path& candidate) { return sameFile(candidate, path); })) {
+    if (anyDatabasePath(*connection, [&](const fs::path& candidate) { return sameFile(candidate, path); })) {
       return true;
     }
   }

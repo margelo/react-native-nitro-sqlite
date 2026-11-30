@@ -147,6 +147,9 @@ public:
   /** Open a separate handle to @p path and return its opaque connection ID. */
   std::string openIndependent(const std::filesystem::path& path, bool readOnly,
                               const std::optional<std::string>& encryptionKey = std::nullopt);
+  /** Open a cursor-owned reader on the same main file. File deletion and migration still see the reader. */
+  static SQLiteConnectionPtr openCursorReader(const SQLiteConnectionPtr& source,
+                                              const std::optional<std::string>& encryptionKey = std::nullopt);
   /** Close the handle identified by a default name or independent ID. */
   void close(const std::string& key);
   /** Close all registered handles. */

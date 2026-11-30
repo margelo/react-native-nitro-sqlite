@@ -155,6 +155,24 @@ clang++ \
   -o /tmp/transactionGuardTests
 /tmp/transactionGuardTests
 
+clang++ \
+  -std=c++20 \
+  -Wall \
+  -Wextra \
+  -Werror \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseConnections.cpp \
+  packages/nitro-sqlite-core/cpp/NitroSQLiteDatabaseMigration.cpp \
+  packages/nitro-sqlite-core/cpp/SQLiteReadCursor.cpp \
+  packages/react-native-nitro-sqlite/tests/cpp/readCursor.test.cpp \
+  /tmp/sqlite3.o \
+  -ldl \
+  -lm \
+  -pthread \
+  -o /tmp/readCursorTests
+/tmp/readCursorTests
+
 clang \
   -std=c11 \
   -DSQLITE_THREADSAFE=0 \
