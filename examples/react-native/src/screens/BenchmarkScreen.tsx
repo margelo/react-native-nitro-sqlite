@@ -1,4 +1,5 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import type { StaticScreenProps } from '@react-navigation/native'
 import {
   ActivityIndicator,
   Pressable,
@@ -10,6 +11,8 @@ import {
   View,
 } from 'react-native'
 import { benchmarkCases } from '../../../shared/benchmarks/cases'
+import { comparisonCases } from '../../../shared/benchmarks/comparisonCases'
+import { createBenchmarkSeed, type BenchmarkLaunch } from '../benchmarks/autorun'
 import {
   runBenchmarkCases,
   type BenchmarkReport,
@@ -17,45 +20,73 @@ import {
   type BenchmarkSample,
 } from '../benchmarks/runner'
 
-export function BenchmarkScreen() {
-  const [buildLabel, setBuildLabel] = useState('')
+type BenchmarkScreenProps = StaticScreenProps<
+  { autorun?: BenchmarkLaunch } | undefined
+>
+
+export function BenchmarkScreen({ route }: BenchmarkScreenProps) {
+  const autorun = route.params?.autorun
+  const [buildLabel, setBuildLabel] = useState(autorun?.buildLabel ?? '')
   const [results, setResults] = useState<BenchmarkResult[]>([])
   const [report, setReport] = useState<BenchmarkReport>()
   const [status, setStatus] = useState('Ready')
   const [isRunning, setIsRunning] = useState(false)
 
-  const startBenchmarks = useCallback(async () => {
-    setResults([])
-    setReport(undefined)
-    setStatus('Reading SQLite settings')
-    setIsRunning(true)
+  const running = useRef(false)
+  const didAutorun = useRef(false)
 
-    try {
-      const nextReport = await runBenchmarkCases(
-        benchmarkCases,
-        buildLabel.trim(),
-        (label, result) => {
-          if (result == null) {
-            setStatus(`Running ${label}`)
-            return
-          }
-          setResults((previous) => [...previous, result])
-        },
-      )
-      setReport(nextReport)
-      setStatus(
-        nextReport.results.some((result) => result.status === 'failed')
-          ? 'Finished with failures'
-          : 'Finished',
-      )
-    } catch (error) {
-      setStatus(
-        `Could not start: ${error instanceof Error ? error.message : String(error)}`,
-      )
-    } finally {
-      setIsRunning(false)
-    }
-  }, [buildLabel])
+  const startBenchmarks = useCallback(
+    async (launch: BenchmarkLaunch, isAutorun: boolean) => {
+      if (running.current) return
+      running.current = true
+      setResults([])
+      setReport(undefined)
+      setStatus('Reading SQLite settings')
+      setIsRunning(true)
+
+      try {
+        const nextReport = await runBenchmarkCases(
+          isAutorun ? comparisonCases : benchmarkCases,
+          launch,
+          (label, result) => {
+            if (result == null) {
+              setStatus(`Running ${label}`)
+              return
+            }
+            setResults((previous) => [...previous, result])
+          },
+        )
+        logReport(nextReport)
+        setReport(nextReport)
+        setStatus(
+          nextReport.results.some((result) => result.status === 'failed')
+            ? 'Finished with failures'
+            : 'Finished',
+        )
+      } catch (error) {
+        setStatus(
+          `Could not start: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      } finally {
+        running.current = false
+        setIsRunning(false)
+      }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (!autorun || didAutorun.current) return
+    didAutorun.current = true
+    void startBenchmarks(autorun, true)
+  }, [autorun, startBenchmarks])
+
+  const runManually = () => {
+    void startBenchmarks(
+      { buildLabel: buildLabel.trim(), seed: createBenchmarkSeed() },
+      false,
+    )
+  }
 
   const shareReport = useCallback(async () => {
     if (report == null) return
@@ -81,7 +112,7 @@ export function BenchmarkScreen() {
         <Pressable
           accessibilityRole="button"
           disabled={isRunning}
-          onPress={startBenchmarks}
+          onPress={runManually}
           style={[styles.button, isRunning && styles.disabled]}
         >
           <Text style={styles.buttonText}>Run suite</Text>
@@ -118,6 +149,25 @@ export function BenchmarkScreen() {
       )}
     </ScrollView>
   )
+}
+
+function logReport(report: BenchmarkReport) {
+  const runId = Date.now()
+  // Keep each chunk below the iOS and Android log limits, including Unicode labels.
+  const text = JSON.stringify(report).replace(
+    /[^\x20-\x7e]/g,
+    (character) =>
+      `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  )
+  const chunkSize = 700
+  const count = Math.ceil(text.length / chunkSize)
+  for (let index = 0; index < count; index++) {
+    const start = index * chunkSize
+    console.info(
+      `NITRO_BENCH_REPORT ${runId} ${index + 1}/${count} ${text.slice(start, start + chunkSize)}`,
+    )
+  }
+  console.info(`NITRO_BENCH_DONE ${runId}`)
 }
 
 function BenchmarkResultView({ result }: { result: BenchmarkResult }) {

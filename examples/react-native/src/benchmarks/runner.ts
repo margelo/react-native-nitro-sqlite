@@ -1,3 +1,5 @@
+import type { BenchmarkLaunch } from '../../../shared/benchmarks/launch'
+import { benchmarkBuild } from './buildInfo'
 import { version } from '../../package.json'
 import { Platform } from 'react-native'
 import { getDeviceIdentifier, measureProcessMemory } from './memory'
@@ -12,12 +14,14 @@ export type * from '../../../shared/benchmarks/runCases'
 
 export function runBenchmarkCases(
   cases: BenchmarkCase[],
-  buildLabel: string,
+  launch: BenchmarkLaunch,
   onProgress: (label: string, result?: BenchmarkResult) => void,
 ): Promise<BenchmarkReport> {
   const model =
     'Model' in Platform.constants ? Platform.constants.Model : undefined
-  return runCases(cases, buildLabel, onProgress, {
+  return runCases(cases, launch.buildLabel, onProgress, {
+    launch,
+    buildInfo: benchmarkBuild,
     appVersion: version,
     platform: Platform.OS,
     osVersion: Platform.Version,
