@@ -156,3 +156,9 @@ Catch a nested callback's rejection in its parent to continue after a rollback. 
 If a callback returns or throws with an active nested call, the driver waits for that child to settle, then rejects the parent and rolls back its work. Always await the child yourself. Do not leave transaction promises running after their parent callback finishes, and do not reuse transaction handles after their callbacks finish.
 
 `tx.rollback()` rolls back the transaction and rejects it with a `NitroSQLiteError` whose message is `Rollback`, not Drizzle's `TransactionRollbackError`. The `behavior` option of `db.transaction()` is ignored: transactions start with `BEGIN`. See [transactions](/docs/guides/transactions) for how Nitro SQLite runs them.
+
+### Transaction handle lifetime
+
+SQLite savepoints share the outer transaction. A released or rolled-back savepoint no longer defines a child scope. Nitro SQLite rejects queries through a finished Drizzle child handle, including prepared queries created through it, even while the parent transaction remains active. Use the parent handle to continue, or start and await another child transaction.
+
+If a statement implicitly rolls back the entire SQLite transaction, later queries and nested transactions reject before running SQL. Catching a default `ABORT` constraint error keeps the transaction active and allows further queries and nested transactions. See [constraint errors and implicit rollback](/docs/concepts/transactions#constraint-errors-and-implicit-rollback).

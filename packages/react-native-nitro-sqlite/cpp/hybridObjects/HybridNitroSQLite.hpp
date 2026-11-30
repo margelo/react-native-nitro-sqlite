@@ -64,22 +64,25 @@ public:
   /** Detach the database identified by @p alias from @p mainDbName. */
   void detach(const std::string& mainDbName, const std::string& alias) override;
 
-  /** Execute one SQL statement on the calling thread.
+  /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
+   * Execute one SQL statement on the calling thread.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
    * @param params Optional values bound to the placeholders.
    * @return Native rows, affected row count, insert ID, and metadata.
    */
-  NativeQueryResult execute(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params) override;
+  NativeQueryResult execute(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params,
+                            const std::optional<bool>& requireTransaction) override;
 
-  /** Execute one SQL statement on a background thread. Leading row batches go to @p onRows, or else to
+  /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
+   * Execute one SQL statement on a background thread. Leading row batches go to @p onRows, or else to
    * the handler from setRowBatchHandler, tagged with @p rowBatchId.
    * @return A promise of the native query result.
    */
   Promise<NativeQueryResult> executeAsync(const std::string& dbName, const std::string& query,
                                           const std::optional<SQLiteQueryParams>& params,
                                           const std::optional<Callback<void(SQLiteQueryResults)>>& onRows,
-                                          const std::optional<double>& rowBatchId) override;
+                                          const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction) override;
 
   /** Set the handler that receives row batches for executeAsync calls made with a row batch ID. */
   void setRowBatchHandler(const Callback<void(double, SQLiteQueryResults)>& handler) override;
@@ -88,13 +91,16 @@ public:
   void setChangeHandler(const std::string& dbName,
                         const std::optional<Callback<void(const std::vector<DatabaseChange>&)>>& handler) override;
 
-  /** Execute one SQL statement on the calling thread, returning rows as arrays of column values. */
-  NativeRawQueryResult executeRaw(const std::string& dbName, const std::string& query,
-                                  const std::optional<SQLiteQueryParams>& params) override;
+  /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
+   * Execute one SQL statement on the calling thread, returning rows as arrays of column values. */
+  NativeRawQueryResult executeRaw(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params,
+                                  const std::optional<bool>& requireTransaction) override;
 
-  /** Execute one SQL statement on a background thread, returning rows as arrays of column values. */
+  /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
+   * Execute one SQL statement on a background thread, returning rows as arrays of column values. */
   Promise<NativeRawQueryResult> executeRawAsync(const std::string& dbName, const std::string& query,
-                                                const std::optional<SQLiteQueryParams>& params) override;
+                                                const std::optional<SQLiteQueryParams>& params,
+                                                const std::optional<bool>& requireTransaction) override;
 
   /** Prepare one SQL statement for repeated execution on an open connection. */
   std::shared_ptr<HybridPreparedStatementSpec> prepare(const std::string& dbName, const std::string& query) override;

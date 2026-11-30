@@ -259,6 +259,15 @@ SQLiteConnection::~SQLiteConnection() {
   close();
 }
 
+void SQLiteConnection::requireActiveTransaction() const {
+  if (database == nullptr) {
+    throw SQLiteException::DatabaseNotOpen(name);
+  }
+  if (sqlite3_get_autocommit(database) != 0) {
+    throw SQLiteException::SqlExecution("Cannot execute query because SQLite ended the transaction");
+  }
+}
+
 void SQLiteConnection::enqueueAsync(std::function<void()> operation) {
   std::lock_guard lock(asyncWorkerMutex);
   if (!asyncWorker) {

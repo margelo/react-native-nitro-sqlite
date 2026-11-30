@@ -8,6 +8,7 @@ import {
   execute,
   executeAsync,
   executeAsyncManaged,
+  executeAsyncNative,
   executeManaged,
 } from '../operations/execute'
 import { deferred, nativeResult } from './testUtils'
@@ -160,7 +161,7 @@ describe('execute', () => {
       const completion = deferred<typeof native>()
       const deliveries: (() => void)[] = []
       let olderNative = HybridNitroSQLite
-      let olderExecuteAsync = executeAsync
+      let olderExecuteAsync = executeAsyncNative
       jest.isolateModules(() => {
         olderNative =
           jest.requireMock<typeof import('../nitro')>(
@@ -169,7 +170,7 @@ describe('execute', () => {
         delete (olderNative as Partial<typeof olderNative>).setRowBatchHandler
         olderExecuteAsync = jest.requireActual<
           typeof import('../operations/execute')
-        >('../operations/execute').executeAsync
+        >('../operations/execute').executeAsyncNative
       })
       jest
         .mocked(olderNative.executeAsync)
@@ -240,35 +241,54 @@ describe('execute', () => {
     expect(result.rows.length).toBe(3)
   })
 
-  it('passes a row callback to native builds without setRowBatchHandler', async () => {
-    let olderNative = HybridNitroSQLite
-    let olderExecuteAsync = executeAsync
-    jest.isolateModules(() => {
-      olderNative =
-        jest.requireMock<typeof import('../nitro')>(
-          '../nitro',
-        ).HybridNitroSQLite
-      delete (olderNative as Partial<typeof olderNative>).setRowBatchHandler
-      olderExecuteAsync = jest.requireActual<
-        typeof import('../operations/execute')
-      >('../operations/execute').executeAsync
-    })
-    jest
-      .mocked(olderNative.executeAsync)
-      .mockImplementationOnce(async (_dbName, _query, _params, onRows) => {
-        onRows?.([{ value: 1 }])
-        return nativeResult([{ value: 2 }])
+  it.each([false, true])(
+    'passes a row callback and transaction requirement without setRowBatchHandler: %s',
+    async (requireTransaction) => {
+      let olderNative = HybridNitroSQLite
+      let olderExecuteAsync = executeAsyncNative
+      jest.isolateModules(() => {
+        olderNative =
+          jest.requireMock<typeof import('../nitro')>(
+            '../nitro',
+          ).HybridNitroSQLite
+        delete (olderNative as Partial<typeof olderNative>).setRowBatchHandler
+        olderExecuteAsync = jest.requireActual<
+          typeof import('../operations/execute')
+        >('../operations/execute').executeAsyncNative
       })
+      jest
+        .mocked(olderNative.executeAsync)
+        .mockImplementationOnce(async (_dbName, _query, _params, onRows) => {
+          onRows?.([{ value: 1 }])
+          return nativeResult([{ value: 2 }])
+        })
 
-    const result = await olderExecuteAsync(dbName, query)
-    expect(result.results).toEqual([{ value: 1 }, { value: 2 }])
-    expect(olderNative.executeAsync).toHaveBeenCalledWith(
-      dbName,
-      query,
-      undefined,
-      expect.any(Function),
-    )
-  })
+      const result = await olderExecuteAsync(
+        dbName,
+        query,
+        undefined,
+        requireTransaction,
+      )
+      expect(result.results).toEqual([{ value: 1 }, { value: 2 }])
+      if (requireTransaction) {
+        expect(olderNative.executeAsync).toHaveBeenCalledWith(
+          dbName,
+          query,
+          undefined,
+          expect.any(Function),
+          undefined,
+          true,
+        )
+      } else {
+        expect(olderNative.executeAsync).toHaveBeenCalledWith(
+          dbName,
+          query,
+          undefined,
+          expect.any(Function),
+        )
+      }
+    },
+  )
 
   it('keeps the native rows when no batch was delivered', async () => {
     const native = nativeResult([{ value: 7 }])
