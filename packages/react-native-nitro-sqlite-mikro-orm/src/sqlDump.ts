@@ -25,10 +25,8 @@ const keywords: ReadonlyMap<string, KeywordToken> = new Map([
 
 /** @internal Yield original SQL and identify statements that can open a transaction. */
 export function* readDumpStatements(
-  dump: string,
+  sql: string,
 ): Generator<{ sql: string; transactionStart?: TransactionStart }> {
-  const terminator = dump.indexOf('\0')
-  const sql = terminator === -1 ? dump : dump.slice(0, terminator)
   let state: State = 0
   let start = 0
   let offset = 0

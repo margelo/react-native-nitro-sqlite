@@ -1,66 +1,33 @@
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
-import { extname } from 'node:path'
-import { afterEach, mock, test } from 'node:test'
+import * as nodeModule from 'node:module'
+import { afterEach, test } from 'node:test'
 import { defineEntity, MikroORM, p } from '@mikro-orm/sql'
 import BetterSqlite3 from 'better-sqlite3'
 import { CompiledQuery, type QueryResult } from 'kysely'
 import { GenericSqliteDriver } from 'kysely-generic-sqlite'
-const mockUrl = new URL(
-  '../../react-native-nitro-sqlite/src/mock.ts',
-  import.meta.url,
-)
-const packagesUrl = new URL('../../', import.meta.url).href
+import { resolve } from './resolve.mjs'
 
-// Metro resolves extensionless TypeScript imports. Give Node the same source
-// entry points and redirect the native module to the existing SQLite mock.
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === 'react-native-nitro-sqlite') {
-      return nextResolve(mockUrl.href, context)
-    }
-    if (
-      context.parentURL?.startsWith(packagesUrl) &&
-      (specifier.startsWith('./') || specifier.startsWith('../')) &&
-      extname(specifier) === ''
-    ) {
-      return nextResolve(`${specifier}.ts`, context)
-    }
-    return nextResolve(specifier, context)
-  },
-})
+if (nodeModule.registerHooks) {
+  nodeModule.registerHooks({ resolve })
+} else {
+  nodeModule.register('./resolve.mjs', import.meta.url)
+}
 
 const { open, resetAllDatabases } = await import(
   '../../react-native-nitro-sqlite/src/mock.ts'
 )
-
-let beforeExecute: ((sql: string) => Promise<void> | undefined) | undefined
-let beforeClose: (() => void) | undefined
-mock.module(mockUrl, {
-  exports: {
-    open: (options: Parameters<typeof open>[0]) => {
-      const database = open(options)
-      const executeAsync: typeof database.executeAsync = async (
-        sql,
-        params,
-      ) => {
-        await beforeExecute?.(sql)
-        return database.executeAsync(sql, params)
-      }
-      return {
-        ...database,
-        executeAsync,
-        close: () => {
-          beforeClose?.()
-          database.close()
-        },
-      }
-    },
-  },
-})
+const { nativeHooks } = await import('./nativeMock.ts')
 const { NitroSQLiteDriver } = await import('../src/index.ts')
 
-async function setCacheSize(connection: unknown, size: number): Promise<void> {
+let beforeExecute: typeof nativeHooks.beforeExecute
+let beforeClose: typeof nativeHooks.beforeClose
+nativeHooks.beforeExecute = (sql) => beforeExecute?.(sql)
+nativeHooks.beforeClose = () => beforeClose?.()
+
+async function setBusyTimeout(
+  connection: unknown,
+  milliseconds: number,
+): Promise<void> {
   if (
     typeof connection !== 'object' ||
     connection === null ||
@@ -70,7 +37,7 @@ async function setCacheSize(connection: unknown, size: number): Promise<void> {
     throw new Error('Expected a Kysely connection')
   }
   await connection.executeQuery(
-    CompiledQuery.raw(`pragma cache_size = ${size}`),
+    CompiledQuery.raw(`pragma busy_timeout = ${milliseconds}`),
   )
 }
 
@@ -81,6 +48,16 @@ const Note = defineEntity({
 
 function createOrm(dbName: string) {
   return new MikroORM({ driver: NitroSQLiteDriver, dbName, entities: [Note] })
+}
+
+function seedNote(name: string, id: number, location?: string): void {
+  const database = open({ name, location })
+  try {
+    database.execute('CREATE TABLE note (id INTEGER PRIMARY KEY)')
+    database.execute('INSERT INTO note VALUES (?)', [id])
+  } finally {
+    database.close()
+  }
 }
 
 afterEach(() => {
@@ -97,22 +74,22 @@ test('awaits the Kysely connection hook once per handle and runs it again after 
     entities: [Note],
     onCreateConnection: async (connection) => {
       hookCalls++
-      await setCacheSize(connection, 42)
+      await setBusyTimeout(connection, 42)
     },
   })
 
   try {
     const connection = orm.em.getConnection()
     assert.equal(hookCalls, 0)
-    assert.deepEqual(await connection.execute('pragma cache_size'), [
-      { cache_size: 42 },
+    assert.deepEqual(await connection.execute('pragma busy_timeout'), [
+      { timeout: 42 },
     ])
     await connection.execute('select 1')
     assert.equal(hookCalls, 1)
 
     await orm.reconnect()
-    assert.deepEqual(await connection.execute('pragma cache_size'), [
-      { cache_size: 42 },
+    assert.deepEqual(await connection.execute('pragma busy_timeout'), [
+      { timeout: 42 },
     ])
     assert.equal(hookCalls, 2)
   } finally {
@@ -128,14 +105,14 @@ test('keeps the replica hook through reconnect and retries failed setup', async 
     driver: NitroSQLiteDriver,
     dbName: 'replica-hook.db',
     entities: [Note],
-    onCreateConnection: (connection) => setCacheSize(connection, 42),
+    onCreateConnection: (connection) => setBusyTimeout(connection, 42),
     replicas: [
       {
         name: 'reader',
         onCreateConnection: async (connection) => {
           replicaHookCalls++
           if (failReplicaSetup) throw hookError
-          await setCacheSize(connection, 73)
+          await setBusyTimeout(connection, 73)
         },
       },
     ],
@@ -145,26 +122,26 @@ test('keeps the replica hook through reconnect and retries failed setup', async 
     await orm.connect()
     const reader = orm.em.getConnection('read')
     const writer = orm.em.getConnection('write')
-    assert.deepEqual(await reader.execute('pragma cache_size'), [
-      { cache_size: 73 },
+    assert.deepEqual(await reader.execute('pragma busy_timeout'), [
+      { timeout: 73 },
     ])
 
     await orm.reconnect({
-      onCreateConnection: (connection) => setCacheSize(connection, 52),
+      onCreateConnection: (connection) => setBusyTimeout(connection, 52),
     })
-    assert.deepEqual(await reader.execute('pragma cache_size'), [
-      { cache_size: 73 },
+    assert.deepEqual(await reader.execute('pragma busy_timeout'), [
+      { timeout: 73 },
     ])
-    assert.deepEqual(await writer.execute('pragma cache_size'), [
-      { cache_size: 52 },
+    assert.deepEqual(await writer.execute('pragma busy_timeout'), [
+      { timeout: 52 },
     ])
 
     failReplicaSetup = true
     await assert.rejects(orm.reconnect(), (error) => error === hookError)
     failReplicaSetup = false
     await orm.reconnect()
-    assert.deepEqual(await reader.execute('pragma cache_size'), [
-      { cache_size: 73 },
+    assert.deepEqual(await reader.execute('pragma busy_timeout'), [
+      { timeout: 73 },
     ])
     assert.equal(replicaHookCalls, 4)
   } finally {
@@ -177,21 +154,130 @@ test('uses the current default on replicas without a hook after reconnect', asyn
     driver: NitroSQLiteDriver,
     dbName: 'replica-default-hook.db',
     entities: [Note],
-    onCreateConnection: (connection) => setCacheSize(connection, 42),
+    onCreateConnection: (connection) => setBusyTimeout(connection, 42),
     replicas: [{ name: 'reader' }],
   })
 
   try {
     await orm.connect()
     const reader = orm.em.getConnection('read')
-    assert.deepEqual(await reader.execute('pragma cache_size'), [
-      { cache_size: 42 },
+    assert.deepEqual(await reader.execute('pragma busy_timeout'), [
+      { timeout: 42 },
     ])
     await orm.reconnect({
-      onCreateConnection: (connection) => setCacheSize(connection, 52),
+      onCreateConnection: (connection) => setBusyTimeout(connection, 52),
     })
-    assert.deepEqual(await reader.execute('pragma cache_size'), [
-      { cache_size: 52 },
+    assert.deepEqual(await reader.execute('pragma busy_timeout'), [
+      { timeout: 52 },
+    ])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('opens the explicit replica database before and after reconnect', async () => {
+  seedNote('writer.db', 1)
+  seedNote('reader.db', 2)
+  seedNote('new-writer.db', 3)
+  const orm = new MikroORM({
+    driver: NitroSQLiteDriver,
+    dbName: 'writer.db',
+    entities: [Note],
+    replicas: [{ name: 'reader', dbName: 'reader.db' }],
+  })
+
+  try {
+    const reader = orm.em.getConnection('read')
+    const writer = orm.em.getConnection('write')
+    const read = 'SELECT id FROM note'
+    assert.deepEqual(await reader.execute(read), [{ id: 2 }])
+    assert.deepEqual(await writer.execute(read), [{ id: 1 }])
+
+    await orm.reconnect({ dbName: 'new-writer.db' })
+    assert.deepEqual(await reader.execute(read), [{ id: 2 }])
+    assert.deepEqual(await writer.execute(read), [{ id: 3 }])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('keeps explicit read-only replica options across reconnect and failed setup', async () => {
+  const dbName = 'replica-location.db'
+  seedNote(dbName, 1, 'writer')
+  seedNote(dbName, 2, 'reader')
+  seedNote(dbName, 3, 'new-writer')
+  const hookError = new Error('replica setup failed')
+  let shouldFailHook = false
+  const orm = new MikroORM({
+    driver: NitroSQLiteDriver,
+    dbName,
+    entities: [Note],
+    driverOptions: { location: 'writer' },
+    replicas: [
+      {
+        name: 'reader',
+        driverOptions: () => ({ location: 'reader', readOnly: true }),
+        onCreateConnection: async () => {
+          if (shouldFailHook) throw hookError
+        },
+      },
+    ],
+  })
+
+  try {
+    const reader = orm.em.getConnection('read')
+    const read = 'SELECT id FROM note'
+    assert.deepEqual(await reader.execute(read), [{ id: 2 }])
+    await assert.rejects(
+      reader.execute('INSERT INTO note VALUES (4)'),
+      /readonly/,
+    )
+
+    shouldFailHook = true
+    await assert.rejects(
+      orm.reconnect({ driverOptions: { location: 'new-writer' } }),
+      (error) => error === hookError,
+    )
+    shouldFailHook = false
+    assert.deepEqual(await reader.execute(read), [{ id: 2 }])
+    await assert.rejects(
+      reader.execute('INSERT INTO note VALUES (4)'),
+      /readonly/,
+    )
+    assert.deepEqual(await orm.em.getConnection('write').execute(read), [
+      { id: 3 },
+    ])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('replicas without overrides use the current database name and options', async () => {
+  seedNote('original.db', 1, 'original')
+  seedNote('current.db', 2, 'current')
+  seedNote('reconnected.db', 3, 'reconnected')
+  const orm = new MikroORM({
+    driver: NitroSQLiteDriver,
+    dbName: 'original.db',
+    driverOptions: { location: 'original' },
+    entities: [Note],
+    replicas: [{ name: 'reader' }],
+  })
+
+  try {
+    const reader = orm.em.getConnection('read')
+    const read = 'SELECT id FROM note'
+    orm.config.set('dbName', 'current.db')
+    orm.config.set('driverOptions', { location: 'current' })
+    assert.deepEqual(await reader.execute(read), [{ id: 2 }])
+
+    await orm.reconnect({
+      dbName: 'reconnected.db',
+      driverOptions: { location: 'reconnected' },
+    })
+    assert.deepEqual(await reader.execute(read), [{ id: 3 }])
+    assert.deepEqual(await orm.em.getConnection('write').execute(read), [
+      { id: 3 },
     ])
   } finally {
     await orm.close()
@@ -292,6 +378,117 @@ test('rolls back a failed dump before queued work acquires the connection', asyn
   }
 })
 
+for (const start of ['BEGIN', 'SAVEPOINT unfinished']) {
+  test(`rejects an unfinished ${start} and rolls it back before queued work`, async () => {
+    const name = 'unfinished-dump.db'
+    const orm = createOrm(name)
+    const connection = orm.em.getConnection()
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    const read = 'SELECT id FROM note ORDER BY id'
+    let waitingQuery: Promise<unknown> | undefined
+
+    try {
+      await orm.schema.create()
+      beforeExecute = (sql) => {
+        if (!sql.includes('VALUES (2)')) return
+        started.resolve()
+        return resume.promise
+      }
+      const dump = connection.executeDump(
+        `BEGIN; INSERT INTO note VALUES (1); COMMIT; ${start}; INSERT INTO note VALUES (2);`,
+      )
+      const rejected = assert.rejects(dump, /unfinished transaction/)
+      await Promise.race([started.promise, rejected])
+      waitingQuery = connection.execute('INSERT INTO note VALUES (3)')
+      resume.resolve()
+      await Promise.all([rejected, waitingQuery])
+
+      const observer = open({ name, connection: 'independent' })
+      try {
+        assert.deepEqual(observer.execute(read).results, [{ id: 1 }, { id: 3 }])
+      } finally {
+        observer.close()
+      }
+    } finally {
+      resume.resolve()
+      await Promise.allSettled([waitingQuery])
+      await orm.close()
+    }
+  })
+}
+
+test('rejects a dump containing NUL before running SQL', async () => {
+  const orm = createOrm('nul-dump.db')
+  const connection = orm.em.getConnection()
+  try {
+    await orm.schema.create()
+    const dump =
+      'INSERT INTO note VALUES (1); BEGIN; INSERT INTO note VALUES (2);\0COMMIT;'
+    await assert.rejects(connection.executeDump(dump), /NUL/)
+    assert.deepEqual(await connection.execute('SELECT id FROM note'), [])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('leaves a caller-owned transaction and savepoint open after a successful dump', async () => {
+  const orm = createOrm('caller-savepoint.db')
+  const connection = orm.em.getConnection()
+  try {
+    await orm.schema.create()
+    await connection.execute('BEGIN')
+    await connection.execute('INSERT INTO note VALUES (1)')
+    await connection.executeDump(
+      'SAVEPOINT nested; INSERT INTO note VALUES (2);',
+    )
+    await connection.execute('ROLLBACK TO nested')
+    await connection.execute('COMMIT')
+    assert.deepEqual(await connection.execute('SELECT id FROM note'), [
+      { id: 1 },
+    ])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('rejects streaming and releases the connection for ordinary queries', async () => {
+  const name = 'streaming.db'
+  seedNote(name, 1)
+  const orm = createOrm(name)
+  const em = orm.em.fork()
+  try {
+    const stream = em.stream(Note)
+    await assert.rejects(stream.next(), /streamQuery\(\) is not supported/)
+    assert.deepEqual(await em.getConnection().execute('SELECT id FROM note'), [
+      { id: 1 },
+    ])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('identifies unsupported raw query parameter types without exposing their values', async () => {
+  const orm = createOrm('raw-parameters.db')
+  try {
+    const client = orm.em.getKysely()
+    for (const [type, value] of [
+      ['Date', new Date('2026-03-19T13:02:54.000Z')],
+      ['bigint', 9007199254740993n],
+    ]) {
+      await assert.rejects(
+        client.executeQuery(CompiledQuery.raw('SELECT ? AS value', [value])),
+        {
+          name: 'TypeError',
+          message: `Unsupported Nitro SQLite query parameter type: ${type}`,
+        },
+      )
+    }
+  } finally {
+    await orm.close()
+  }
+})
+
 test('preserves a caller-owned transaction after a failed dump', async () => {
   const orm = createOrm('caller-transaction.db')
   const connection = orm.em.getConnection()
@@ -351,6 +548,21 @@ test('preserves deferred foreign keys when a dump opens and releases a savepoint
     )
     assert.deepEqual(await connection.execute('SELECT note_id FROM entry'), [
       { note_id: 1 },
+    ])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('preserves deferred foreign keys set after a completed dump transaction', async () => {
+  const orm = createOrm('dump-after-commit.db')
+  const connection = orm.em.getConnection()
+  try {
+    await connection.executeDump(
+      'BEGIN; COMMIT; PRAGMA defer_foreign_keys = ON;',
+    )
+    assert.deepEqual(await connection.execute('PRAGMA defer_foreign_keys'), [
+      { defer_foreign_keys: 1 },
     ])
   } finally {
     await orm.close()
