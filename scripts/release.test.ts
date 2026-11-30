@@ -136,6 +136,30 @@ test('a prerelease lane starts from an exact version and continues with prerelea
   })
 })
 
+test('plans the next prerelease from the release branch after merging tagged main', () => {
+  fixture(() => {
+    git('switch', '-c', 'release/nitro-v1')
+    setVersion('11.0.0-nitro-v1.0')
+    git('commit', '-am', 'chore: release 11.0.0-nitro-v1.0')
+    git('tag', 'v11.0.0-nitro-v1.0')
+    git('commit', '--allow-empty', '-m', 'fix: update Nitro V1')
+    git('switch', 'main')
+    git('commit', '--allow-empty', '-m', 'fix: update main')
+    git('commit', '--allow-empty', '-m', 'fix: update main again')
+    git('commit', '--allow-empty', '-m', 'chore: release 10.4.0')
+    git('tag', 'v10.4.0')
+    git('switch', 'release/nitro-v1')
+    git('merge', '--no-ff', '--no-edit', 'main')
+
+    assert.deepEqual(releasePlan('prerelease'), {
+      baseline: '11.0.0-nitro-v1.0',
+      version: '11.0.0-nitro-v1.1',
+      previousTag: 'v11.0.0-nitro-v1.0',
+      previousSha: git('rev-parse', 'v11.0.0-nitro-v1.0'),
+    })
+  })
+})
+
 test('a release waits for optional native checks and fails on unsuccessful CI', () => {
   const success = { status: 'COMPLETED', conclusion: 'SUCCESS' }
   assert.equal(
@@ -456,8 +480,8 @@ function fixture(run: (directory: string) => void): void {
   }
 }
 
-function git(...args: string[]): void {
-  execFileSync('git', args, { stdio: 'pipe' })
+function git(...args: string[]): string {
+  return execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim()
 }
 
 function setVersion(version: string): void {

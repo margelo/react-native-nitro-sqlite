@@ -47,6 +47,37 @@ test('regenerates a published release from its previous tag and omits the sectio
   })
 })
 
+test('generates prerelease notes from the preceding release branch tag after merging tagged main', () => {
+  const version = '11.0.0-nitro-v1.1'
+  const previousTag = 'v11.0.0-nitro-v1.0'
+  withFixture(
+    '',
+    (directory) => {
+      git(directory, 'tag', previousTag)
+      git(directory, 'commit', '--allow-empty', '-m', 'fix: update Nitro V1')
+      git(directory, 'switch', 'main')
+      git(directory, 'commit', '--allow-empty', '-m', 'fix: update main')
+      git(directory, 'commit', '--allow-empty', '-m', 'chore: release 10.4.0')
+      git(directory, 'tag', 'v10.4.0')
+      git(directory, 'switch', 'release/1.0')
+      git(directory, 'merge', '--no-ff', '--no-edit', 'main')
+      writeFileSync(
+        join(directory, 'CHANGELOG.md'),
+        `# Changelog\n\n## ${version}\n\n* repair runtime connections\n`,
+      )
+      git(directory, 'commit', '-am', `chore: release ${version}`)
+      git(directory, 'tag', `v${version}`)
+
+      const notes = generate(directory, version)
+      assert.ok(
+        notes.includes(`The changes since ${previousTag} are listed below.`),
+      )
+      assert.ok(notes.includes('repair runtime connections'))
+    },
+    { version, previousTag },
+  )
+})
+
 test('rejects a release increment before generating notes', () => {
   withFixture('', (directory) => {
     assert.throws(
@@ -86,13 +117,18 @@ function generate(directory: string, version = '1.0.1'): string {
     env: {
       ...process.env,
       PATH: `${join(directory, 'bin')}:${process.env.PATH}`,
+      EXPECTED_RELEASE_COMMIT: git(directory, 'rev-parse', 'HEAD'),
     },
     stdio: 'pipe',
   })
   return readFileSync(destination, 'utf8')
 }
 
-function withFixture(body: string, run: (directory: string) => void): void {
+function withFixture(
+  body: string,
+  run: (directory: string) => void,
+  range = { version: '1.0.1', previousTag: 'v1.0.0' },
+): void {
   const directory = mkdtempSync(join(tmpdir(), 'nitrosqlite-release-notes-'))
   try {
     git(directory, 'init', '-b', 'main')
@@ -121,6 +157,7 @@ function withFixture(body: string, run: (directory: string) => void): void {
     git(directory, 'tag', 'v1.0.0')
     git(directory, 'branch', 'release/1.0')
     git(directory, 'commit', '--allow-empty', '-m', 'feat: main only feature')
+    git(directory, 'tag', 'v1.2.0')
     git(directory, 'switch', 'release/1.0')
     git(
       directory,
@@ -132,7 +169,18 @@ function withFixture(body: string, run: (directory: string) => void): void {
     mkdirSync(join(directory, 'bin'))
     writeFileSync(
       join(directory, 'bin/gh'),
-      `#!/usr/bin/env node\nconst args = process.argv.slice(2);\nif (!args.includes('previous_tag_name=v1.0.0') || !args.includes('tag_name=v1.0.1')) throw new Error('Incorrect GitHub release range');\nprocess.stdout.write(${JSON.stringify(JSON.stringify({ body }))});\n`,
+      `#!/usr/bin/env node
+const args = process.argv.slice(2)
+const expected = [
+  ${JSON.stringify(`previous_tag_name=${range.previousTag}`)},
+  ${JSON.stringify(`tag_name=v${range.version}`)},
+  'target_commitish=' + process.env.EXPECTED_RELEASE_COMMIT,
+]
+for (const field of expected) {
+  if (!args.includes(field)) throw new Error('Missing GitHub release field ' + field + ' in ' + args.join(' '))
+}
+process.stdout.write(${JSON.stringify(JSON.stringify({ body }))})
+`,
       { mode: 0o755 },
     )
     run(directory)
@@ -141,6 +189,10 @@ function withFixture(body: string, run: (directory: string) => void): void {
   }
 }
 
-function git(directory: string, ...args: string[]): void {
-  execFileSync('git', args, { cwd: directory, stdio: 'pipe' })
+function git(directory: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd: directory,
+    encoding: 'utf8',
+    stdio: 'pipe',
+  }).trim()
 }

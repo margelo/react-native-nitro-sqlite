@@ -9,18 +9,11 @@ const versionPattern =
  * Increments from a prerelease finish its version first, so 11.0.0-beta.2 becomes 11.0.0 for patch, minor or major.
  * @param increment A patch, minor, major or prerelease increment, or an exact version such as 11.0.0-beta.0.
  *   A prerelease increment continues the current prerelease, so 11.0.0-beta.0 becomes 11.0.0-beta.1.
- * @returns The previous reachable tag, baseline version and requested version.
- * @throws If no release tag is reachable, the version does not increase, or its tag already exists.
+ * @returns The previous release line tag, baseline version and requested version.
+ * @throws If the release line has no tag, the version does not increase, or its tag already exists.
  */
 export function releasePlan(increment: string) {
-  const previousTag = git(
-    'describe',
-    '--tags',
-    '--match',
-    'v[0-9]*',
-    '--abbrev=0',
-    'HEAD',
-  )
+  const previousTag = findPreviousReleaseTag('HEAD')
   const metadata: unknown = JSON.parse(readFileSync('package.json', 'utf8'))
   if (
     !metadata ||
@@ -58,6 +51,23 @@ export function releasePlan(increment: string) {
     previousTag,
     previousSha: git('rev-list', '-n', '1', previousTag),
   }
+}
+
+/** Find a release tag on the first-parent history of a Git revision.
+ * @param revision Starting Git revision, included in the search. Pass the parent of a tagged release to exclude that release.
+ * @returns The closest matching release tag on the release line.
+ * @throws If the revision is invalid or no release tag exists on that history.
+ */
+export function findPreviousReleaseTag(revision: string): string {
+  return git(
+    'describe',
+    '--first-parent',
+    '--tags',
+    '--match',
+    'v[0-9]*',
+    '--abbrev=0',
+    revision,
+  )
 }
 
 /** Verify every published package, example version and internal dependency before publication.
