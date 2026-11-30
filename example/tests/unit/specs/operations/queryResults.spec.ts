@@ -162,6 +162,50 @@ export default function registerQueryResultUnitTests() {
     }
   })
 
+  for (const rowCount of [255, 256, 257, 512]) {
+    it(`keeps row order, identities, and column types across ${rowCount} synchronous rows`, () => {
+      const { results, rowBatchCount } = testDb.execute(
+        `${selectRows(
+          `n AS id, x'01' AS duplicate, 7 AS duplicate,
+          NULL AS "__proto__", x'0102' AS "__proto__",
+          CASE WHEN n > 256 THEN x'0042' ELSE CAST(x'610062' AS TEXT) END AS mixed,
+          -0.0 AS negative_zero, 1 AS "2", 2 AS "1", 5 AS "constructor"`,
+          rowCount,
+        )} ORDER BY id`,
+      )
+
+      expect(rowBatchCount).toBe(0)
+      expect(results).toHaveLength(rowCount)
+      expect(new Set(results).size).toBe(rowCount)
+      for (const [index, row] of results.entries()) {
+        expect(row.id).toBe(index + 1)
+        expect(row.duplicate).toBe(7)
+        expect(Object.getPrototypeOf(row)).toBe(Object.prototype)
+        expect(Object.keys(row)).toEqual([
+          '1',
+          '2',
+          'id',
+          'duplicate',
+          '__proto__',
+          'mixed',
+          'negative_zero',
+          'constructor',
+        ])
+        const descriptor = Object.getOwnPropertyDescriptor(row, '__proto__')
+        expect(descriptor?.configurable).toBe(true)
+        expect(descriptor?.enumerable).toBe(true)
+        expect(descriptor?.writable).toBe(true)
+        expect(readBlobBytes(descriptor?.value)).toEqual([1, 2])
+        expect(Object.is(row.negative_zero, -0)).toBe(true)
+        expect(Object.getOwnPropertyDescriptor(row, 'constructor')?.value).toBe(
+          5,
+        )
+        if (index >= 256) expect(readBlobBytes(row.mixed)).toEqual([0, 66])
+        else expect(row.mixed).toBe('a\0b')
+      }
+    })
+  }
+
   it('restores binary and infinite values across asynchronous batch boundaries', async () => {
     const result = await testDb.executeAsync(`
       WITH RECURSIVE counter(id) AS (
@@ -190,7 +234,14 @@ export default function registerQueryResultUnitTests() {
   })
 }
 
-// The native side converts results with few cells directly and encodes larger ones as JSON, so cover both.
+function readBlobBytes(value: unknown): number[] {
+  if (!(value instanceof ArrayBuffer)) {
+    throw new Error('Expected a binary result')
+  }
+  return Array.from(new Uint8Array(value))
+}
+
+// Larger results use compact storage for sync calls and JSON for async calls.
 const resultShapes = [
   { name: 'one row', rowCount: 1 },
   { name: 'many rows', rowCount: 40 },
