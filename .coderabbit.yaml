@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  profile: chill
+  in_progress_fortune: false
+  auto_review:
+    # Stacked PRs target the preceding branch, which can have any name.
+    base_branches: ['.*']
+  path_filters:
+    - '!packages/react-native-nitro-sqlite/nitrogen/generated/**'
+    - '!packages/react-native-nitro-sqlite/cpp/sqlite/sqlite3.{c,h}'
+    - '!packages/react-native-nitro-sqlite-vec/cpp/sqlite-vec/**'
+  path_instructions:
+    - path: 'packages/react-native-nitro-sqlite/cpp/**'
+      instructions: >
+        Trace ownership of connections, prepared statements, and row buffers
+        across queued work, errors, and close. Flag an interleaving that can
+        finalize a statement while it is in use or let one connection act on
+        another connection's transaction.
+    - path: 'packages/react-native-nitro-sqlite/src/**'
+      instructions: >
+        Trace queue and transaction changes through both sync and async callers.
+        Look for same-connection deadlocks and pending statements that can run
+        after rollback. For a public contract change, compare the Nitro spec,
+        native implementation, and Node mock wherever they expose that behavior.
+    - path: 'packages/react-native-nitro-sqlite-drizzle/src/**'
+      instructions: >
+        Check parameter binding and result column order against Drizzle's
+        expectations. For transaction or migration changes, trace the failure
+        path for partial writes or prematurely recorded migrations.
+    - path: 'packages/react-native-nitro-sqlite*/{*.podspec,android/**,ios/**,plugin/**,app.plugin.js,cpp/*Register*}'
+      instructions: >
+        Follow changed SQLite build options through Gradle, CocoaPods, and Expo
+        prebuild where supported. Check that bundled builds use private SQLite
+        symbols, system SQLite builds use the platform symbols, and optional
+        sqlite-vec registration uses the same SQLite as the connection.
