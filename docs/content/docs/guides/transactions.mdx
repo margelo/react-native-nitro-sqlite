@@ -62,3 +62,11 @@ Await every `tx.executeAsync()` and `tx.executeRawAsync()` before the callback r
 `tx.commit()` and `tx.rollback()` are synchronous. Their declared return type exposes the native query result fields. The JavaScript helper also adds `rows` at runtime, but that field is not in their declared type. Use them to finalize the transaction, not to retrieve rows. The transaction starts with `BEGIN TRANSACTION`, which runs synchronously like `COMMIT` because a deferred `BEGIN` takes no lock. The global [`NitroSQLite.transaction`](/api/react-native-nitro-sqlite/variables/NitroSQLite) helper also accepts `isExclusive` to use `BEGIN EXCLUSIVE TRANSACTION`, which runs on the connection's background thread because it can wait for another connection's lock. See [transaction modes](/docs/concepts/transactions#transaction-modes) for the SQLite differences.
 
 For a fixed list of statements and parameter sets, [batch operations](/docs/guides/batch-operations) need less callback code. See the generated [`Transaction` reference](/api/react-native-nitro-sqlite/interfaces/Transaction) for exact method types.
+
+## Import a SQLite dump with MikroORM
+
+SQLite commits statements individually in autocommit mode. A dump can group statements with `BEGIN` or an outermost `SAVEPOINT`. Rolling back an open transaction leaves earlier commits in place.
+
+`orm.em.getConnection().executeDump(sql)` runs the dump on the ORM connection and follows the transaction commands in the SQL. If a statement fails, the Nitro SQLite driver stops the import and rolls back any open transaction started by the dump before handing the connection to queued work. If you opened a transaction before calling `executeDump()`, finish it yourself and keep unrelated work off the connection until it ends.
+
+The import reports the original error. If the driver cannot roll back a transaction started by the dump, reconnect before running more queries on that connection.

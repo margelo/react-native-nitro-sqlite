@@ -4,7 +4,8 @@ import { extname } from 'node:path'
 import { afterEach, mock, test } from 'node:test'
 import { defineEntity, MikroORM, p } from '@mikro-orm/sql'
 import BetterSqlite3 from 'better-sqlite3'
-import { CompiledQuery } from 'kysely'
+import { CompiledQuery, type QueryResult } from 'kysely'
+import { GenericSqliteDriver } from 'kysely-generic-sqlite'
 const mockUrl = new URL(
   '../../react-native-nitro-sqlite/src/mock.ts',
   import.meta.url,
@@ -119,7 +120,10 @@ test('awaits the Kysely connection hook once per handle and runs it again after 
   }
 })
 
-test('prefers the replica connection hook over the ORM default', async () => {
+test('keeps the replica hook through reconnect and retries failed setup', async () => {
+  const hookError = new Error('replica setup failed')
+  let failReplicaSetup = false
+  let replicaHookCalls = 0
   const orm = new MikroORM({
     driver: NitroSQLiteDriver,
     dbName: 'replica-hook.db',
@@ -128,21 +132,67 @@ test('prefers the replica connection hook over the ORM default', async () => {
     replicas: [
       {
         name: 'reader',
-        onCreateConnection: (connection) => setCacheSize(connection, 73),
+        onCreateConnection: async (connection) => {
+          replicaHookCalls++
+          if (failReplicaSetup) throw hookError
+          await setCacheSize(connection, 73)
+        },
       },
     ],
   })
 
   try {
     await orm.connect()
-    assert.deepEqual(
-      await orm.em.getConnection('write').execute('pragma cache_size'),
-      [{ cache_size: 42 }],
-    )
-    assert.deepEqual(
-      await orm.em.getConnection('read').execute('pragma cache_size'),
-      [{ cache_size: 73 }],
-    )
+    const reader = orm.em.getConnection('read')
+    const writer = orm.em.getConnection('write')
+    assert.deepEqual(await reader.execute('pragma cache_size'), [
+      { cache_size: 73 },
+    ])
+
+    await orm.reconnect({
+      onCreateConnection: (connection) => setCacheSize(connection, 52),
+    })
+    assert.deepEqual(await reader.execute('pragma cache_size'), [
+      { cache_size: 73 },
+    ])
+    assert.deepEqual(await writer.execute('pragma cache_size'), [
+      { cache_size: 52 },
+    ])
+
+    failReplicaSetup = true
+    await assert.rejects(orm.reconnect(), (error) => error === hookError)
+    failReplicaSetup = false
+    await orm.reconnect()
+    assert.deepEqual(await reader.execute('pragma cache_size'), [
+      { cache_size: 73 },
+    ])
+    assert.equal(replicaHookCalls, 4)
+  } finally {
+    await orm.close()
+  }
+})
+
+test('uses the current default on replicas without a hook after reconnect', async () => {
+  const orm = new MikroORM({
+    driver: NitroSQLiteDriver,
+    dbName: 'replica-default-hook.db',
+    entities: [Note],
+    onCreateConnection: (connection) => setCacheSize(connection, 42),
+    replicas: [{ name: 'reader' }],
+  })
+
+  try {
+    await orm.connect()
+    const reader = orm.em.getConnection('read')
+    assert.deepEqual(await reader.execute('pragma cache_size'), [
+      { cache_size: 42 },
+    ])
+    await orm.reconnect({
+      onCreateConnection: (connection) => setCacheSize(connection, 52),
+    })
+    assert.deepEqual(await reader.execute('pragma cache_size'), [
+      { cache_size: 52 },
+    ])
   } finally {
     await orm.close()
   }
@@ -199,33 +249,165 @@ test('restores a SQLite dump with triggers, comments, and quoted semicolons', as
   }
 })
 
-test('stops at a dump error and leaves explicit transaction control to SQLite', async () => {
+test('rolls back a failed dump before queued work acquires the connection', async () => {
   const orm = createOrm('failed-dump.db')
-  const reference = new BetterSqlite3(':memory:')
   const connection = orm.em.getConnection()
+  const started = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
   const read = 'SELECT id FROM note ORDER BY id'
-  const dump =
-    'INSERT INTO note VALUES (1); BEGIN; INSERT INTO note VALUES (2); SELECT * FROM missing; INSERT INTO note VALUES (3); COMMIT;'
 
   try {
     await orm.schema.create()
-    reference.exec('CREATE TABLE note(id INTEGER PRIMARY KEY)')
-    assert.throws(() => reference.exec(dump), /no such table: missing/)
-    assert.equal(reference.inTransaction, true)
-    await assert.rejects(connection.executeDump(dump), /no such table: missing/)
-    assert.deepEqual(
-      await connection.execute(read),
-      reference.prepare(read).all(),
+    beforeExecute = (sql) => {
+      if (!sql.includes('SELECT * FROM missing')) return
+      started.resolve()
+      return resume.promise
+    }
+    const failure = assert.rejects(
+      connection.executeDump(
+        'INSERT INTO note VALUES (1); BEGIN; INSERT INTO note VALUES (3); COMMIT; BEGIN; INSERT INTO note VALUES (2); SELECT * FROM missing; INSERT INTO note VALUES (5); COMMIT;',
+      ),
+      /no such table: missing/,
+    )
+    await started.promise
+    const outside = connection.execute(read)
+    resume.resolve()
+    await failure
+    assert.deepEqual(await outside, [{ id: 1 }, { id: 3 }])
+
+    await connection.execute('INSERT INTO note VALUES (4)')
+    const observer = open({ name: 'failed-dump.db', connection: 'independent' })
+    try {
+      assert.deepEqual(observer.execute(read).results, [
+        { id: 1 },
+        { id: 3 },
+        { id: 4 },
+      ])
+    } finally {
+      observer.close()
+    }
+  } finally {
+    resume.resolve()
+    await orm.close()
+  }
+})
+
+test('preserves a caller-owned transaction after a failed dump', async () => {
+  const orm = createOrm('caller-transaction.db')
+  const connection = orm.em.getConnection()
+  try {
+    await orm.schema.create()
+    await connection.execute('BEGIN')
+    await connection.execute('INSERT INTO note VALUES (1)')
+    await assert.rejects(
+      connection.executeDump('BEGIN; INSERT INTO note VALUES (2); COMMIT;'),
+      /cannot start a transaction within a transaction/,
+    )
+    await assert.rejects(
+      connection.executeDump(
+        'SAVEPOINT nested; INSERT INTO note VALUES (2); SELECT * FROM missing;',
+      ),
+      /no such table: missing/,
     )
 
-    await connection.executeDump('ROLLBACK')
-    reference.exec('ROLLBACK')
-    assert.deepEqual(
-      await connection.execute(read),
-      reference.prepare(read).all(),
-    )
+    await connection.execute('ROLLBACK TO nested')
+    await connection.execute('COMMIT')
+    assert.deepEqual(await connection.execute('SELECT id FROM note'), [
+      { id: 1 },
+    ])
   } finally {
-    reference.close()
+    await orm.close()
+  }
+})
+
+test('rolls back an outermost savepoint left open by a failed dump', async () => {
+  const orm = createOrm('dump-savepoint.db')
+  const connection = orm.em.getConnection()
+  try {
+    await orm.schema.create()
+    await assert.rejects(
+      connection.executeDump(
+        '/* SAVEPOINT fake */ SAVEPOINT "outer; name"; INSERT INTO note VALUES (1); SELECT * FROM missing;',
+      ),
+      /no such table: missing/,
+    )
+    assert.deepEqual(await connection.execute('SELECT id FROM note'), [])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('preserves deferred foreign keys when a dump opens and releases a savepoint', async () => {
+  const orm = createOrm('dump-deferred-foreign-keys.db')
+  const connection = orm.em.getConnection()
+  try {
+    await orm.schema.create()
+    await connection.execute(
+      'CREATE TABLE entry (note_id INTEGER REFERENCES note(id))',
+    )
+    await connection.execute('PRAGMA defer_foreign_keys = ON')
+    await connection.executeDump(
+      'SAVEPOINT restore; INSERT INTO entry VALUES (1); INSERT INTO note VALUES (1); RELEASE restore;',
+    )
+    assert.deepEqual(await connection.execute('SELECT note_id FROM entry'), [
+      { note_id: 1 },
+    ])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('leaves the connection usable after SQLite automatically rolls back a failed dump', async () => {
+  const orm = createOrm('dump-auto-rollback.db')
+  const connection = orm.em.getConnection()
+  try {
+    await orm.schema.create()
+    await assert.rejects(
+      connection.executeDump(
+        'BEGIN; INSERT INTO note VALUES (1); INSERT OR ROLLBACK INTO note VALUES (1); COMMIT;',
+      ),
+      /UNIQUE constraint failed/,
+    )
+    assert.deepEqual(await connection.execute('SELECT id FROM note'), [])
+  } finally {
+    await orm.close()
+  }
+})
+
+test('preserves the dump error and blocks waiting queries if rollback fails', async () => {
+  const orm = createOrm('dump-rollback-failure.db')
+  const connection = orm.em.getConnection()
+  const rollbackStarted = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const read = 'SELECT id FROM note ORDER BY id'
+  try {
+    await orm.schema.create()
+    beforeExecute = async (sql) => {
+      if (sql === 'ROLLBACK') {
+        rollbackStarted.resolve()
+        await resume.promise
+        throw new Error('injected rollback failure')
+      }
+    }
+    const failedDump = assert.rejects(
+      connection.executeDump(
+        'INSERT INTO note VALUES (1); BEGIN; INSERT INTO note VALUES (2); SELECT * FROM missing;',
+      ),
+      /no such table: missing/,
+    )
+    await Promise.race([rollbackStarted.promise, failedDump])
+    const waitingQuery = assert.rejects(
+      connection.execute(read),
+      /failed dump rollback/,
+    )
+    resume.resolve()
+    await Promise.all([failedDump, waitingQuery])
+    await assert.rejects(connection.execute(read), /failed dump rollback/)
+
+    await orm.reconnect()
+    assert.deepEqual(await connection.execute(read), [{ id: 1 }])
+  } finally {
+    resume.resolve()
     await orm.close()
   }
 })
@@ -330,6 +512,104 @@ test('close propagates native errors and can be retried', async () => {
     await assert.rejects(orm.close(), (error) => error === nativeError)
   } finally {
     beforeClose = undefined
+    await orm.close()
+  }
+})
+
+test('a closed, unused Kysely client cannot open a native handle', async () => {
+  const name = 'closed-unused-client.db'
+  const orm = createOrm(name)
+  const connection = orm.em.getConnection()
+  const client = connection.getClient()
+
+  await connection.close()
+  await assert.rejects(
+    client.executeQuery(CompiledQuery.raw('select 1')),
+    /closing/,
+  )
+
+  open({ name }).delete()
+})
+
+test('rejects close while Kysely hands the connection to queued work', async (t) => {
+  const orm = createOrm('lease-handoff.db')
+  const connection = orm.em.getConnection()
+  const client = connection.getClient()
+  const started = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const closeAttempt = Promise.withResolvers<void>()
+  let first: Promise<unknown> | undefined
+  let next: Promise<QueryResult<unknown>> | undefined
+
+  try {
+    await orm.connect()
+    let scheduleClose = true
+    const release = GenericSqliteDriver.prototype.releaseConnection
+    t.mock.method(
+      GenericSqliteDriver.prototype,
+      'releaseConnection',
+      function (this: GenericSqliteDriver) {
+        if (scheduleClose) {
+          scheduleClose = false
+          queueMicrotask(() =>
+            queueMicrotask(() => {
+              closeAttempt.resolve(connection.close())
+            }),
+          )
+        }
+        return release.call(this)
+      },
+    )
+
+    first = client.connection().execute(async () => {
+      started.resolve()
+      await resume.promise
+    })
+    await started.promise
+    next = client
+      .connection()
+      .execute(
+        (connection) =>
+          connection.executeQuery(CompiledQuery.raw('select 42 as value')),
+        { signal: new AbortController().signal },
+      )
+    const result = Promise.all([
+      first,
+      next,
+      assert.rejects(closeAttempt.promise, /busy/),
+    ])
+    resume.resolve()
+    const [, query] = await result
+    assert.deepEqual(query.rows, [{ value: 42 }])
+  } finally {
+    resume.resolve()
+    await Promise.allSettled([first, next])
+    await orm.close()
+  }
+})
+
+test('releases the lease after acquisition fails so queued work and close can finish', async (t) => {
+  const orm = createOrm('acquire-failure.db')
+  const client = orm.em.getConnection().getClient()
+  const failure = new Error('acquire failed')
+  try {
+    await orm.connect()
+    t.mock.method(
+      GenericSqliteDriver.prototype,
+      'acquireConnection',
+      async () => {
+        throw failure
+      },
+      { times: 1 },
+    )
+    await Promise.all([
+      assert.rejects(
+        client.executeQuery(CompiledQuery.raw('select 1')),
+        failure,
+      ),
+      assert.doesNotReject(client.executeQuery(CompiledQuery.raw('select 2'))),
+    ])
+  } finally {
     await orm.close()
   }
 })

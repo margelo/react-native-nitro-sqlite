@@ -13,6 +13,7 @@ const transitions = [
 
 type State = (typeof transitions)[number][number]
 type KeywordToken = 2 | 3 | 4 | 5 | 6
+type TransactionStart = 'begin' | 'savepoint'
 const keywords: ReadonlyMap<string, KeywordToken> = new Map([
   ['explain', 2],
   ['create', 3],
@@ -22,14 +23,17 @@ const keywords: ReadonlyMap<string, KeywordToken> = new Map([
   ['end', 6],
 ])
 
-/** @internal Yield one original SQL statement at a time for SQLite to prepare. */
-export function* readDumpStatements(dump: string): Generator<string> {
+/** @internal Yield original SQL and identify statements that can open a transaction. */
+export function* readDumpStatements(
+  dump: string,
+): Generator<{ sql: string; transactionStart?: TransactionStart }> {
   const terminator = dump.indexOf('\0')
   const sql = terminator === -1 ? dump : dump.slice(0, terminator)
   let state: State = 0
   let start = 0
   let offset = 0
   let parenthesisDepth = 0
+  let transactionStart: TransactionStart | undefined
 
   while (offset < sql.length) {
     const character = sql.charAt(offset++)
@@ -56,8 +60,10 @@ export function* readDumpStatements(dump: string): Generator<string> {
       const hasStatement = state !== 0
       state = transitions[state][0]
       if (state === 0) {
-        if (hasStatement) yield sql.slice(start, offset)
+        if (hasStatement)
+          yield { sql: sql.slice(start, offset), transactionStart }
         start = offset
+        transactionStart = undefined
       }
       continue
     }
@@ -77,10 +83,11 @@ export function* readDumpStatements(dump: string): Generator<string> {
     } else if (isIdentifierCharacter(sql, offset - 1)) {
       const identifierStart = offset - 1
       while (isIdentifierCharacter(sql, offset)) offset++
-      const keyword = keywords.get(
-        sql.slice(identifierStart, offset).toLowerCase(),
-      )
-      state = transitions[state][keyword ?? 1]
+      const word = sql.slice(identifierStart, offset).toLowerCase()
+      if (state === 0 && (word === 'begin' || word === 'savepoint')) {
+        transactionStart = word
+      }
+      state = transitions[state][keywords.get(word) ?? 1]
       continue
     }
 
@@ -88,7 +95,7 @@ export function* readDumpStatements(dump: string): Generator<string> {
   }
 
   // SQLite accepts a final statement without a semicolon and reports incomplete SQL itself.
-  if (state !== 0) yield sql.slice(start)
+  if (state !== 0) yield { sql: sql.slice(start), transactionStart }
 }
 
 function findQuotedEnd(sql: string, offset: number, quote: string): number {
