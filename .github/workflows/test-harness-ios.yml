@@ -52,6 +52,9 @@ jobs:
       - name: Select Xcode ${{ matrix.config.xcode }}
         run: sudo xcode-select -s "/Applications/Xcode_${{ matrix.config.xcode }}.app/Contents/Developer"
 
+      - name: Test SQLite Swift package configuration
+        run: node --test scripts/sqlite-package-config.test.ts
+
       - name: Start iOS simulator
         run: |
           set -euo pipefail

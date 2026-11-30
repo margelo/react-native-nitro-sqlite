@@ -31,7 +31,7 @@ The group container takes precedence over the database location setting. An inva
 
 ## Build settings
 
-Swift Package Manager reads the SQLite build settings when it resolves Nitro SQLite's package, and it caches the result. Changed environment variables are picked up automatically, but changes to [`package.json` settings](/docs/configuration) are not. After changing them, delete `~/Library/Caches/org.swift.swiftpm/manifests` and rebuild.
+Swift Package Manager reads the SQLite build settings when it resolves Nitro SQLite's package, and it caches the result. Changed environment variables are picked up automatically, but changes to [`package.json` settings](/docs/configuration) or Expo’s generated `ios/Podfile.properties.json` require a refresh. After changing them, delete `~/Library/Caches/org.swift.swiftpm/manifests` and rebuild.
 
 ## Bundled or system SQLite
 
