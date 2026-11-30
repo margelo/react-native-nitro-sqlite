@@ -64,7 +64,7 @@ try {
 }
 ```
 
-An aborted read leaves whichever queue is holding it. If SQLite is already running the read, it stops when it next checks for progress. Work such as a long-running function or a wait for a database lock may delay that check. If native execution has already finished, the result still wins. Wait for the promise to settle before closing the managed connection.
+An aborted read leaves whichever queue is holding it. If SQLite is already running the read, it stops when it next checks for interruption. Work such as a long-running function or a wait for a database lock may delay that check. If native execution has already finished, the result still wins. Wait for the promise to settle before closing the managed connection.
 
 The options argument also works with `executeRawAsync()`, both global async query helpers, and [prepared statement executions](/docs/guides/prepared-statements). Queries with a signal support `SELECT`, `VALUES`, and read-only common table expressions. Run PRAGMAs, writes, and transaction commands without a signal. Transaction callback methods, batches, and imports have no cancellation option.
 
