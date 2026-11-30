@@ -4,12 +4,18 @@ import {
   SqlitePlatform,
   type Configuration,
 } from '@mikro-orm/sql'
-import { GenericSqliteDialect } from 'kysely-generic-sqlite'
+import { CompiledQuery } from 'kysely'
+import {
+  BaseSqliteDialect,
+  GenericSqliteDriver,
+  type IGenericSqlite,
+} from 'kysely-generic-sqlite'
 import {
   open,
   type NitroSQLiteConnectionOptions,
   type SQLiteValue,
 } from 'react-native-nitro-sqlite'
+import { readDumpStatements } from './sqlDump'
 
 /**
  * MikroORM SQLite driver for React Native. Set `dbName` to the database file
@@ -18,6 +24,7 @@ import {
  * Each ORM connection opens a dedicated native handle on first use and releases
  * it when the ORM closes. SQLite queries run asynchronously. Use the entity
  * manager passed to a transaction callback for every operation in that transaction.
+ * Await outstanding queries, dumps and transactions before closing the ORM.
  */
 export class NitroSQLiteDriver extends AbstractSqlDriver<NitroSQLiteConnection> {
   /** @param config The MikroORM configuration for this database. */
@@ -33,6 +40,43 @@ export type NitroSQLiteDriverOptions = Pick<
 >
 
 class NitroSQLiteConnection extends BaseSqliteConnection {
+  #dialectDriver?: NitroSQLiteKyselyDriver
+
+  /**
+   * Close the ORM connection and release its native handle.
+   * @param force MikroORM's force-close flag.
+   * @throws If the driver still has a query, dump, or transaction using the
+   * connection. Retry after the work finishes.
+   */
+  override async close(force?: boolean): Promise<void> {
+    // MikroORM clears the connection options before it asks Kysely to destroy it.
+    this.#dialectDriver?.assertCanClose()
+    await super.close(force)
+    this.#dialectDriver = undefined
+  }
+
+  /**
+   * Execute an SQLite dump on the ORM connection. Any transaction commands in
+   * the dump run as written. Result rows are discarded.
+   * @param dump SQLite statements with literal values.
+   * @throws On the first SQLite error. Later statements do not run.
+   */
+  override async executeDump(dump: string): Promise<void> {
+    await this.ensureConnection()
+    try {
+      await this.getClient()
+        .connection()
+        .execute(async (connection) => {
+          for (const statement of readDumpStatements(dump)) {
+            await connection.executeQuery(CompiledQuery.raw(statement))
+          }
+        })
+    } catch (error) {
+      if (!(error instanceof Error)) throw error
+      throw this.platform.getExceptionConverter().convertException(error)
+    }
+  }
+
   /**
    * Creates a dialect whose lifetime controls one Nitro SQLite connection.
    * Open or query errors propagate through MikroORM.
@@ -44,7 +88,9 @@ class NitroSQLiteConnection extends BaseSqliteConnection {
     const { location, readOnly, encryptionKey } = options
     const dbName = this.config.get('dbName')
     if (!dbName) throw new Error('NitroSQLiteDriver requires dbName')
-    return new GenericSqliteDialect(() => {
+    const onCreateConnection =
+      this.options.onCreateConnection ?? this.config.get('onCreateConnection')
+    const createExecutor = (): IGenericSqlite => {
       const db = open({
         name: dbName,
         location,
@@ -79,7 +125,44 @@ class NitroSQLiteConnection extends BaseSqliteConnection {
           }
         },
       }
+    }
+
+    return new BaseSqliteDialect(() => {
+      const driver = new NitroSQLiteKyselyDriver(
+        createExecutor,
+        onCreateConnection,
+      )
+      this.#dialectDriver = driver
+      return driver
     })
+  }
+}
+
+class NitroSQLiteKyselyDriver extends GenericSqliteDriver {
+  #hasLease = false
+
+  override acquireConnection() {
+    // Kysely's SQLite adapter serializes leases for this driver.
+    this.#hasLease = true
+    return super.acquireConnection()
+  }
+
+  override async releaseConnection(): Promise<void> {
+    await super.releaseConnection()
+    this.#hasLease = false
+  }
+
+  assertCanClose(): void {
+    if (this.#hasLease) {
+      throw new Error(
+        'Cannot close the Nitro SQLite connection while it is busy.',
+      )
+    }
+  }
+
+  override async destroy(): Promise<void> {
+    this.assertCanClose()
+    await super.destroy()
   }
 }
 
