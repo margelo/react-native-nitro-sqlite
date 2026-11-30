@@ -166,7 +166,7 @@ namespace {
     CachedStatement(SQLiteConnection& connection, const std::string& query)
         : _connection(connection), _query(query), _cacheable(SQLiteStatementCache::isCacheable(query)) {
       if (_cacheable) {
-        _statement = connection.statementCache.take(query);
+        _statement = connection.statementCache.take(query, _checkout);
       }
       if (_statement == nullptr) {
         _statement = prepareStatement(connection.database, query, std::nullopt).release();
@@ -174,13 +174,13 @@ namespace {
     }
 
     ~CachedStatement() {
-      if (!_cacheable) {
+      if (!_cacheable || _connection.database == nullptr) {
         sqlite3_finalize(_statement);
         return;
       }
       sqlite3_reset(_statement);
       sqlite3_clear_bindings(_statement);
-      _connection.statementCache.put(_query, _statement);
+      _connection.statementCache.put(_query, _statement, _checkout);
     }
 
     CachedStatement(const CachedStatement&) = delete;
@@ -194,6 +194,7 @@ namespace {
     SQLiteConnection& _connection;
     const std::string& _query;
     const bool _cacheable;
+    SQLiteStatementCache::Checkout _checkout;
     sqlite3_stmt* _statement = nullptr;
   };
 
