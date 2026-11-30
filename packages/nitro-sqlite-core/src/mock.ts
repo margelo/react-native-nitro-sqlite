@@ -26,6 +26,7 @@ import {
   executeRawQuery,
 } from './mock/query'
 import { runTransaction } from './mock/transaction'
+import { readCancellationError } from './readCancellationError'
 
 export type { MockConnection } from './mock/MockConnection'
 
@@ -72,9 +73,42 @@ export function open(options: ConnectionOptions): MockConnection {
   const runAsync = async <Result>(
     callback: () => Result,
     exclusive = false,
+    signal?: AbortSignal,
   ) => {
     const enqueue = exclusive ? queueOperationAsync : queueStatementAsync
-    return enqueue(queueKey, () => Promise.resolve().then(callback))
+    return enqueue(
+      queueKey,
+      () =>
+        Promise.resolve().then(() => {
+          if (signal?.aborted) throw readCancellationError()
+          return callback()
+        }),
+      signal,
+    )
+  }
+  const checkRead = (query: string, statement?: Statement) => {
+    if (database.inTransaction) {
+      throw new NitroSQLiteError(
+        'Cancellable reads require a connection outside a transaction',
+      )
+    }
+    // better-sqlite3 does not expose SQLite's authorizer. Check the first keyword
+    // before preparation because some PRAGMAs take effect during prepare().
+    const readPrefix =
+      /^(?:\s|;|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(?:SELECT|VALUES|WITH|EXPLAIN)\b/i
+    if (!readPrefix.test(query)) {
+      throw new NitroSQLiteError(
+        'Cancellation is only supported for read-only queries',
+      )
+    }
+    const prepared =
+      statement ?? database.prepare<unknown[], Record<string, unknown>>(query)
+    if (!prepared.readonly) {
+      throw new NitroSQLiteError(
+        'Cancellation is only supported for read-only queries',
+      )
+    }
+    return prepared
   }
   const close = () => {
     runSync(() => database.close())
@@ -114,12 +148,26 @@ export function open(options: ConnectionOptions): MockConnection {
     },
     execute: (query, params) =>
       runSync(() => executeQuery(database, query, params)),
-    executeAsync: (query, params) =>
-      runAsync(() => executeQuery(database, query, params)),
+    executeAsync: (query, params, queryOptions) =>
+      runAsync(
+        () =>
+          queryOptions?.signal === undefined
+            ? executeQuery(database, query, params)
+            : executePrepared(database, checkRead(query), params),
+        false,
+        queryOptions?.signal,
+      ),
     executeRaw: (query, params) =>
       runSync(() => executeRawQuery(database, query, params)),
-    executeRawAsync: (query, params) =>
-      runAsync(() => executeRawQuery(database, query, params)),
+    executeRawAsync: (query, params, queryOptions) =>
+      runAsync(
+        () =>
+          queryOptions?.signal === undefined
+            ? executeRawQuery(database, query, params)
+            : executePreparedRaw(database, checkRead(query), params),
+        false,
+        queryOptions?.signal,
+      ),
     executeBatch: (commands) => runSync(() => executeBatch(database, commands)),
     executeBatchAsync: (commands) =>
       runAsync(() => executeBatch(database, commands), true),
@@ -142,9 +190,27 @@ export function open(options: ConnectionOptions): MockConnection {
           return statement === undefined
         },
         execute: (params) => runSync(() => execute(params)),
-        executeAsync: (params) => runAsync(() => execute(params), true),
+        executeAsync: (params, queryOptions) =>
+          runAsync(
+            () => {
+              if (queryOptions?.signal !== undefined && statement !== undefined)
+                checkRead(query, statement)
+              return execute(params)
+            },
+            true,
+            queryOptions?.signal,
+          ),
         executeRaw: (params) => runSync(() => executeRaw(params)),
-        executeRawAsync: (params) => runAsync(() => executeRaw(params), true),
+        executeRawAsync: (params, queryOptions) =>
+          runAsync(
+            () => {
+              if (queryOptions?.signal !== undefined && statement !== undefined)
+                checkRead(query, statement)
+              return executeRaw(params)
+            },
+            true,
+            queryOptions?.signal,
+          ),
         finalize: () =>
           runSync(() => {
             // better-sqlite3 releases statement resources when the object is collected.

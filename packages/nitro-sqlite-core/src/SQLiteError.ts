@@ -2,7 +2,7 @@ const SQLITE_ERROR_NAME = 'SQLiteError' as const
 const NATIVE_EXCEPTION_PREFIX = '[NativeNitroSQLiteException]['
 
 /**
- * Native error categories exposed by {@linkcode SQLiteError.type}.
+ * Error categories exposed by {@linkcode SQLiteError.type}.
  * Compare against these constants when handling a specific failure. The values
  * are categories, not SQLite's numeric result codes. Import them from
  * `react-native-nitro-sqlite/errors` to avoid initializing the native module.
@@ -27,6 +27,8 @@ export const SQLiteExceptionType = {
   CouldNotLoadFile: 'CouldNotLoadFile',
   /** An empty batch was submitted. */
   NoBatchCommandsProvided: 'NoBatchCommandsProvided',
+  /** The caller cancelled an asynchronous read. */
+  OperationCancelled: 'OperationCancelled',
 } as const
 
 /**
@@ -41,16 +43,19 @@ export type SQLiteExceptionType =
 /** Error thrown by managed NitroSQLite operations. Native errors are wrapped with this class. */
 export default class SQLiteError extends Error {
   /**
-   * Recognized native category from {@linkcode SQLiteExceptionType}, or
-   * `undefined` for JavaScript failures and unrecognized native categories.
+   * Category from {@linkcode SQLiteExceptionType}, or `undefined` when
+   * the failure has no recognized category.
    */
   readonly type: SQLiteExceptionType | undefined
 
-  /** Create an error with a message and optional cause. */
-  constructor(message: string, options?: ErrorOptions) {
+  /** Create an error with a message and optional cause or explicit category. */
+  constructor(
+    message: string,
+    options?: ErrorOptions & { type?: SQLiteExceptionType },
+  ) {
     super(message, options)
     this.name = SQLITE_ERROR_NAME
-    this.type = getNativeExceptionType(message)
+    this.type = options?.type ?? getNativeExceptionType(message)
 
     // Maintains proper prototype chain for instanceof checks
     Object.setPrototypeOf(this, SQLiteError.prototype)

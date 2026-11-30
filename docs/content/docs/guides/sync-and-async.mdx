@@ -29,6 +29,45 @@ SQLite stores binary data as BLOBs. Query results return those values as `ArrayB
 
 SQLite produces results one row at a time. For larger synchronous queries that return named rows, Nitro SQLite copies the values into compact native blocks before creating the JavaScript rows. The synchronous call still blocks until the JavaScript result is ready.
 
+## Cancel an async read
+
+SQLite can interrupt a statement while it runs. Interrupting a write can roll back its entire transaction. Nitro SQLite checks that an execution with a signal is a read and that the connection is outside a transaction before it lets the execution run.
+
+Pass an `AbortSignal` to cancel work the caller no longer needs, such as a search query for an older input:
+
+```ts
+import {
+  SQLiteError,
+  SQLiteExceptionType,
+} from 'react-native-nitro-sqlite/errors'
+
+const controller = new AbortController()
+const results = db.executeAsync(
+  'SELECT * FROM notes WHERE body LIKE ?',
+  ['%SQLite%'],
+  { signal: controller.signal },
+)
+
+// When the search changes or the screen closes:
+controller.abort()
+
+try {
+  const result = await results
+  console.log(result.results)
+} catch (error) {
+  if (
+    !(error instanceof SQLiteError) ||
+    error.type !== SQLiteExceptionType.OperationCancelled
+  ) {
+    throw error
+  }
+}
+```
+
+An aborted read leaves whichever queue is holding it. If SQLite is already running the read, it stops when it next checks for progress. Work such as a long-running function or a wait for a database lock may delay that check. If native execution has already finished, the result still wins. Wait for the promise to settle before closing the managed connection.
+
+The options argument also works with `executeRawAsync()`, both global async query helpers, and [prepared statement executions](/docs/guides/prepared-statements). Queries with a signal support `SELECT`, `VALUES`, and read-only common table expressions. Run PRAGMAs, writes, and transaction commands without a signal. Transaction callback methods, batches, and imports have no cancellation option.
+
 ## Connection ordering
 
 <span id="ordering-on-one-connection" />
@@ -76,3 +115,6 @@ Native calls bypass the JavaScript queue. If you use them alongside an `open()` 
 Native direct and prepared `execute()` methods return [`NativeQueryResult`](/api/react-native-nitro-sqlite/interfaces/NativeQueryResult). Their `executeAsync()` methods resolve to the same result shape.
 
 Call raw methods through `NitroSQLite.native`. Keep SQLite thread safety enabled when work can run across multiple database connections. Use React Native's [`threadSafe` setting](/docs/configuration#thread-safety) or retain the [NitroUI adapter's native default](/docs/configuration#nitroui-build-settings).
+
+For direct native calls, create a single-use token with `NitroSQLite.native.createReadCancellation()`. Pass it as the last argument to a native async query or prepared statement execution, and call `cancel()` on that token to cancel the read. Callers using a row callback may have already received partial rows when a read is cancelled.
+

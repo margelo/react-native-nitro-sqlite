@@ -1,4 +1,6 @@
 #include "HybridPreparedStatement.hpp"
+#include "../SQLiteLogs.hpp"
+#include "HybridReadCancellation.hpp"
 #include "SQLiteConnectionOperation.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 
@@ -25,6 +27,26 @@ namespace {
     return copiedParams;
   }
 
+  std::shared_ptr<SQLitePreparedStatement> retainStatement(const std::shared_ptr<SQLitePreparedStatement>& statement,
+                                                           const std::shared_ptr<SQLiteOperationCancellation>& token) {
+    if (!token) {
+      return statement;
+    }
+    return std::shared_ptr<SQLitePreparedStatement>(statement.get(), [retained = statement, token](SQLitePreparedStatement*) mutable {
+      if (!token->isCancelled()) {
+        return;
+      }
+      // Finalization takes the connection mutex. Let the worker release the reference
+      // when a cancelled job is removed on the JavaScript thread.
+      const auto connection = retained->connection();
+      try {
+        connection->enqueueAsync([retained = std::move(retained)] {});
+      } catch (const std::exception& error) {
+        LOGE("Could not defer release of cancelled SQLite statement: %s", error.what());
+      }
+    });
+  }
+
 } // namespace
 
 HybridPreparedStatement::HybridPreparedStatement(std::shared_ptr<SQLitePreparedStatement> statement) : _statement(std::move(statement)) {}
@@ -33,23 +55,32 @@ NativeQueryResult HybridPreparedStatement::execute(const std::optional<SQLiteQue
   return _statement->execute(params, SQLiteExecutionMode::Synchronous);
 }
 
-Promise<NativeQueryResult> HybridPreparedStatement::executeAsync(const std::optional<SQLiteQueryParams>& params) {
-  auto copiedParams = copyArrayBufferParamsForBackground(params);
-  const auto statement = _statement;
-  return enqueueConnectionOperation<NativeQueryResult>(statement->connection(), [statement, copiedParams = std::move(copiedParams)]() {
-    return statement->execute(copiedParams, SQLiteExecutionMode::Asynchronous);
-  });
+Promise<NativeQueryResult> HybridPreparedStatement::executeAsync(
+    const std::optional<SQLiteQueryParams>& params,
+    const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
+  const auto token = getReadCancellation(cancellation);
+  const auto copiedParams = copyArrayBufferParamsForBackground(params);
+  const auto statement = retainStatement(_statement, token);
+
+  // The connection's worker keeps executions in call order, so JavaScript can submit several without
+  // waiting for each result.
+  return enqueueConnectionOperation<NativeQueryResult>(
+      statement->connection(), [statement, copiedParams, token]() { return statement->execute(copiedParams, SQLiteExecutionMode::Asynchronous, token.get()); }, token);
 }
 
 NativeRawQueryResult HybridPreparedStatement::executeRaw(const std::optional<SQLiteQueryParams>& params) {
   return _statement->executeRaw(params);
 }
 
-Promise<NativeRawQueryResult> HybridPreparedStatement::executeRawAsync(const std::optional<SQLiteQueryParams>& params) {
-  auto copiedParams = copyArrayBufferParamsForBackground(params);
-  const auto statement = _statement;
+Promise<NativeRawQueryResult> HybridPreparedStatement::executeRawAsync(
+    const std::optional<SQLiteQueryParams>& params,
+    const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
+  const auto token = getReadCancellation(cancellation);
+  const auto copiedParams = copyArrayBufferParamsForBackground(params);
+  const auto statement = retainStatement(_statement, token);
+
   return enqueueConnectionOperation<NativeRawQueryResult>(
-      statement->connection(), [statement, copiedParams = std::move(copiedParams)]() { return statement->executeRaw(copiedParams); });
+      statement->connection(), [statement, copiedParams, token]() { return statement->executeRaw(copiedParams, token.get()); }, token);
 }
 
 void HybridPreparedStatement::finalize() {

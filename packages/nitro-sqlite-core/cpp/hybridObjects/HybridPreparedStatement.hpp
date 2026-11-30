@@ -15,12 +15,18 @@ public:
 
   /** Execute with new bindings on the calling thread. */
   NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params) override;
-  /** Execute with new bindings on the connection's worker, in call order. */
-  Promise<NativeQueryResult> executeAsync(const std::optional<SQLiteQueryParams>& params) override;
+  /** Execute with new bindings on the connection's worker, in call order.
+   * @param cancellation Single-use token for a read outside a transaction.
+   */
+  Promise<NativeQueryResult>
+  executeAsync(const std::optional<SQLiteQueryParams>& params,
+               const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) override;
   /** Execute with new bindings on the calling thread, returning rows as arrays of column values. */
   NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryParams>& params) override;
-  /** Execute with new bindings on the connection's worker, returning rows as arrays of column values. */
-  Promise<NativeRawQueryResult> executeRawAsync(const std::optional<SQLiteQueryParams>& params) override;
+  /** Execute like executeAsync(), returning rows as arrays of column values. */
+  Promise<NativeRawQueryResult>
+  executeRawAsync(const std::optional<SQLiteQueryParams>& params,
+                  const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) override;
   /** Release the native statement. */
   void finalize() override;
   /** Check whether the native statement has been released. */

@@ -1,6 +1,7 @@
 import { HybridNitroSQLite } from '../nitro'
 import SQLiteError from '../SQLiteError'
 import type {
+  ExecuteAsyncOptions,
   PreparedStatement,
   QueryResult,
   QueryResultRow,
@@ -11,6 +12,7 @@ import { buildJSQueryResult } from './execute'
 import { rejectWithSQLiteError } from '../nativePromise'
 import { queueStatementAsync, startOperationSync } from '../DatabaseQueue'
 import type { DatabaseQueueKey } from '../DatabaseQueue'
+import { runWithReadCancellation } from './readCancellation'
 
 /**
  * Prepare one SQL statement on an open managed connection for repeated execution.
@@ -51,12 +53,23 @@ export function prepare(
       // queue as statements and several can be submitted without waiting for each result.
       executeAsync: <Row extends QueryResultRow = QueryResultRow>(
         params?: SQLiteQueryParams,
-      ): Promise<QueryResult<Row>> =>
-        queueStatementAsync(queueKey, () =>
-          nativeStatement
-            .executeAsync(params)
-            .then((result) => buildJSQueryResult<Row>(result)),
-        ).catch(rejectWithSQLiteError),
+        options?: ExecuteAsyncOptions,
+      ): Promise<QueryResult<Row>> => {
+        const signal = options?.signal
+        return queueStatementAsync(
+          queueKey,
+          () => {
+            const pending =
+              signal === undefined
+                ? nativeStatement.executeAsync(params)
+                : runWithReadCancellation(signal, (cancellation) =>
+                    nativeStatement.executeAsync(params, cancellation),
+                  )
+            return pending.then((result) => buildJSQueryResult<Row>(result))
+          },
+          signal,
+        ).catch(rejectWithSQLiteError)
+      },
       executeRaw: (params?: SQLiteQueryParams): NativeRawQueryResult => {
         try {
           return startOperationSync(queueKey, () =>
@@ -68,10 +81,20 @@ export function prepare(
       },
       executeRawAsync: (
         params?: SQLiteQueryParams,
-      ): Promise<NativeRawQueryResult> =>
-        queueStatementAsync(queueKey, () =>
-          nativeStatement.executeRawAsync(params),
-        ).catch(rejectWithSQLiteError),
+        options?: ExecuteAsyncOptions,
+      ): Promise<NativeRawQueryResult> => {
+        const signal = options?.signal
+        return queueStatementAsync(
+          queueKey,
+          () =>
+            signal === undefined
+              ? nativeStatement.executeRawAsync(params)
+              : runWithReadCancellation(signal, (cancellation) =>
+                  nativeStatement.executeRawAsync(params, cancellation),
+                ),
+          signal,
+        ).catch(rejectWithSQLiteError)
+      },
       finalize: () => {
         try {
           startOperationSync(queueKey, () => nativeStatement.finalize())

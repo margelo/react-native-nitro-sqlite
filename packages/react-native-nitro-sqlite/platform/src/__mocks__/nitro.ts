@@ -7,6 +7,7 @@ export const HybridNitroSQLite = {
   attach: jest.fn(),
   detach: jest.fn(),
   execute: jest.fn(),
+  createReadCancellation: jest.fn(),
   executeAsync: jest.fn(),
   setRowBatchHandler: jest.fn(),
   setChangeHandler: jest.fn(),

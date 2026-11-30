@@ -2,6 +2,7 @@ import { HybridNitroSQLite } from '../nitro'
 import { transaction } from './transaction'
 import type {
   BatchQueryCommand,
+  ExecuteAsyncOptions,
   Connection,
   ConnectionOptions,
   Transaction,
@@ -166,17 +167,34 @@ export function open(options: ConnectionOptions): Connection {
     executeAsync: <Row extends QueryResultRow = never>(
       query: string,
       params?: SQLiteQueryParams,
+      queryOptions?: ExecuteAsyncOptions,
     ): Promise<QueryResult<Row>> =>
       runAsyncOperation(() =>
-        executeAsyncManaged<Row>(connectionId, query, params, queueKey),
+        executeAsyncManaged<Row>(
+          connectionId,
+          query,
+          params,
+          queueKey,
+          queryOptions?.signal,
+        ),
       ),
     executeRaw: (query: string, params?: SQLiteQueryParams) =>
       runOperation(() =>
         executeRawManaged(connectionId, query, params, queueKey),
       ),
-    executeRawAsync: (query: string, params?: SQLiteQueryParams) =>
+    executeRawAsync: (
+      query: string,
+      params?: SQLiteQueryParams,
+      queryOptions?: ExecuteAsyncOptions,
+    ) =>
       runAsyncOperation(() =>
-        executeRawAsyncManaged(connectionId, query, params, queueKey),
+        executeRawAsyncManaged(
+          connectionId,
+          query,
+          params,
+          queueKey,
+          queryOptions?.signal,
+        ),
       ),
     prepare: (query: string) =>
       runOperation(() => prepare(connectionId, query, queueKey)),

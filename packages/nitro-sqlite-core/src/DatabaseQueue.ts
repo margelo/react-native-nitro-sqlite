@@ -1,4 +1,5 @@
 import SQLiteError from './SQLiteError'
+import { readCancellationError } from './readCancellationError'
 
 export interface QueuedOperation {
   kind: 'statement' | 'exclusive' | 'notification'
@@ -72,15 +73,17 @@ export function getDatabaseQueue(dbName: DatabaseQueueKey) {
 export function queueOperationAsync<Result>(
   dbName: DatabaseQueueKey,
   callback: () => Promise<Result>,
+  signal?: AbortSignal,
 ): Promise<Result> {
-  return enqueueOperation(dbName, 'exclusive', callback)
+  return enqueueOperation(dbName, 'exclusive', callback, signal)
 }
 
 export function queueStatementAsync<Result>(
   dbName: DatabaseQueueKey,
   callback: () => Promise<Result>,
+  signal?: AbortSignal,
 ): Promise<Result> {
-  return enqueueOperation(dbName, 'statement', callback)
+  return enqueueOperation(dbName, 'statement', callback, signal)
 }
 
 /** Deliver a change batch in queue order once earlier work has finished.
@@ -95,7 +98,9 @@ function enqueueOperation<Result>(
   dbName: DatabaseQueueKey,
   kind: 'statement' | 'exclusive',
   callback: () => Promise<Result>,
+  signal?: AbortSignal,
 ): Promise<Result> {
+  if (signal?.aborted) return Promise.reject(readCancellationError())
   let databaseQueue: DatabaseQueue
   try {
     databaseQueue = getDatabaseQueue(dbName)
@@ -117,6 +122,7 @@ function enqueueOperation<Result>(
     // Chains the operation directly instead of awaiting it in an async function,
     // which saves a promise and several microtask turns per queued query.
     const start = () => {
+      signal?.removeEventListener('abort', cancelQueuedOperation)
       let operation: Promise<Result>
       try {
         operation = Promise.resolve(callback())
@@ -142,6 +148,14 @@ function enqueueOperation<Result>(
       start,
     }
 
+    const cancelQueuedOperation = () => {
+      const index = databaseQueue.queue.indexOf(operation)
+      if (index === -1) return
+      databaseQueue.queue.splice(index, 1)
+      reject(readCancellationError())
+      startNextOperations(databaseQueue)
+    }
+    signal?.addEventListener('abort', cancelQueuedOperation, { once: true })
     databaseQueue.queue.push(operation)
     startNextOperations(databaseQueue)
   })

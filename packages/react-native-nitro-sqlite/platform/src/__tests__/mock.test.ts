@@ -4,6 +4,26 @@ import type { Transaction } from '../types'
 afterEach(resetAllDatabases)
 
 describe('Node SQLite mock', () => {
+  it('cancels a read before execution and avoids side effects from unsupported SQL', async () => {
+    const database = open({ name: 'cancel-read' })
+    const query = 'SELECT ? AS value'
+    const prepared = database.prepare(query)
+    const controller = new AbortController()
+    const pending = prepared.executeAsync([1], { signal: controller.signal })
+    controller.abort()
+    await expect(pending).rejects.toMatchObject({ type: 'OperationCancelled' })
+
+    const options = { signal: new AbortController().signal }
+    await expect(
+      database.executeRawAsync('PRAGMA user_version=99', undefined, options),
+    ).rejects.toThrow('read-only')
+    expect(database.executeRaw('PRAGMA user_version').rows).toEqual([[0]])
+    await expect(prepared.executeRawAsync([2], options)).resolves.toMatchObject(
+      { rows: [[2]] },
+    )
+    prepared.finalize()
+  })
+
   it('runs queries and returns Nitro-shaped rows', async () => {
     const database = open({ name: 'users' })
     database.execute('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)')
