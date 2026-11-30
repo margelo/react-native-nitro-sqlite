@@ -68,9 +68,10 @@ function setupKeyValue(): BenchmarkFixture {
         value: i % 10 === 9 ? kvValue(index, i) : undefined,
       }
     })
-    const written = new Set(
-      operations.filter((op) => op.value != null).map((op) => op.key),
-    )
+    const written = new Map<string, string>()
+    for (const { key, value } of operations) {
+      if (value != null) written.set(key, value)
+    }
     const restore = seed.filter(([key]) => written.has(key as string))
     const expected = expectedKeyValueChecksum(seed, operations)
     let checksum = 0
@@ -94,8 +95,15 @@ function setupKeyValue(): BenchmarkFixture {
           checksum += (JSON.parse(stored) as { version: number }).version + 1
         }
       },
-      verify: () =>
-        assertBenchmark(checksum === expected, 'Wrong key-value checksum'),
+      verify: () => {
+        assertBenchmark(checksum === expected, 'Wrong key-value checksum')
+        for (const [key, value] of written) {
+          const stored = db
+            .execute<{ value: string }>(KV_GET, [key])
+            .rows.item(0)?.value
+          assertBenchmark(stored === value, `Wrong key-value value for ${key}`)
+        }
+      },
       dispose: () => disposeBenchmarkDatabase(db),
     }
   } catch (error) {

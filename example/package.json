@@ -12,7 +12,7 @@
     "ios": "react-native run-ios",
     "macos": "bun --cwd macos macos",
     "bundle-install": "bundle install",
-    "pods": "cd ios && bundle exec pod install",
+    "pods": "bun run spm",
     "pods:macos": "cd macos && bundle exec pod install",
     "typecheck": "tsc --build",
     "lint": "eslint \"**/*.{js,mjs,ts,tsx}\" --fix",
