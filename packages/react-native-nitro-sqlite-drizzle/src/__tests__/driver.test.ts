@@ -135,6 +135,96 @@ describe('drizzle', () => {
     expect(await db.select().from(users)).toEqual([{ id: 1, name: 'Dave' }])
   })
 
+  it.each(['ROLLBACK', 'ABORT'])(
+    'checks SQLite transaction state after a caught %s constraint',
+    async (action) => {
+      const db = createDatabase()
+      const child = jest.fn(
+        async (nested: Parameters<Parameters<typeof db.transaction>[0]>[0]) => {
+          await nested.insert(users).values({ id: 2, name: 'Child' })
+        },
+      )
+      const result = db.transaction(async (tx) => {
+        await tx.insert(users).values({ id: 1, name: 'Outer' })
+        await expect(
+          tx.run(
+            sql.raw(`INSERT OR ${action} INTO users VALUES (1, 'Duplicate')`),
+          ),
+        ).rejects.toThrow()
+        if (action === 'ABORT') {
+          await tx.transaction(child)
+          await tx.insert(users).values({ id: 3, name: 'Parent' })
+          return
+        }
+        await expect(tx.transaction(child)).rejects.toThrow()
+        await expect(
+          tx.insert(users).values({ id: 3, name: 'Escaped' }),
+        ).rejects.toThrow()
+      })
+      if (action === 'ABORT') {
+        await result
+        expect(await db.select().from(users).orderBy(users.id)).toEqual([
+          { id: 1, name: 'Outer' },
+          { id: 2, name: 'Child' },
+          { id: 3, name: 'Parent' },
+        ])
+      } else {
+        await expect(result).rejects.toThrow()
+        expect(child).not.toHaveBeenCalled()
+        expect(await db.select().from(users)).toEqual([])
+      }
+    },
+  )
+
+  it.each([false, true])(
+    'rejects queries and prepared queries from a finished child while its parent remains active: rollback=%s',
+    async (shouldRollback) => {
+      const db = createDatabase()
+      await db.transaction(async (parent) => {
+        let child:
+          | Parameters<Parameters<typeof parent.transaction>[0]>[0]
+          | undefined
+        const escapedQueries: Array<() => Promise<unknown>> = []
+        const result = parent.transaction(async (nested) => {
+          child = nested
+          const insert = nested
+            .insert(users)
+            .values({ id: 2, name: 'Escaped' })
+            .prepare()
+          const select = nested.select().from(users).prepare()
+          escapedQueries.push(
+            () => insert.run(),
+            () => select.all(),
+            () => select.get(),
+            () => select.values(),
+            () => nested.run(sql`INSERT INTO users VALUES (3, 'Raw escaped')`),
+            () => nested.all(sql`SELECT * FROM users`),
+            () => nested.get(sql`SELECT * FROM users`),
+            () => nested.values(sql`SELECT * FROM users`),
+          )
+          await nested.insert(users).values({ id: 1, name: 'Child' })
+          if (shouldRollback) nested.rollback()
+        })
+        if (shouldRollback) await expect(result).rejects.toThrow('Rollback')
+        else await result
+        for (const query of escapedQueries)
+          await expect(query()).rejects.toThrow('finished transaction handle')
+        await expect(
+          child?.insert(users).values({ id: 4, name: 'Late' }),
+        ).rejects.toThrow('finished transaction handle')
+        await parent.transaction(async (nested) => {
+          await nested.transaction(async (deep) => {
+            await deep.insert(users).values({ id: 5, name: 'Valid' })
+          })
+        })
+      })
+      expect(await db.select().from(users).orderBy(users.id)).toEqual([
+        ...(shouldRollback ? [] : [{ id: 1, name: 'Child' }]),
+        { id: 5, name: 'Valid' },
+      ])
+    },
+  )
+
   it.each([true, false])(
     'rejects a sibling before SQL while the active sibling rolls back: %s',
     async (shouldRollback) => {

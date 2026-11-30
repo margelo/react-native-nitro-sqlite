@@ -55,6 +55,7 @@ describe('transaction', () => {
       dbName,
       'SELECT ?',
       [1],
+      true,
     )
     expect(HybridNitroSQLite.executeAsync).toHaveBeenCalledTimes(1)
     expect(HybridNitroSQLite.executeAsync).toHaveBeenCalledWith(
@@ -63,6 +64,7 @@ describe('transaction', () => {
       [2],
       undefined,
       expect.any(Number),
+      true,
     )
     expect(HybridNitroSQLite.execute).toHaveBeenLastCalledWith(
       dbName,
@@ -109,11 +111,13 @@ describe('transaction', () => {
       dbName,
       'SELECT ?',
       [1],
+      true,
     )
     expect(HybridNitroSQLite.executeRawAsync).toHaveBeenCalledWith(
       dbName,
       'SELECT ?',
       [2],
+      true,
     )
     expect(() => handle!.executeRaw('SELECT 1')).toThrow(
       'finalized transaction',

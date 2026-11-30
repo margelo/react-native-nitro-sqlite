@@ -4,6 +4,7 @@ import SQLiteError from '../SQLiteError'
 import { callNativeAsync, rejectWithSQLiteError } from '../nativePromise'
 import type {
   NativeQueryResult,
+  NativeQueryRows,
   NativeRawQueryResult,
 } from '../specs/NativeQueryResult'
 import {
@@ -47,9 +48,12 @@ export function executeNative<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
 ): QueryResult<Row> {
   try {
-    const nativeResult = HybridNitroSQLite.execute(dbName, query, params)
+    const nativeResult = requireTransaction
+      ? HybridNitroSQLite.execute(dbName, query, params, true)
+      : HybridNitroSQLite.execute(dbName, query, params)
     return buildJSQueryResult<Row>(nativeResult)
   } catch (error) {
     throw SQLiteError.fromError(error)
@@ -90,24 +94,39 @@ export function executeAsyncNative<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
 ): Promise<QueryResult<Row>> {
   // Not `async`: every extra promise layer is a measurable part of a short query's cost.
   // Large results arrive in batches, so rows are converted while SQLite reads the rest.
   if (!hasRowBatchHandler) {
-    return executeAsyncWithRowCallback<Row>(dbName, query, params)
+    return executeAsyncWithRowCallback<Row>(
+      dbName,
+      query,
+      params,
+      requireTransaction,
+    )
   }
   const rowBatchId = nextRowBatchId()
   const batches: PendingRowBatches = {}
   pendingRowBatches.set(rowBatchId, batches)
   let nativeResult: Promise<NativeQueryResult>
   try {
-    nativeResult = HybridNitroSQLite.executeAsync(
-      dbName,
-      query,
-      params,
-      undefined,
-      rowBatchId,
-    )
+    nativeResult = requireTransaction
+      ? HybridNitroSQLite.executeAsync(
+          dbName,
+          query,
+          params,
+          undefined,
+          rowBatchId,
+          true,
+        )
+      : HybridNitroSQLite.executeAsync(
+          dbName,
+          query,
+          params,
+          undefined,
+          rowBatchId,
+        )
   } catch (error) {
     pendingRowBatches.delete(rowBatchId)
     return Promise.reject(SQLiteError.fromError(error))
@@ -187,18 +206,29 @@ function executeAsyncWithRowCallback<Row extends QueryResultRow>(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
 ): Promise<QueryResult<Row>> {
   let leadingRows: Row[] | undefined
   let receivedBatchCount = 0
   let receivedRowCount = 0
   let resume: (() => void) | undefined
+  const onRows = (rows: NativeQueryRows) => {
+    leadingRows = appendRows(leadingRows, rows as Row[])
+    receivedBatchCount++
+    receivedRowCount += rows.length
+    resume?.()
+  }
   return callNativeAsync(() =>
-    HybridNitroSQLite.executeAsync(dbName, query, params, (rows) => {
-      leadingRows = appendRows(leadingRows, rows as Row[])
-      receivedBatchCount++
-      receivedRowCount += rows.length
-      resume?.()
-    }),
+    requireTransaction
+      ? HybridNitroSQLite.executeAsync(
+          dbName,
+          query,
+          params,
+          onRows,
+          undefined,
+          true,
+        )
+      : HybridNitroSQLite.executeAsync(dbName, query, params, onRows),
   ).then((result) => {
     const expectedBatchCount = result.rowBatchCount ?? 0
     const expectedRowCount = result.batchedRowCount ?? 0
@@ -257,9 +287,12 @@ export function executeRawNative(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
 ): NativeRawQueryResult {
   try {
-    return HybridNitroSQLite.executeRaw(dbName, query, params)
+    return requireTransaction
+      ? HybridNitroSQLite.executeRaw(dbName, query, params, true)
+      : HybridNitroSQLite.executeRaw(dbName, query, params)
   } catch (error) {
     throw SQLiteError.fromError(error)
   }
@@ -301,9 +334,12 @@ export function executeRawAsyncNative(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
 ): Promise<NativeRawQueryResult> {
   return callNativeAsync(() =>
-    HybridNitroSQLite.executeRawAsync(dbName, query, params),
+    requireTransaction
+      ? HybridNitroSQLite.executeRawAsync(dbName, query, params, true)
+      : HybridNitroSQLite.executeRawAsync(dbName, query, params),
   )
 }
 

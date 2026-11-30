@@ -72,6 +72,12 @@ struct SQLiteConnection final {
   /** Send the recorded changes to the change handler if no transaction is open. Requires mutex. */
   void deliverCommittedChanges() noexcept;
 
+  /** Reject if this connection is closed or SQLite has ended its transaction.
+   * Caller must hold mutex through this check and the following statement execution.
+   * @throws SQLiteException when no transaction is active.
+   */
+  void requireActiveTransaction() const;
+
   const std::string name;
   const std::filesystem::path physicalPath;
   const bool readOnly;

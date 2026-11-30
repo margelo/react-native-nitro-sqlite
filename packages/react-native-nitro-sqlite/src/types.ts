@@ -301,7 +301,11 @@ export type ExecuteRawPreparedStatementAsync = (
   params?: SQLiteQueryParams,
 ) => Promise<NativeRawQueryResult>
 
-/** Handle valid only while its transaction callback is active. */
+/** Handle valid only while its transaction callback and SQLite transaction are active.
+ * If SQLite implicitly rolls back the transaction, further queries reject before
+ * executing SQL, including queries already queued on the background worker.
+ * A caught ABORT constraint error leaves the transaction usable.
+ */
 export interface Transaction {
   /** Commit now. Marks completion only after SQLite accepts COMMIT.
    * On failure, only rollback remains available and the wrapper rejects unless

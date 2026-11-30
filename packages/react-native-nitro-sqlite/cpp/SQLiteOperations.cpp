@@ -297,13 +297,16 @@ namespace {
   // Runs a query on the connection's cached statement for it, bound to params.
   template <typename Execute>
   auto executeCached(const SQLiteConnectionPtr& connection, const std::string& query, const std::optional<SQLiteQueryParams>& params,
-                     Execute&& execute) {
+                     bool requireTransaction, Execute&& execute) {
     std::lock_guard lock(connection->mutex);
     sqlite3* db = connection->database;
     if (db == nullptr) {
       throw SQLiteException::DatabaseNotOpen(connection->name);
     }
 
+    if (requireTransaction) {
+      connection->requireActiveTransaction();
+    }
     CachedStatement statement(*connection, query);
     if (params) {
       bindStatement(statement.get(), *params);
@@ -315,14 +318,15 @@ namespace {
 } // namespace
 
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
-                                const std::optional<SQLiteQueryParams>& params, const SQLiteRowBatchHandler& onRows) {
-  return executeCached(connection, query, params,
+                                const std::optional<SQLiteQueryParams>& params, const SQLiteRowBatchHandler& onRows,
+                                bool requireTransaction) {
+  return executeCached(connection, query, params, requireTransaction,
                        [&](sqlite3* db, sqlite3_stmt* statement) { return executeStatement(db, statement, onRows); });
 }
 
 NativeRawQueryResult sqliteExecuteRaw(const SQLiteConnectionPtr& connection, const std::string& query,
-                                      const std::optional<SQLiteQueryParams>& params) {
-  return executeCached(connection, query, params, executeStatementRaw);
+                                      const std::optional<SQLiteQueryParams>& params, bool requireTransaction) {
+  return executeCached(connection, query, params, requireTransaction, executeStatementRaw);
 }
 
 SQLiteOperationResult sqliteExecuteCommand(const SQLiteConnectionPtr& connection, const std::string& query,

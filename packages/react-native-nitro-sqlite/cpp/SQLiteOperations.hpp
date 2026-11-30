@@ -64,13 +64,17 @@ void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& al
 /** Execute one statement. With @p onRows, full batches of rows go to it as they are read and the
  * returned result holds only the rows after the last batch. Its rowBatchCount reports how many
  * batches were sent; JavaScript delivery may still be pending when this function returns.
+ * @param requireTransaction Check that SQLite is not in autocommit mode under the execution lock.
  */
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
-                                const std::optional<SQLiteQueryParams>& params, const SQLiteRowBatchHandler& onRows = nullptr);
+                                const std::optional<SQLiteQueryParams>& params, const SQLiteRowBatchHandler& onRows = nullptr,
+                                bool requireTransaction = false);
 
-/** Execute one statement, returning rows as arrays of column values. */
+/** Execute one statement, returning rows as arrays of column values.
+ * @param requireTransaction Reject under the execution lock if SQLite has ended the transaction.
+ */
 NativeRawQueryResult sqliteExecuteRaw(const SQLiteConnectionPtr& connection, const std::string& query,
-                                      const std::optional<SQLiteQueryParams>& params);
+                                      const std::optional<SQLiteQueryParams>& params, bool requireTransaction = false);
 
 SQLiteOperationResult sqliteExecuteCommand(const SQLiteConnectionPtr& connection, const std::string& query,
                                            const std::optional<SQLiteQueryParams>& params = std::nullopt);
