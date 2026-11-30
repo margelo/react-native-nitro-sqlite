@@ -274,7 +274,7 @@ NativeRawQueryResult HybridNitroSQLite::executeRaw(const std::string& dbName, co
 Promise<NativeRawQueryResult> HybridNitroSQLite::executeRawAsync(const std::string& dbName, const std::string& query,
                                                                  const std::optional<SQLiteQueryParams>& params,
                                                                  const std::optional<bool>& requireTransaction) {
-  const auto copiedParams = copyArrayBufferParamsForBackground(params);
+  auto copiedParams = copyArrayBufferParamsForBackground(params);
   SQLiteConnectionPtr connection;
   try {
     connection = _connections.get(dbName);
@@ -283,7 +283,7 @@ Promise<NativeRawQueryResult> HybridNitroSQLite::executeRawAsync(const std::stri
   }
 
   return enqueueConnectionOperation<NativeRawQueryResult>(
-      connection, [connection, query, copiedParams, requireTransaction]() -> NativeRawQueryResult {
+      connection, [connection, query, copiedParams = std::move(copiedParams), requireTransaction]() -> NativeRawQueryResult {
         return sqliteExecuteRaw(connection, query, copiedParams, requireTransaction.value_or(false));
       });
 }
