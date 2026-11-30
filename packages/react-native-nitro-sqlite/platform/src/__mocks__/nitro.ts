@@ -8,6 +8,8 @@ export const HybridNitroSQLite = {
   detach: jest.fn(),
   execute: jest.fn(),
   executeAsync: jest.fn(),
+  executeLazy: jest.fn(),
+  executeLazyAsync: jest.fn(),
   setRowBatchHandler: jest.fn(),
   setChangeHandler: jest.fn(),
   executeRaw: jest.fn(),

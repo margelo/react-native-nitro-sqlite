@@ -33,12 +33,17 @@ export { open } from './operations/session'
 export {
   SQLiteError,
   SQLiteExceptionType,
-  NitroSQLiteError,
-  NitroSQLiteExceptionType,
+  SQLiteError,
+  SQLiteExceptionType,
 } from './errors'
 export type { DatabaseQueueKey } from './DatabaseQueue'
 export type { NitroSQLite as NativeSQLite } from './specs/NitroSQLite.nitro'
 export type { PreparedStatement as NativePreparedStatement } from './specs/PreparedStatement.nitro'
+export type {
+  LazyQueryRows,
+  NativeLazyQueryResult,
+  SQLiteLazyQueryRows,
+} from './specs/NativeLazyQueryResult'
 export type {
   NativeQueryResult,
   NativeQueryResultBinding,

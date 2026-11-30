@@ -91,6 +91,13 @@ public:
   void setChangeHandler(const std::string& dbName,
                         const std::optional<Callback<void(const std::vector<DatabaseChange>&)>>& handler) override;
 
+  /** Execute one SQL statement on the calling thread, retaining rows for on-demand conversion. */
+  NativeLazyQueryResult executeLazy(const std::string& dbName, const std::string& query,
+                                         const std::optional<SQLiteQueryParams>& params) override;
+  /** Execute one SQL statement on the background worker, retaining rows for on-demand conversion. */
+  Promise<NativeLazyQueryResult> executeLazyAsync(const std::string& dbName, const std::string& query,
+                                                                        const std::optional<SQLiteQueryParams>& params) override;
+
   /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
    * Execute one SQL statement on the calling thread, returning rows as arrays of column values. */
   NativeRawQueryResult executeRaw(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params,

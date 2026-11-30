@@ -8,6 +8,7 @@ import { setupTestDb } from './common'
 import registerLoadFileUnitTests from './specs/operations/loadFile.spec'
 import registerExecuteUnitTests from './specs/operations/execute.spec'
 import registerChangeListenerUnitTests from './specs/operations/changeListener.spec'
+import registerExecuteLazyUnitTests from './specs/operations/executeLazy.spec'
 import registerExecuteRawUnitTests from './specs/operations/executeRaw.spec'
 import registerQueryResultUnitTests from './specs/operations/queryResults.spec'
 import registerTransactionUnitTests from './specs/operations/transaction.spec'
@@ -31,6 +32,7 @@ export function registerUnitTestsForEnvironment(
 
   describe('operations/execute.spec.ts', registerExecuteUnitTests)
   describe('operations/changeListener.spec.ts', registerChangeListenerUnitTests)
+  describe('operations/executeLazy.spec.ts', registerExecuteLazyUnitTests)
   describe('operations/executeRaw.spec.ts', registerExecuteRawUnitTests)
   describe('operations/queryResults.spec.ts', registerQueryResultUnitTests)
   describe('operations/transaction.spec.ts', registerTransactionUnitTests)

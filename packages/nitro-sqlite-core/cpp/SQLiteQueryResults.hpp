@@ -107,6 +107,24 @@ private:
 /** Receives leading result rows in batches while the statement still runs. */
 using SQLiteRowBatchHandler = std::function<void(SQLiteQueryResults)>;
 
+inline std::vector<jsi::PropNameID> makeQueryColumnNames(jsi::Runtime& runtime, const std::vector<std::string>& columnNames) {
+  std::vector<jsi::PropNameID> names;
+  names.reserve(columnNames.size());
+  for (const auto& name : columnNames) {
+    names.emplace_back(jsi::PropNameID::forUtf8(runtime, reinterpret_cast<const uint8_t*>(name.data()), name.size()));
+  }
+  return names;
+}
+
+inline jsi::Object convertQueryRow(jsi::Runtime& runtime, const std::vector<jsi::PropNameID>& names, const SQLiteQueryResultRow& row) {
+  jsi::Object object(runtime);
+  for (size_t columnIndex = 0; columnIndex < names.size(); columnIndex++) {
+    // Repeated aliases overwrite earlier values, as the former row map did.
+    object.setProperty(runtime, names[columnIndex], JSIConverter<SQLiteValue>::toJSI(runtime, row[columnIndex]));
+  }
+  return object;
+}
+
 } // namespace margelo::nitro::nitrosqlite
 
 namespace margelo::nitro {
