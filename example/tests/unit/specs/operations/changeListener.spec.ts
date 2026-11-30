@@ -130,22 +130,44 @@ export default function registerChangeListenerUnitTests() {
       kept.subscription.remove()
     })
 
-    it('lets a listener query the database', async () => {
-      const bodies: unknown[] = []
-      const subscription = testDb.addChangeListener(([first]) => {
-        bodies.push(
-          testDb.execute('SELECT body FROM Note WHERE rowid = ?', [
-            first!.rowId,
-          ]).rows._array[0]?.body,
-        )
+    for (const [operation, write] of [
+      ['a sync write', (sql: string) => testDb.execute(sql)],
+      ['an async write', (sql: string) => testDb.executeAsync(sql)],
+      [
+        'an async transaction',
+        (sql: string) => testDb.transaction(async (tx) => tx.executeAsync(sql)),
+      ],
+    ] as const) {
+      it(`lets a listener query the database after ${operation}`, async () => {
+        const bodies: unknown[] = []
+        const errors: unknown[] = []
+        const subscription = testDb.addChangeListener(([first]) => {
+          if (!first) return
+          try {
+            bodies.push(
+              testDb.execute('SELECT body FROM Note WHERE rowid = ?', [
+                first.rowId,
+              ]).rows._array[0]?.body,
+            )
+          } catch (error) {
+            errors.push(error)
+          }
+        })
+        try {
+          await write("INSERT INTO Note (id, body) VALUES (7, 'seven')")
+          for (
+            let attempt = 0;
+            attempt < 200 && bodies.length + errors.length === 0;
+            attempt++
+          ) {
+            await new Promise((resolve) => setTimeout(resolve, 5))
+          }
+          expect(errors).toEqual([])
+          expect(bodies).toEqual(['seven'])
+        } finally {
+          subscription.remove()
+        }
       })
-      testDb.execute("INSERT INTO Note (id, body) VALUES (7, 'seven')")
-
-      for (let attempt = 0; attempt < 200 && bodies.length === 0; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 5))
-      }
-      expect(bodies).toEqual(['seven'])
-      subscription.remove()
-    })
+    }
   })
 }

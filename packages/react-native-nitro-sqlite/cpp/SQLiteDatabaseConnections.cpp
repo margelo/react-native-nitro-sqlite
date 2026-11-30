@@ -225,8 +225,13 @@ namespace {
   // SQLite calls this for each changed row while the stepping thread holds the connection's mutex.
   void recordChange(void* context, int operation, const char* database, const char* table, sqlite3_int64 rowId) {
     auto* connection = static_cast<SQLiteConnection*>(context);
-    if (!connection->recordsChanges.load(std::memory_order_relaxed)) {
+    const auto generation = connection->changeHandlerGeneration.load(std::memory_order_relaxed);
+    if (generation == 0) {
       return;
+    }
+    if (connection->pendingChangesGeneration != generation) {
+      connection->pendingChanges.clear();
+      connection->pendingChangesGeneration = generation;
     }
     try {
       connection->pendingChanges.push_back({operation, database, table, rowId});
@@ -264,13 +269,20 @@ void SQLiteConnection::enqueueAsync(std::function<void()> operation) {
 
 void SQLiteConnection::setChangeHandler(std::optional<SQLiteChangeHandler> handler) {
   std::lock_guard lock(changeHandlerMutex);
-  recordsChanges = handler.has_value();
   changeHandler = std::move(handler);
+  changeHandlerGeneration.store(changeHandler ? ++lastChangeHandlerGeneration : 0, std::memory_order_relaxed);
 }
 
 void SQLiteConnection::deliverCommittedChanges() noexcept {
+  if (pendingChanges.empty()) {
+    return;
+  }
+  if (pendingChangesGeneration != changeHandlerGeneration.load(std::memory_order_relaxed)) {
+    pendingChanges.clear();
+    return;
+  }
   // close() clears pendingChanges, so a closed handle never reaches sqlite3_get_autocommit.
-  if (pendingChanges.empty() || sqlite3_get_autocommit(database) == 0) {
+  if (sqlite3_get_autocommit(database) == 0) {
     return;
   }
   auto changes = std::move(pendingChanges);
@@ -279,7 +291,7 @@ void SQLiteConnection::deliverCommittedChanges() noexcept {
   try {
     std::lock_guard lock(changeHandlerMutex);
     // Nitro posts the call to the JS thread, so the handler never runs inside this SQL execution.
-    if (changeHandler) {
+    if (changeHandler && pendingChangesGeneration == changeHandlerGeneration.load(std::memory_order_relaxed)) {
       (*changeHandler)(std::move(changes));
     }
   } catch (const std::exception& error) {
@@ -302,13 +314,15 @@ void SQLiteConnection::close() noexcept {
 }
 
 SQLiteChangeScope::SQLiteChangeScope(SQLiteConnection& connection) noexcept
-    : _connection(connection), _recordedChanges(connection.pendingChanges.size()), _uncaughtExceptions(std::uncaught_exceptions()) {}
+    : _connection(connection), _recordedChanges(connection.pendingChanges.size()), _recordedGeneration(connection.pendingChangesGeneration),
+      _uncaughtExceptions(std::uncaught_exceptions()) {}
 
 SQLiteChangeScope::~SQLiteChangeScope() {
   auto& changes = _connection.pendingChanges;
   const bool failed = std::uncaught_exceptions() > _uncaughtExceptions;
-  if (failed && changes.size() > _recordedChanges) {
-    changes.erase(changes.begin() + static_cast<std::ptrdiff_t>(_recordedChanges), changes.end());
+  const size_t changesBeforeExecution = _recordedGeneration == _connection.pendingChangesGeneration ? _recordedChanges : 0;
+  if (failed && changes.size() > changesBeforeExecution) {
+    changes.resize(changesBeforeExecution);
   }
   _connection.deliverCommittedChanges();
 }
