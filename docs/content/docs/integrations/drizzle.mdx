@@ -10,7 +10,7 @@ description: Use Drizzle ORM with Nitro SQLite through the react-native-nitro-sq
 Install the driver with Drizzle and Nitro SQLite. Drizzle Kit and the Babel plugin are only needed for migrations.
 
 ```bash
-npm install react-native-nitro-sqlite@nitro-v1 react-native-nitro-sqlite-drizzle@nitro-v1 drizzle-orm
+npm install react-native-nitro-sqlite@nitro-v1 react-native-nitro-sqlite-drizzle@nitro-v1 react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101 drizzle-orm
 npm install --save-dev drizzle-kit babel-plugin-inline-import
 ```
 
@@ -18,20 +18,24 @@ The driver supports `drizzle-orm` 0.45.4 and later 0.x releases.
 
 ## Create a database
 
-```ts
+Keep table declarations in a schema module that Drizzle Kit can load without opening a native connection:
+
+```ts title="db/schema.ts"
 import { sqliteTable, integer, text } from 'drizzle-orm/sqlite-core'
-import { open } from 'react-native-nitro-sqlite'
-import { drizzle } from 'react-native-nitro-sqlite-drizzle'
 
 export const users = sqliteTable('users', {
   id: integer('id').primaryKey(),
   name: text('name').notNull(),
 })
+```
+
+Open the connection in a separate module:
+
+```ts title="db/index.ts"
+import { open } from 'react-native-nitro-sqlite'
+import { drizzle } from 'react-native-nitro-sqlite-drizzle'
 
 export const db = drizzle(open({ name: 'app.sqlite' }))
-
-await db.insert(users).values({ id: 1, name: 'Ada' })
-const rows = await db.select().from(users)
 ```
 
 Create `db` once, outside your components. `drizzle(connection, config)` accepts Drizzle's `schema`, `logger`, and `casing` options. `db.$client` is the connection passed to `drizzle()`.
@@ -39,6 +43,8 @@ Create `db` once, outside your components. `drizzle(connection, config)` accepts
 SQLite stores binary values as BLOBs. When you pass a `Buffer` or another typed-array view through Drizzle, the driver binds its bytes as an `ArrayBuffer`, preserving the view's byte range.
 
 ## Migrations
+
+Schema declarations describe your tables to Drizzle. They do not create SQLite tables. Run migrations before inserting or querying rows in a fresh database.
 
 Drizzle Kit generates SQL migration files from your schema. Set `driver: 'expo'` so it also writes a `migrations.js` file that bundles them for React Native:
 
@@ -97,8 +103,13 @@ To run migrations outside a component, such as in startup code or a test, call `
 
 ```ts
 import { migrate } from 'react-native-nitro-sqlite-drizzle'
+import migrations from './drizzle/migrations'
+import { db } from './db'
+import { users } from './db/schema'
 
 await migrate(db, migrations)
+await db.insert(users).values({ id: 1, name: 'Ada' }).onConflictDoNothing()
+const rows = await db.select().from(users)
 ```
 
 Calls using the same connection wait for earlier migration calls before checking which migrations are pending. React Strict Mode can replay `useMigrations` without applying the same migration twice. If a migration fails, its transaction rolls back and a later call can retry it.
