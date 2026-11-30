@@ -116,8 +116,15 @@ export default function registerNamedParameterUnitTests() {
 
   it('rejects unknown keys without disclosing parameter values', async () => {
     const value = 'private-value'
-    const query = 'SELECT :known, ?'
-    for (const key of ['known', ':KNOWN', '@known', '?', ':known\0suffix']) {
+    const query = 'SELECT :known, ?1, ?'
+    for (const key of [
+      'known',
+      ':KNOWN',
+      '@known',
+      '?1',
+      '?',
+      ':known\0suffix',
+    ]) {
       try {
         testDb.execute(query, { [key]: value })
         throw new Error('Expected a binding error')
@@ -138,7 +145,9 @@ export default function registerNamedParameterUnitTests() {
         expect(error.type).toBe(NitroSQLiteExceptionType.SqlExecutionError)
         expect(error.message.includes(value)).toBe(false)
       }
-      expect(statement.executeRaw({ ':known': 42 }).rows).toEqual([[42, null]])
+      expect(statement.executeRaw({ ':known': 42 }).rows).toEqual([
+        [42, 42, null],
+      ])
     } finally {
       statement.finalize()
     }

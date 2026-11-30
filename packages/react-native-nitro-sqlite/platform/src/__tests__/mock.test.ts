@@ -189,6 +189,15 @@ describe('Node SQLite mock', () => {
       type: 'SqlExecutionError',
       message: expect.not.stringContaining('private-value'),
     })
+    await expect(
+      database.executeAsync('SELECT :token, ?1', { '?1': 1 }),
+    ).rejects.toMatchObject({ type: 'SqlExecutionError' })
+    await expect(
+      database.executeAsync('SELECT :token', [1, 'private-value']),
+    ).rejects.toMatchObject({
+      type: 'SqlExecutionError',
+      message: expect.not.stringContaining('private-value'),
+    })
     statement.finalize()
   })
 

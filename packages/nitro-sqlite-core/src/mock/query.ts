@@ -151,7 +151,7 @@ function getBindings(query: string, params: SQLiteQueryBindings = []) {
   let values: BoundValue[]
   if (Array.isArray(params)) {
     if (params.length > parameterCount) {
-      throw new RangeError('Too many parameter values were provided')
+      throw sqlBindingError('Too many parameter values were provided')
     }
     values = params.map(toBoundValue)
   } else {
@@ -159,8 +159,8 @@ function getBindings(query: string, params: SQLiteQueryBindings = []) {
     for (const [name, value] of Object.entries(params)) {
       const index = names.get(name)
       if (index === undefined || name.startsWith('#')) {
-        throw new SQLiteError(
-          `[NativeNitroSQLiteException][${SQLiteExceptionType.SqlExecutionError}] Unknown SQL parameter name. Use the exact placeholder, including its prefix.`,
+        throw sqlBindingError(
+          'Unknown SQL parameter name. Use the exact placeholder, including its prefix.',
         )
       }
       values[index - 1] = toBoundValue(value)
@@ -191,6 +191,12 @@ function getBindings(query: string, params: SQLiteQueryBindings = []) {
     if (!namedIndices.has(index)) anonymous.push(values[index - 1] ?? null)
   }
   return [named, anonymous]
+}
+
+function sqlBindingError(message: string): SQLiteError {
+  return new SQLiteError(
+    `[NativeNitroSQLiteException][${SQLiteExceptionType.SqlExecutionError}] ${message}`,
+  )
 }
 
 function extractParameters(source: string) {
