@@ -4,8 +4,12 @@
 
 See the [MikroORM setup guide](https://github.com/margelo/react-native-nitro-sqlite/blob/2b3154ea828bc236c5bf2f6180715c0f2a26f53e/docs/content/docs/integrations/mikro-orm.mdx) for Metro setup, entity discovery, and transactions.
 
-Use MikroORM's `onCreateConnection` to configure each new Kysely connection before its first query. The hook runs again after reconnecting. A replica's own hook overrides the current ORM default.
+Use MikroORM's `onCreateConnection` to configure each SQLite handle before its first query. Set `PRAGMA busy_timeout` in the hook to configure how long SQLite waits for locks, in milliseconds. The hook runs again after reconnecting. A replica keeps its explicit `dbName`, `driverOptions`, and hook across reconnects. A replica uses the current ORM default for each omitted setting.
 
-Pass SQL dumps to `orm.em.getConnection().executeDump(sql)`. SQLite runs the statements and transaction commands in order on one connection. If a statement fails, the driver stops the import and rolls back any open transaction started by the dump before queued work can run. Earlier commits stay committed. If you opened a transaction yourself, you are responsible for finishing it and for keeping other work off the connection while it is open. If dump rollback fails, reconnect before using the connection again.
+Pass SQL dumps to `orm.em.getConnection().executeDump(sql)`. Run the import outside `em.transactional()` callbacks. The callback holds the connection that the dump waits for, so awaiting a dump inside the callback deadlocks.
+
+SQLite runs the dump's statements and transaction commands in order on one connection. The driver rejects a dump containing NUL before running any SQL. If a statement fails or the dump leaves its own transaction or outermost savepoint open, the driver rejects the import and rolls back that scope before queued work can run. Earlier commits stay committed. If you issued `BEGIN` yourself, finish that transaction and keep other work off the connection until it ends. If dump rollback fails, reconnect before using the connection again.
+
+The driver does not support MikroORM or Kysely query streaming. Use bounded queries with `limit` to read large result sets in pages. For raw Kysely binds, convert `Date` values to the format used by the target column. Pass a decimal string when you need to preserve a `bigint` exactly, and use a SQLite `TEXT` column if you need to store it as text.
 
 Await outstanding queries, dumps, and transactions before calling `orm.close()`. If close reports a busy connection, await the work and retry.

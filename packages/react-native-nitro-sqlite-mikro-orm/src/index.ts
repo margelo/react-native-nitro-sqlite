@@ -3,6 +3,7 @@ import {
   BaseSqliteConnection,
   SqlitePlatform,
   type Configuration,
+  type ConnectionOptions,
 } from '@mikro-orm/sql'
 import { CompiledQuery, SqliteAdapter, type Kysely } from 'kysely'
 import {
@@ -25,13 +26,33 @@ import { readDumpStatements } from './sqlDump'
  * it when the ORM closes. SQLite queries run asynchronously. Use the entity
  * manager passed to a transaction callback for every operation in that transaction.
  * Await outstanding queries, dumps and transactions before closing the ORM.
- * A replica's connection setup hook overrides the current ORM default on every
- * reconnect.
+ * A replica keeps its explicit database name, driver options, and connection
+ * setup hook across reconnects. Omitted settings use the current ORM defaults.
+ * The Nitro SQLite 10.4 API returns complete results, so this driver cannot
+ * stream query rows.
  */
 export class NitroSQLiteDriver extends AbstractSqlDriver<NitroSQLiteConnection> {
   /** @param config The MikroORM configuration for this database. */
   constructor(config: Configuration) {
     super(config, new SqlitePlatform(), NitroSQLiteConnection, ['kysely'])
+  }
+
+  /** @internal */
+  protected override createReplicas(
+    createConnection: (options: ConnectionOptions) => NitroSQLiteConnection,
+  ): NitroSQLiteConnection[] {
+    const replicas = this.config.get('replicas') ?? []
+    let index = 0
+    // MikroORM visits replicas in configuration order and fills in defaults.
+    // These two settings must retain the distinction between an override and inheritance.
+    return super.createReplicas((options) => {
+      const replica = replicas[index++]
+      return createConnection({
+        ...options,
+        dbName: replica?.dbName,
+        driverOptions: replica?.driverOptions,
+      })
+    })
   }
 }
 
@@ -43,8 +64,21 @@ export type NitroSQLiteDriverOptions = Pick<
 
 class NitroSQLiteConnection extends BaseSqliteConnection {
   // MikroORM clears connection options on close but reuses the replica object.
-  readonly #replicaHook = this.options.onCreateConnection
+  readonly #replicaOptions =
+    this.type === 'read'
+      ? {
+          dbName: this.options.dbName,
+          driverOptions: this.options.driverOptions,
+          onCreateConnection: this.options.onCreateConnection,
+        }
+      : undefined
   #dialectDriver?: NitroSQLiteKyselyDriver
+
+  /** @internal */
+  override createKysely(): ReturnType<BaseSqliteConnection['createKysely']> {
+    this.options.driverOptions = this.#replicaOptions?.driverOptions
+    return super.createKysely()
+  }
 
   /**
    * Close the ORM connection and release its native handle.
@@ -66,15 +100,20 @@ class NitroSQLiteConnection extends BaseSqliteConnection {
 
   /**
    * Execute an SQLite dump on the ORM connection. Any transaction commands in
-   * the dump run as written. Result rows are discarded. On failure, roll back
-   * any open transaction started by the dump on the Nitro SQLite connection
-   * before releasing it. Earlier commits and caller-owned transactions are
-   * outside this cleanup.
+   * the dump run as written. Result rows are discarded. Run this outside
+   * MikroORM-managed transaction callbacks, which hold the required connection.
+   * If the dump fails or leaves its own transaction open, the driver rolls back
+   * that transaction before releasing the Nitro SQLite connection. Earlier
+   * commits and caller-owned transactions are outside this cleanup.
    * @param dump SQLite statements with literal values.
-   * @throws On the first SQLite error. Later statements do not run. If cleanup
-   * fails, reconnect before using the Nitro SQLite handle again.
+   * @throws If the dump contains a NUL character, a statement fails, or the
+   * dump leaves its own transaction open. If cleanup fails, reconnect before
+   * using the Nitro SQLite handle again.
    */
   override async executeDump(dump: string): Promise<void> {
+    if (dump.includes('\0')) {
+      throw new Error('SQLite dump contains a NUL character.')
+    }
     await this.ensureConnection()
     try {
       await this.getClient()
@@ -99,10 +138,11 @@ class NitroSQLiteConnection extends BaseSqliteConnection {
     options: NitroSQLiteDriverOptions,
   ): BaseSqliteDialect {
     const { location, readOnly, encryptionKey } = options
-    const dbName = this.config.get('dbName')
+    const dbName = this.#replicaOptions?.dbName ?? this.config.get('dbName')
     if (!dbName) throw new Error('NitroSQLiteDriver requires dbName')
     const onCreateConnection =
-      this.#replicaHook ?? this.config.get('onCreateConnection')
+      this.#replicaOptions?.onCreateConnection ??
+      this.config.get('onCreateConnection')
     const createExecutor = (): IGenericSqlite => {
       const db = open({
         name: dbName,
@@ -241,6 +281,38 @@ async function executeSqlDump(
 ): Promise<void> {
   const execute = (sql: string) =>
     connection.executeQuery(CompiledQuery.raw(sql))
+  const hasDeferredForeignKeys = async (): Promise<boolean> => {
+    const { rows } = await connection.executeQuery<{
+      defer_foreign_keys: number
+    }>(CompiledQuery.raw('PRAGMA defer_foreign_keys'))
+    return rows[0]?.defer_foreign_keys === 1
+  }
+  const rollbackDumpTransaction = async (): Promise<boolean> => {
+    try {
+      const restoreDeferredForeignKeys = await hasDeferredForeignKeys()
+      try {
+        await execute('ROLLBACK')
+        return true
+      } catch (error) {
+        // A dump may already have committed, rolled back, or released its outermost savepoint.
+        if (
+          !(error instanceof Error) ||
+          !error.message.endsWith('cannot rollback - no transaction is active')
+        ) {
+          throw error
+        }
+      }
+      // Even a ROLLBACK with no open transaction clears defer_foreign_keys.
+      if (restoreDeferredForeignKeys) {
+        await execute('PRAGMA defer_foreign_keys = ON')
+      }
+      return false
+    } catch (error) {
+      driver?.recordRollbackFailure(error)
+      throw error
+    }
+  }
+
   let ownsTransaction = false
   try {
     for (const { sql, transactionStart } of readDumpStatements(dump)) {
@@ -261,11 +333,9 @@ async function executeSqlDump(
           }
         }
         if (ownsTransaction) {
-          const { rows } = await connection.executeQuery<{
-            defer_foreign_keys: number
-          }>(CompiledQuery.raw('PRAGMA defer_foreign_keys'))
+          const restoreDeferredForeignKeys = await hasDeferredForeignKeys()
           await execute('ROLLBACK')
-          if (rows[0]?.defer_foreign_keys === 1) {
+          if (restoreDeferredForeignKeys) {
             await execute('PRAGMA defer_foreign_keys = ON')
           }
         }
@@ -278,20 +348,16 @@ async function executeSqlDump(
   } catch (error) {
     if (ownsTransaction) {
       try {
-        await execute('ROLLBACK')
-      } catch (rollbackError) {
-        // The dump may have committed earlier or SQLite may have rolled it back.
-        if (
-          !(rollbackError instanceof Error) ||
-          !rollbackError.message.endsWith(
-            'cannot rollback - no transaction is active',
-          )
-        ) {
-          driver?.recordRollbackFailure(rollbackError)
-        }
+        await rollbackDumpTransaction()
+      } catch {
+        // Cleanup already blocked reuse of the handle. Report the original SQL error.
       }
     }
     throw error
+  }
+
+  if (ownsTransaction && (await rollbackDumpTransaction())) {
+    throw new Error('SQLite dump left an unfinished transaction or savepoint.')
   }
 }
 
@@ -314,5 +380,6 @@ function bindValue(value: unknown): SQLiteValue {
     ).slice().buffer
   }
 
-  throw new TypeError('Unsupported Nitro SQLite query parameter type')
+  const type = value instanceof Date ? 'Date' : typeof value
+  throw new TypeError(`Unsupported Nitro SQLite query parameter type: ${type}`)
 }
