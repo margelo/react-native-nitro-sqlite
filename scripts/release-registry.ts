@@ -44,13 +44,14 @@ export async function distributionTag(version: string): Promise<string> {
 }
 
 /** Find packages that still need publication after checking all existing versions.
- * Existing versions must record the selected release commit in their gitHead metadata.
+ * Existing versions must record the release commit and be selected by the expected npm tag.
  * @returns Unpublished package names, in dependency order.
- * @throws If a version already exists from another commit, or the registry is unavailable.
+ * @throws If a visible version has the wrong commit or channel, or the registry is unavailable.
  */
 export async function pendingPackages(
   version: string,
   commit: string,
+  tag: string,
 ): Promise<string[]> {
   parseVersion(version)
   const pending: string[] = []
@@ -62,6 +63,7 @@ export async function pendingPackages(
     }
     if (metadata.gitHead !== commit)
       throw new Error(`${name}@${version} belongs to a different commit.`)
+    await checkDistributionTag(name, version, tag)
     console.log(`${name}@${version} already published from this commit.`)
   }
   return pending
@@ -117,14 +119,15 @@ export async function checkTrustedPublishers(
   }
 }
 
-/** Confirm the published version records the selected commit, allowing registry propagation.
+/** Confirm the published commit and npm distribution tag, allowing registry propagation.
  * Registry and connection errors while waiting are retried until the deadline.
- * @throws After 20 minutes if the version is missing or unreadable, or at once if its commit differs.
+ * @throws At once if the commit differs, or after 20 minutes if the version or channel cannot be verified.
  */
 export async function verifyPublication(
   name: string,
   version: string,
   commit: string,
+  tag: string,
   pollMs = 5_000,
 ): Promise<void> {
   // npm hides a new version while it processes it. 10.3.0 took over a minute and 11.0.0-nitro-v1.0 about four.
@@ -137,15 +140,41 @@ export async function verifyPublication(
     } catch (error) {
       lastError = error
     }
-    if (metadata?.gitHead === commit) return
-    if (metadata)
-      throw new Error(`${name}: published commit differs from the release tag.`)
+    if (metadata) {
+      if (metadata.gitHead !== commit)
+        throw new Error(
+          `${name}: published commit differs from the release tag.`,
+        )
+      try {
+        await checkDistributionTag(name, version, tag)
+        return
+      } catch (error) {
+        lastError = error
+      }
+    }
     await new Promise((resolve) => setTimeout(resolve, pollMs))
   }
   throw new Error(
-    `${name}: published version could not be verified. Resume with release_tag.`,
+    `${name}: could not verify ${version} on the ${tag} channel. Resume with release_tag.`,
     { cause: lastError },
   )
+}
+
+/** Read npm's channel mapping without moving any distribution tags. */
+async function checkDistributionTag(
+  name: string,
+  version: string,
+  tag: string,
+) {
+  const tags = await registry(
+    `-/package/${encodeURIComponent(name)}/dist-tags`,
+    true,
+  )
+  const actual = tags?.[tag]
+  if (actual !== version)
+    throw new Error(
+      `${name}: npm tag ${tag} points to ${actual ?? 'no version'}, expected ${version}.`,
+    )
 }
 
 async function registry(

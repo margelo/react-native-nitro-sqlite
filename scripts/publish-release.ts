@@ -12,7 +12,7 @@ import {
 
 /** Build and validate every package before publishing any package from the selected tag.
  * Checks internal versions, lockfiles, source cleanliness, existing publications, and trusted publishers.
- * Retries skip packages whose registry metadata records the same release commit.
+ * Retries skip packages whose registry metadata records the same release commit and distribution tag.
  * A version npm still processes from an earlier attempt counts as published once verification confirms its commit.
  * @param version Exact version already committed and tagged by Release Please.
  * @throws Before publication on failed validation, or after publication if registry verification fails.
@@ -36,9 +36,9 @@ export async function publishRelease(version: string): Promise<void> {
     throw new Error(
       'Package checks changed tracked files. Fix and commit them before publishing.',
     )
-  const pending = await pendingPackages(version, commit)
-  await checkTrustedPublishers(pending)
   const tag = await distributionTag(version)
+  const pending = await pendingPackages(version, commit, tag)
+  await checkTrustedPublishers(pending)
   for (const name of pending) {
     // npm's CLI exchanges GitHub OIDC credentials and records provenance without a publishing token.
     const result = spawnSync(
@@ -64,7 +64,7 @@ export async function publishRelease(version: string): Promise<void> {
     const stagedByEarlierAttempt = /previously staged version/.test(stderr)
     if (result.status !== 0 && !stagedByEarlierAttempt)
       throw new Error(`${name}: npm publish failed.`, { cause: result.error })
-    await verifyPublication(name, version, commit)
+    await verifyPublication(name, version, commit, tag)
   }
 }
 

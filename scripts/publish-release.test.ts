@@ -76,6 +76,19 @@ test('a retry continues when npm still processes a version from the same commit'
   const result = runPublication({ PUBLISH_TEST_CORE_STAGED: '1' })
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stderr, /previously staged version/)
+  const verified = result.calls.indexOf('dist-tags:react-native-nitro-sqlite')
+  assert.ok(
+    verified >
+      result.calls.findIndex((line) =>
+        line.startsWith('npm:react-native-nitro-sqlite:'),
+      ),
+  )
+  assert.ok(
+    verified <
+      result.calls.findIndex((line) =>
+        line.startsWith('npm:react-native-nitro-sqlite-vec:'),
+      ),
+  )
   assert.deepEqual(
     result.calls
       .filter((line) => line.startsWith('npm:'))
@@ -98,6 +111,19 @@ test('a staged core version from another commit blocks both companion packages',
   const published = result.calls.filter((line) => line.startsWith('npm:'))
   assert.equal(published.length, 1)
   assert.match(published[0]!, /^npm:react-native-nitro-sqlite:/)
+})
+
+test('a visible core version on the wrong channel blocks publication', () => {
+  const result = runPublication({
+    PUBLISH_TEST_CORE_EXISTS: '1',
+    PUBLISH_TEST_WRONG_CHANNEL: '1',
+  })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /latest points to 0.9.0, expected 1.0.0/)
+  assert.equal(
+    result.calls.some((line) => line.startsWith('npm:')),
+    false,
+  )
 })
 
 test('other npm publish failures stop before the next package', () => {
@@ -179,6 +205,10 @@ function runPublication(extraEnv: Record<string, string> = {}) {
         "    appendFileSync(process.env.PUBLISH_TEST_LOG, 'trusted:' + name + '\\n')",
         "    if (name.endsWith('-vec') && process.env.PUBLISH_TEST_FAIL_OIDC) return new Response('', { status: 403 })",
         "    return Response.json({ token: 'fixture-exchange' })",
+        '  }',
+        "  if (url.endsWith('/dist-tags')) {",
+        "    appendFileSync(process.env.PUBLISH_TEST_LOG, 'dist-tags:' + name + '\\n')",
+        "    return Response.json({latest: process.env.PUBLISH_TEST_WRONG_CHANNEL ? '0.9.0' : '1.0.0'})",
         '  }',
         "  if (url.endsWith('/latest')) return Response.json({ version: '0.9.0' })",
         "  if (url.endsWith('/1.0.0')) {",
