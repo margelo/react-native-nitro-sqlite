@@ -71,7 +71,7 @@ public:
    * @param params Optional values bound to the placeholders.
    * @return Native rows, affected row count, insert ID, and metadata.
    */
-  NativeQueryResult execute(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params,
+  NativeQueryResult execute(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryBindings>& params,
                             const std::optional<bool>& requireTransaction) override;
 
   /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
@@ -80,7 +80,7 @@ public:
    * @return A promise of the native query result.
    */
   Promise<NativeQueryResult> executeAsync(const std::string& dbName, const std::string& query,
-                                          const std::optional<SQLiteQueryParams>& params,
+                                          const std::optional<SQLiteQueryBindings>& params,
                                           const std::optional<Callback<void(SQLiteQueryResults)>>& onRows,
                                           const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction) override;
 
@@ -93,13 +93,13 @@ public:
 
   /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
    * Execute one SQL statement on the calling thread, returning rows as arrays of column values. */
-  NativeRawQueryResult executeRaw(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params,
+  NativeRawQueryResult executeRaw(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryBindings>& params,
                                   const std::optional<bool>& requireTransaction) override;
 
   /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
    * Execute one SQL statement on a background thread, returning rows as arrays of column values. */
   Promise<NativeRawQueryResult> executeRawAsync(const std::string& dbName, const std::string& query,
-                                                const std::optional<SQLiteQueryParams>& params,
+                                                const std::optional<SQLiteQueryBindings>& params,
                                                 const std::optional<bool>& requireTransaction) override;
 
   /** Prepare one SQL statement for repeated execution on an open connection. */

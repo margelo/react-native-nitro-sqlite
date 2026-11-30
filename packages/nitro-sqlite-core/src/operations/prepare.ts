@@ -4,7 +4,7 @@ import type {
   PreparedStatement,
   QueryResult,
   QueryResultRow,
-  SQLiteQueryParams,
+  SQLiteQueryBindings,
 } from '../types'
 import type { NativeRawQueryResult } from '../specs/NativeQueryResult'
 import { buildJSQueryResult } from './execute'
@@ -17,7 +17,7 @@ import type { DatabaseQueueKey } from '../DatabaseQueue'
  * Synchronous preparation throws if the connection is busy. Finalize the returned
  * statement before closing the connection.
  * @param dbName Database name or independent connection ID.
- * @param query SQL statement with optional positional placeholders.
+ * @param query SQL statement with optional placeholders.
  * @param queueKey Internal managed queue key; omit when using the public API.
  * @returns A statement whose executions use the same connection queue.
  */
@@ -36,7 +36,7 @@ export function prepare(
         return nativeStatement.isFinalized
       },
       execute: <Row extends QueryResultRow = QueryResultRow>(
-        params?: SQLiteQueryParams,
+        params?: SQLiteQueryBindings,
       ): QueryResult<Row> => {
         try {
           return startOperationSync(queueKey, () =>
@@ -50,14 +50,14 @@ export function prepare(
       // Native code runs executions on the connection's worker in call order, so they
       // queue as statements and several can be submitted without waiting for each result.
       executeAsync: <Row extends QueryResultRow = QueryResultRow>(
-        params?: SQLiteQueryParams,
+        params?: SQLiteQueryBindings,
       ): Promise<QueryResult<Row>> =>
         queueStatementAsync(queueKey, () =>
           nativeStatement
             .executeAsync(params)
             .then((result) => buildJSQueryResult<Row>(result)),
         ).catch(rejectWithSQLiteError),
-      executeRaw: (params?: SQLiteQueryParams): NativeRawQueryResult => {
+      executeRaw: (params?: SQLiteQueryBindings): NativeRawQueryResult => {
         try {
           return startOperationSync(queueKey, () =>
             nativeStatement.executeRaw(params),
@@ -67,7 +67,7 @@ export function prepare(
         }
       },
       executeRawAsync: (
-        params?: SQLiteQueryParams,
+        params?: SQLiteQueryBindings,
       ): Promise<NativeRawQueryResult> =>
         queueStatementAsync(queueKey, () =>
           nativeStatement.executeRawAsync(params),

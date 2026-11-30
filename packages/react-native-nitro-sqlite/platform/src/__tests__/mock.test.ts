@@ -156,6 +156,65 @@ describe('Node SQLite mock', () => {
     ).toEqual([{ literal: ':ignored', bound: 'value' }])
   })
 
+  it('binds named records with exact prefixes and SQLite slot numbers', async () => {
+    const database = open({ name: 'named-record' })
+    const query = `SELECT :name, @name, $name, :name, ?8, ?, ':literal', 1 AS "a$column" /* :comment */`
+    const statement = database.prepare(query)
+    expect(
+      statement.executeRaw({
+        ':name': 'colon',
+        '@name': 'at',
+        '$name': 'dollar',
+        '?8': 8,
+      }).rows,
+    ).toEqual([['colon', 'at', 'dollar', 'colon', 8, null, ':literal', 1]])
+    expect(
+      (await statement.executeRawAsync({ ':name': undefined })).rows,
+    ).toEqual([[null, null, null, null, null, null, ':literal', 1]])
+    expect(
+      database.executeRaw('SELECT :token, ?1', { ':token': 17 }).rows,
+    ).toEqual([[17, 17]])
+    expect(database.executeRaw('SELECT ?, ?01', { '?01': 19 }).rows).toEqual([
+      [19, 19],
+    ])
+    expect(
+      database.executeRaw('SELECT :é, :__proto__', {
+        ':é': 5,
+        ':__proto__': 6,
+      }).rows,
+    ).toEqual([[5, 6]])
+    await expect(
+      statement.executeAsync({ name: 'private-value' }),
+    ).rejects.toMatchObject({
+      type: 'SqlExecutionError',
+      message: expect.not.stringContaining('private-value'),
+    })
+    statement.finalize()
+  })
+
+  it('runs single named batch commands and groups of mixed bindings', async () => {
+    const database = open({ name: 'named-batch' })
+    database.execute('CREATE TABLE items (value INTEGER)')
+    const query = 'INSERT INTO items VALUES (:value)'
+    database.executeBatch([{ query, params: { ':value': 1 } }])
+    await database.executeBatchAsync([
+      { query, params: [{ ':value': 2 }, [3], {}] },
+    ])
+    expect(
+      database.executeRaw('SELECT value FROM items ORDER BY rowid').rows,
+    ).toEqual([[1], [2], [3], [null]])
+    await expect(
+      database.executeBatchAsync([
+        { query, params: [{ ':value': 4 }, { ':typo': 5 }] },
+      ]),
+    ).rejects.toMatchObject({
+      type: 'SqlExecutionError',
+    })
+    expect(database.executeRaw('SELECT COUNT(*) FROM items').rows).toEqual([
+      [4],
+    ])
+  })
+
   it('expands batch parameters and rolls the batch back on error', async () => {
     const database = open({ name: 'batch' })
     database.execute('CREATE TABLE items (id INTEGER PRIMARY KEY, value TEXT)')

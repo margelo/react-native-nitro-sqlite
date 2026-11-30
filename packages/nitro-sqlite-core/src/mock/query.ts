@@ -1,3 +1,4 @@
+import { SQLiteError, SQLiteExceptionType } from '../errors'
 import type BetterSqlite3 from 'better-sqlite3'
 import type {
   NativeRawQueryResult,
@@ -8,7 +9,7 @@ import type {
   ColumnType,
   QueryResult,
   QueryResultRow,
-  SQLiteQueryParams,
+  SQLiteQueryBindings,
   SQLiteValue,
 } from '../types'
 
@@ -16,7 +17,19 @@ type Database = InstanceType<typeof BetterSqlite3>
 type Statement = BetterSqlite3.Statement<unknown[], Record<string, unknown>>
 type RawStatement = BetterSqlite3.Statement<unknown[], unknown[]>
 type BoundValue = string | number | Buffer | null
-type ExpandedBatchCommand = { query: string; params?: SQLiteQueryParams }
+type ExpandedBatchCommand = { query: string; params?: SQLiteQueryBindings }
+
+// Skip comments, quoted tokens, and identifiers before matching parameters.
+const SQL_TOKENS = new RegExp(
+  [
+    /--[^\n]*/.source,
+    /\/\*[\s\S]*?(?:\*\/|$)/.source,
+    /'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]/.source,
+    /[A-Za-z_\u0080-\u{10FFFF}][\w$\u0080-\u{10FFFF}]*/u.source,
+    /(\?\d*|[:@$#](?:[\w$\u0080-\u{10FFFF}]|::)+(?:\([^\s)]*\))?)/u.source,
+  ].join('|'),
+  'gu',
+)
 
 // Keep the Node mock compatible with strip-only runtimes that cannot evaluate enums.
 const columnTypes = {
@@ -32,7 +45,7 @@ const columnTypes = {
 export function executePrepared<Row extends QueryResultRow = QueryResultRow>(
   database: Database,
   statement: Statement,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ): QueryResult<Row> {
   // better-sqlite3 assigns object row columns, so a "__proto__" alias would replace the row's prototype.
   const { rowsAffected, insertId, columnNames, rows } = executePreparedRaw(
@@ -62,7 +75,7 @@ export function executePrepared<Row extends QueryResultRow = QueryResultRow>(
 export function executePreparedRaw(
   database: Database,
   statement: Statement,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ): NativeRawQueryResult {
   const bindings = getBindings(statement.source, params)
   let columnNames: string[] = []
@@ -97,7 +110,7 @@ export function executePreparedRaw(
 export function executeRawQuery(
   database: Database,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ): NativeRawQueryResult {
   return executePreparedRaw(database, database.prepare(query), params)
 }
@@ -106,7 +119,7 @@ export function executeRawQuery(
 export function executeQuery<Row extends QueryResultRow = QueryResultRow>(
   database: Database,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ): QueryResult<Row> {
   return executePrepared<Row>(database, database.prepare(query), params)
 }
@@ -133,76 +146,72 @@ export function executeBatch(
   return { rowsAffected }
 }
 
-function getBindings(query: string, params?: SQLiteQueryParams) {
-  const { names, positionalCount } = extractParameters(query)
-  if (names.length === 0) {
-    const values = params?.map(toBoundValue) ?? []
-    while (values.length < positionalCount) values.push(null)
-    return values
+function getBindings(query: string, params: SQLiteQueryBindings = []) {
+  const { names, namedIndices, parameterCount } = extractParameters(query)
+  let values: BoundValue[]
+  if (Array.isArray(params)) {
+    if (params.length > parameterCount) {
+      throw new RangeError('Too many parameter values were provided')
+    }
+    values = params.map(toBoundValue)
+  } else {
+    values = []
+    for (const [name, value] of Object.entries(params)) {
+      const index = names.get(name)
+      if (index === undefined || name.startsWith('#')) {
+        throw new SQLiteError(
+          `[NativeNitroSQLiteException][${SQLiteExceptionType.SqlExecutionError}] Unknown SQL parameter name. Use the exact placeholder, including its prefix.`,
+        )
+      }
+      values[index - 1] = toBoundValue(value)
+    }
   }
-  const values: Record<string, BoundValue> = {}
-  for (const [index, name] of names.entries()) {
-    values[name] = toBoundValue(params?.[index] ?? null)
+
+  const valuesByBareName = new Map<string, BoundValue[]>()
+  // better-sqlite3 strips prefixes and reads one property per named slot, in
+  // SQLite index order. A getter supplies distinct values for :id and @id.
+  for (const [name, index] of [...names].sort((a, b) => a[1] - b[1])) {
+    const bareName = name.slice(1)
+    const value = values[index - 1] ?? null
+    const group = valuesByBareName.get(bareName)
+    if (group) group.push(value)
+    else valuesByBareName.set(bareName, [value])
   }
-  return [values]
+
+  const named: Record<string, BoundValue> = {}
+  for (const [name, group] of valuesByBareName) {
+    let index = 0
+    Object.defineProperty(named, name, {
+      get: () => group[index++],
+    })
+  }
+  // better-sqlite3 expects a value for anonymous slots, including gaps before ?NNN.
+  const anonymous: BoundValue[] = []
+  for (let index = 1; index <= parameterCount; index++) {
+    if (!namedIndices.has(index)) anonymous.push(values[index - 1] ?? null)
+  }
+  return [named, anonymous]
 }
 
-function extractParameters(query: string) {
-  const names = new Set<string>()
-  let positionalCount = 0
-  let quote: string | undefined
-  let lineComment = false
-  let blockComment = false
+function extractParameters(source: string) {
+  const names = new Map<string, number>()
+  const namedIndices = new Set<number>()
+  let parameterCount = 0
+  for (const [, name] of source.matchAll(SQL_TOKENS)) {
+    if (name === undefined || names.has(name)) continue
 
-  for (let index = 0; index < query.length; index++) {
-    const char = query[index]
-    const next = query[index + 1]
-
-    if (lineComment) {
-      if (char === '\n') lineComment = false
-      continue
+    const index =
+      name.startsWith('?') && name.length > 1
+        ? Number(name.slice(1))
+        : parameterCount + 1
+    parameterCount = Math.max(parameterCount, index)
+    // SQLite keeps the first name for a numbered slot. A plain ? leaves it unnamed.
+    if (name !== '?' && !namedIndices.has(index)) {
+      names.set(name, index)
+      namedIndices.add(index)
     }
-    if (blockComment) {
-      if (char === '*' && next === '/') {
-        blockComment = false
-        index++
-      }
-      continue
-    }
-    if (quote) {
-      if (char === quote) {
-        if (next === quote) index++
-        else quote = undefined
-      }
-      continue
-    }
-    if (char === '-' && next === '-') {
-      lineComment = true
-      index++
-      continue
-    }
-    if (char === '/' && next === '*') {
-      blockComment = true
-      index++
-      continue
-    }
-    if (char === "'" || char === '"' || char === '`' || char === '[') {
-      quote = char === '[' ? ']' : char
-      continue
-    }
-    if (char === '?') positionalCount++
-    if (!char || !':@$'.includes(char) || !/[A-Za-z_]/.test(next ?? '')) {
-      continue
-    }
-
-    const start = index + 1
-    index = start
-    while (/[A-Za-z0-9_]/.test(query[index + 1] ?? '')) {
-      index++
-    }
-    names.add(query.slice(start, index + 1))
   }
-  return { names: [...names], positionalCount }
+  return { names, namedIndices, parameterCount }
 }
 
 function expandBatchCommands(
@@ -210,7 +219,8 @@ function expandBatchCommands(
 ): ExpandedBatchCommand[] {
   const expanded: ExpandedBatchCommand[] = []
   for (const { query, params } of commands) {
-    if (params && isNestedParams(params)) {
+    if (Array.isArray(params) && params.length === 0) continue
+    if (isNestedParams(params)) {
       for (const rowParams of params) {
         expanded.push({ query, params: rowParams })
       }
@@ -222,9 +232,17 @@ function expandBatchCommands(
 }
 
 function isNestedParams(
-  params: SQLiteQueryParams | SQLiteQueryParams[],
-): params is SQLiteQueryParams[] {
-  return params.length > 0 && params.every(Array.isArray)
+  params: BatchQueryCommand['params'],
+): params is SQLiteQueryBindings[] {
+  return (
+    Array.isArray(params) &&
+    params.every(
+      (value) =>
+        value !== null &&
+        typeof value === 'object' &&
+        !(value instanceof ArrayBuffer),
+    )
+  )
 }
 
 function toBoundValue(value: SQLiteValue): BoundValue {

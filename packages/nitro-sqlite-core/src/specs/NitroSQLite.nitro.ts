@@ -4,7 +4,7 @@ import type {
   BatchQueryResult,
   DatabaseChange,
   FileLoadResult,
-  SQLiteQueryParams,
+  SQLiteQueryBindings,
 } from '../types'
 import type {
   NativeQueryResultBinding,
@@ -124,13 +124,13 @@ export declare class NitroSQLite extends HybridObject {
   execute(
     dbName: string,
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
     requireTransaction?: boolean,
   ): NativeQueryResultBinding
   /** Execute one SQL statement on a background thread.
    * @param dbName Name of an open database.
-   * @param query SQL statement with optional positional placeholders.
-   * @param params Positional values bound to SQL placeholders.
+   * @param query SQL statement with optional placeholders.
+   * @param params Positional values or a record keyed by exact SQL placeholder names.
    * @param onRows Receives leading rows in batches, in order, while SQLite still reads the rest, so
    * JavaScript can convert a batch while the next one is read. Batched rows are not repeated in the
    * result's `results`, which then holds only the rows after the last batch. The promise can settle
@@ -147,7 +147,7 @@ export declare class NitroSQLite extends HybridObject {
   executeAsync(
     dbName: string,
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
     onRows?: (rows: NativeQueryRows) => void,
     rowBatchId?: number,
     requireTransaction?: boolean,
@@ -190,7 +190,7 @@ export declare class NitroSQLite extends HybridObject {
   executeRaw(
     dbName: string,
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
     requireTransaction?: boolean,
   ): NativeRawQueryResult
   /** Execute one SQL statement on a background thread, returning rows as arrays of column values.
@@ -206,13 +206,13 @@ export declare class NitroSQLite extends HybridObject {
   executeRawAsync(
     dbName: string,
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
     requireTransaction?: boolean,
   ): Promise<NativeRawQueryResult>
   /** Prepare one SQL statement on an open native connection for repeated execution.
    * Finalize the returned statement before closing its connection.
    * @param dbName Name or ID of an open database connection.
-   * @param query SQL statement with optional positional placeholders.
+   * @param query SQL statement with optional placeholders.
    * @returns A native statement with synchronous and asynchronous execution methods.
    */
   prepare(dbName: string, query: string): PreparedStatement

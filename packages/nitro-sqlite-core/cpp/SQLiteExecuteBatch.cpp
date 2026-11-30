@@ -15,17 +15,14 @@ std::vector<BatchQuery> batchParamsToCommands(const std::vector<BatchQueryComman
   for (const auto& command : batchParams) {
     BatchQuery groupedCommand{command.query, {}};
     if (command.params) {
-      using ParamsVec = SQLiteQueryParams;
-      using NestedParamsVec = std::vector<ParamsVec>;
-
-      if (std::holds_alternative<NestedParamsVec>(*command.params)) {
-        groupedCommand.parameterSets = std::get<NestedParamsVec>(*command.params);
+      using ParameterSets = std::vector<SQLiteQueryBindings>;
+      if (const auto* sets = std::get_if<ParameterSets>(&*command.params)) {
+        groupedCommand.parameterSets = *sets;
       } else {
-        const auto& params = std::get<ParamsVec>(*command.params);
-        // An empty JavaScript array matches the flat variant first. It still
-        // represents an empty group, so only omitted params execute once.
-        if (!params.empty()) {
-          groupedCommand.parameterSets.push_back(params);
+        const auto& bindings = std::get<SQLiteQueryBindings>(*command.params);
+        const auto* positional = std::get_if<SQLiteQueryParams>(&bindings);
+        if (positional == nullptr || !positional->empty()) {
+          groupedCommand.parameterSets.push_back(bindings);
         }
       }
     } else {

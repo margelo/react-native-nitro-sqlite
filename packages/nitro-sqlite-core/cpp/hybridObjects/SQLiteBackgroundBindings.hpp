@@ -4,27 +4,38 @@
 
 namespace margelo::nitro::nitrosqlite {
 
-// Copy any JS-backed ArrayBuffers on the JS thread so they can be safely
-// accessed from the connection's background worker.
-inline std::optional<SQLiteQueryParams> copyArrayBufferParamsForBackground(const std::optional<SQLiteQueryParams>& params) {
-  if (!params) {
-    return std::nullopt;
-  }
+// JS-backed ArrayBuffers must be copied on the JS thread before work is queued.
+inline void copyArrayBufferParamsForBackgroundInPlace(SQLiteQueryBindings& bindings) {
+  auto copyBuffer = [](SQLiteValue& value) {
+    if (value) {
+      if (auto* buffer = std::get_if<ArrayBuffer>(&*value)) {
+        *buffer = ArrayBuffer::copy(*buffer);
+      }
+    }
+  };
 
-  SQLiteQueryParams copiedParams;
-  copiedParams.reserve(params->size());
-
-  for (const auto& value : *params) {
-    if (value && std::holds_alternative<ArrayBuffer>(*value)) {
-      const auto& buffer = std::get<ArrayBuffer>(*value);
-      const auto copiedBuffer = ArrayBuffer::copy(buffer);
-      copiedParams.push_back(copiedBuffer);
-    } else {
-      copiedParams.push_back(value);
+  if (auto* positional = std::get_if<SQLiteQueryParams>(&bindings)) {
+    for (auto& value : *positional) {
+      copyBuffer(value);
+    }
+  } else {
+    for (auto& [name, value] : std::get<SQLiteNamedQueryParams>(bindings)) {
+      copyBuffer(value);
     }
   }
 
-  return copiedParams;
+}
+
+inline SQLiteQueryBindings copyArrayBufferParamsForBackground(SQLiteQueryBindings bindings) {
+  copyArrayBufferParamsForBackgroundInPlace(bindings);
+  return bindings;
+}
+
+inline std::optional<SQLiteQueryBindings> copyArrayBufferParamsForBackground(const std::optional<SQLiteQueryBindings>& params) {
+  if (!params) {
+    return std::nullopt;
+  }
+  return copyArrayBufferParamsForBackground(*params);
 }
 
 } // namespace margelo::nitro::nitrosqlite
