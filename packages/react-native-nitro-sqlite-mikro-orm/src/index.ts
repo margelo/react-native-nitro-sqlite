@@ -5,7 +5,12 @@ import {
   type Configuration,
   type ConnectionOptions,
 } from '@mikro-orm/sql'
-import { CompiledQuery, SqliteAdapter, type Kysely } from 'kysely'
+import {
+  CompiledQuery,
+  SqliteAdapter,
+  type AbortableOperationOptions,
+  type Kysely,
+} from 'kysely'
 import {
   BaseSqliteDialect,
   GenericSqliteDriver,
@@ -82,9 +87,11 @@ class NitroSQLiteConnection extends BaseSqliteConnection {
 
   /**
    * Close the ORM connection and release its native handle.
+   * Close can win before Kysely submits an acquisition. No native handle opens
+   * for that caller. Submitted acquisitions remain busy through setup and release.
    * @param force MikroORM's force-close flag.
    * @throws If any query, dump, or transaction is using or waiting for the
-   * connection. Retry after the work finishes.
+   * connection, including first-use initialization. Retry after the work finishes.
    */
   override async close(force?: boolean): Promise<void> {
     const driver = this.#dialectDriver
@@ -105,6 +112,8 @@ class NitroSQLiteConnection extends BaseSqliteConnection {
    * If the dump fails or leaves its own transaction open, the driver rolls back
    * that transaction before releasing the Nitro SQLite connection. Earlier
    * commits and caller-owned transactions are outside this cleanup.
+   * Rejected dumps restore the connection's previous foreign-key enforcement
+   * setting before queued work can run. Successful dumps keep their settings.
    * @param dump SQLite statements with literal values.
    * @throws If the dump contains a NUL character, a statement fails, or the
    * dump leaves its own transaction open. If cleanup fails, reconnect before
@@ -206,17 +215,29 @@ class NitroSQLiteAdapter extends SqliteAdapter {
 
 class NitroSQLiteKyselyDriver extends GenericSqliteDriver {
   readonly #leases: Array<() => void> = []
+  #initialize?: GenericSqliteDriver['init']
   #isClosing = false
-  #rollbackFailure?: Error
+  #cleanupFailure?: Error
 
-  override async acquireConnection() {
+  constructor(...args: ConstructorParameters<typeof GenericSqliteDriver>) {
+    super(...args)
+    this.#initialize = this.init
+    // Native setup belongs to an acquired lease, including its abort cleanup.
+    this.init = async () => {}
+  }
+
+  override async acquireConnection(options?: AbortableOperationOptions) {
     this.assertCanAcquire()
     await new Promise<void>((ready) => {
       this.#leases.push(ready)
       if (this.#leases.length === 1) ready()
     })
     try {
-      if (this.#rollbackFailure) throw this.#rollbackFailure
+      if (this.#cleanupFailure) throw this.#cleanupFailure
+      if (this.#initialize) {
+        await this.#initialize(options)
+        this.#initialize = undefined
+      }
       return await super.acquireConnection()
     } catch (error) {
       this.#advanceLease()
@@ -256,9 +277,12 @@ class NitroSQLiteKyselyDriver extends GenericSqliteDriver {
     this.#isClosing = false
   }
 
-  recordRollbackFailure(error: unknown): void {
-    this.#rollbackFailure = new Error(
-      'Cannot use the Nitro SQLite connection after a failed dump rollback. Reconnect to continue.',
+  recordCleanupFailure(
+    error: unknown,
+    operation: 'rollback' | 'foreign-key restoration',
+  ): void {
+    this.#cleanupFailure ??= new Error(
+      `Cannot use the Nitro SQLite connection after a failed dump ${operation}. Reconnect to continue.`,
       { cause: error },
     )
   }
@@ -275,6 +299,38 @@ class NitroSQLiteKyselyDriver extends GenericSqliteDriver {
 }
 
 async function executeSqlDump(
+  connection: Kysely<unknown>,
+  dump: string,
+  driver?: NitroSQLiteKyselyDriver,
+): Promise<void> {
+  const hasForeignKeys = async (): Promise<boolean> => {
+    const { rows } = await connection.executeQuery<{ foreign_keys: number }>(
+      CompiledQuery.raw('PRAGMA foreign_keys'),
+    )
+    return rows[0]?.foreign_keys === 1
+  }
+  const previousForeignKeys = await hasForeignKeys()
+  try {
+    await executeDumpStatements(connection, dump, driver)
+  } catch (error) {
+    try {
+      await connection.executeQuery(
+        CompiledQuery.raw(
+          `PRAGMA foreign_keys = ${previousForeignKeys ? 'ON' : 'OFF'}`,
+        ),
+      )
+      // SQLite silently ignores this setting inside a transaction.
+      if ((await hasForeignKeys()) !== previousForeignKeys) {
+        throw new Error('SQLite did not restore the foreign_keys setting.')
+      }
+    } catch (cleanupError) {
+      driver?.recordCleanupFailure(cleanupError, 'foreign-key restoration')
+    }
+    throw error
+  }
+}
+
+async function executeDumpStatements(
   connection: Kysely<unknown>,
   dump: string,
   driver?: NitroSQLiteKyselyDriver,
@@ -308,7 +364,7 @@ async function executeSqlDump(
       }
       return false
     } catch (error) {
-      driver?.recordRollbackFailure(error)
+      driver?.recordCleanupFailure(error, 'rollback')
       throw error
     }
   }
