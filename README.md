@@ -18,13 +18,13 @@ If you use a coding agent, give it the [NitroSQLite skill](https://github.com/ma
 
 ## Installation
 
-The Nitro V1 prerelease requires React Native 0.88 or newer. For iOS, set the app target's minimum deployment version to iOS 16.0 or later in every build configuration. Use Swift Package Manager and Xcode with Swift 6.4 or newer.
+The Nitro V1 prerelease requires React Native 0.88 or newer. iOS requires a deployment target of 16.0 or later, Swift Package Manager, and Xcode with Swift 6.4 or newer.
 
 ```sh
 npm install react-native-nitro-sqlite@nitro-v1 react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101
 ```
 
-For iOS, run `npx react-native spm` after setting the deployment target. If the project uses CocoaPods, migrate it with `npx react-native spm add --deintegrate`.
+For iOS, follow the [React Native SwiftPM setup](https://sqlite.margelo.com/docs/configuration/ios#set-up-swift-package-manager), including the steps for keeping other CocoaPods, or the [Expo prebuild setup](https://sqlite.margelo.com/docs/configuration/expo#generate-and-rebuild).
 
 For macOS and visionOS, use Nitro SQLite 10.x with Nitro Modules 0.37.2. See the [macOS setup](https://sqlite.margelo.com/docs/configuration/macos) for the macOS example and build options.
 

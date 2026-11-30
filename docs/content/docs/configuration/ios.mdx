@@ -7,6 +7,20 @@ description: Database storage, app groups, and Swift Package Manager build optio
 
 See [Configuration](/docs/configuration) for shared `package.json` settings.
 
+## Set up Swift Package Manager
+
+If Expo generates your native project, follow the [Expo prebuild setup](/docs/configuration/expo#generate-and-rebuild).
+
+In every build configuration of your Xcode app target, set `IPHONEOS_DEPLOYMENT_TARGET` to a literal version of 16.0 or later. React Native 0.88 uses the lowest configuration value for the SwiftPM autolinking package. It does not expand references such as `$(CUSTOM_IOS_FLOOR)` and can fall back to 15.1.
+
+After setting the deployment target, run `npx react-native spm` from your app directory. If React Native is still integrated through CocoaPods, run `npx react-native spm add --deintegrate` instead.
+
+To keep non-React-Native pods after migration, remove the remaining React Native setup from the Podfile, including any leftover arguments and the `react_native_post_install` call. Keep your other pod declarations, run `pod install` from `ios`, then open the `.xcworkspace`. See the [React Native migration guide](https://github.com/facebook/react-native/blob/v0.88.1/packages/react-native/scripts/spm/__docs__/spm-scripts.md#keeping-non-rn-pods).
+
+If CocoaPods warns about custom base configurations, use an app-owned `.xcconfig` for each affected configuration. Include the matching generated Pods `.xcconfig` first, then include `ReactNativeSPM/ReactNativeSPM.xcconfig`, so Xcode picks up both sets of build settings.
+
+React Native 0.88 refuses a plain SwiftPM update while CocoaPods is integrated. To refresh SwiftPM in this setup, run `npx react-native spm add --deintegrate` again, then reinstall the retained pods.
+
 ## Database location
 
 Databases use Documents by default. To use `Library/Application Support`, add this to your app's `Info.plist`:
@@ -30,8 +44,6 @@ Enable the App Groups capability for your app and extension, then add the group 
 The group container takes precedence over the database location setting. An invalid or inaccessible container causes initialization to throw.
 
 ## Build settings
-
-The Nitro V1 prerelease requires iOS 16.0 or later. Set the minimum deployment version for every build configuration of the app target in Xcode, then run `npx react-native spm` from your app directory. React Native regenerates the autolinking package using the lowest value across those configurations. Changing the Xcode setting without regenerating can leave the package on the old minimum.
 
 Swift Package Manager reads the SQLite build settings when it resolves Nitro SQLite's package, and it caches the result. Changed environment variables are picked up automatically, but changes to [`package.json` settings](/docs/configuration) or Expo’s generated `ios/Podfile.properties.json` require a refresh. After changing them, delete `~/Library/Caches/org.swift.swiftpm/manifests` and rebuild.
 

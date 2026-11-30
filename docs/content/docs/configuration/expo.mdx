@@ -87,13 +87,32 @@ The SQLite version and available modules then depend on the operating system. Pl
 
 ## Generate and rebuild
 
-Run prebuild after changing configuration, then rebuild:
+For iOS, add the SwiftPM opt-in to your Expo app config:
+
+```json
+{
+  "expo": {
+    "experiments": {
+      "swiftPackageManager": true
+    }
+  }
+}
+```
+
+The Expo SDK 58 template already targets iOS 16.4. To set a higher minimum, use Expo's built-in [`ios.deploymentTarget` setting](https://docs.expo.dev/versions/v58.0.0/config/app/#deploymenttarget). Prebuild writes the version into the Xcode app target. The `expo-build-properties` setting also works, but Expo deprecates it in favor of the built-in setting.
+
+Run prebuild on macOS before your first iOS build, including when your project has no `ios` directory. Expo generates the Xcode project and sets up SwiftPM with Expo autolinking. Run prebuild without `--no-install` to complete the SwiftPM setup.
 
 ```sh
-npx expo prebuild
-npx react-native spm add --deintegrate
-npx expo run:ios
-# or
+npx expo prebuild --platform ios
+```
+
+If prebuild changed the SQLite options in `ios/Podfile.properties.json`, delete `~/Library/Caches/org.swift.swiftpm/manifests` before rebuilding. SwiftPM caches the settings for both SQLite packages. See [iOS build settings](/docs/configuration/ios#build-settings). Then rebuild with `npx expo run:ios`.
+
+For Android, generate the native project and rebuild after changing configuration:
+
+```sh
+npx expo prebuild --platform android
 npx expo run:android
 ```
 
