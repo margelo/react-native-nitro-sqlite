@@ -33,6 +33,8 @@ Add the plugin to `app.json`, `app.config.js`, or `app.config.ts`:
 
 An App Group lets an iOS app and its extensions access the same container. `ios.appGroup` sets Nitro SQLite's `Info.plist` key and adds the identifier to the app target's entitlements. It preserves existing groups. Register the App Group with Apple and configure each extension's entitlement separately. The group container takes precedence over the default database location.
 
+Incremental prebuild keeps existing entitlements and plist entries. When removing `ios.appGroup`, regenerate with a clean prebuild or remove `RNNitroSQLite_AppGroup` from the app’s `Info.plist` and the group identifier from its `com.apple.security.application-groups` entitlement if the app no longer needs access. Rebuild and sign the app with those changes.
+
 Shared settings such as `threadSafe`, `performanceMode`, and `enableRTree` still belong in your app's [`package.json`](/docs/configuration).
 
 ## Enable vector search

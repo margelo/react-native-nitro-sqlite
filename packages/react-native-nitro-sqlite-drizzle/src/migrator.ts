@@ -60,6 +60,7 @@ export interface MigrationState {
  * Concurrent calls on the same connection are serialized, including Strict Mode
  * effect replays. Results from earlier inputs or after unmount do not update state.
  * Changing either input returns pending state immediately, before the effect runs.
+ * Queued and running migrations still finish after an input change or unmount.
  * @typeParam TSchema Tables and relations supplied to Drizzle.
  * @param db Database returned by `drizzle()`.
  * @param migrations The `migrations.js` module that drizzle-kit generates.
