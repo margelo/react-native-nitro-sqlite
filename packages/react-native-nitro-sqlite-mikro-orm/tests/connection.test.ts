@@ -21,7 +21,7 @@ const { NitroSQLiteDriver } = await import('../src/index.ts')
 
 let beforeExecute: typeof nativeHooks.beforeExecute
 let beforeClose: typeof nativeHooks.beforeClose
-nativeHooks.beforeExecute = (sql) => beforeExecute?.(sql)
+nativeHooks.beforeExecute = (sql, database) => beforeExecute?.(sql, database)
 nativeHooks.beforeClose = () => beforeClose?.()
 
 async function setBusyTimeout(
@@ -558,6 +558,108 @@ for (const previous of ['ON', 'OFF']) {
       }
     })
   }
+
+  test(`keeps successful dump settings when foreign_keys was ${previous}`, async () => {
+    const orm = createOrm('successful-foreign-keys.db')
+    const connection = orm.em.getConnection()
+    try {
+      await orm.schema.create()
+      await connection.execute(
+        'CREATE TABLE entry (note_id INTEGER REFERENCES note(id))',
+      )
+      await connection.execute(`PRAGMA foreign_keys = ${previous}`)
+      await connection.executeDump(
+        `PRAGMA foreign_keys = ${previous === 'ON' ? 'OFF' : 'ON'}; BEGIN; COMMIT;`,
+      )
+      const insert = connection.execute('INSERT INTO entry VALUES (404)')
+      if (previous === 'ON') await assert.doesNotReject(insert)
+      else await assert.rejects(insert, /FOREIGN KEY constraint failed/)
+    } finally {
+      await orm.close()
+    }
+  })
+
+  test(`preserves caller-owned transactions and foreign_keys ${previous} on dump failure`, async () => {
+    const orm = createOrm('caller-foreign-keys.db')
+    const connection = orm.em.getConnection()
+    try {
+      await orm.schema.create()
+      await connection.execute(
+        'CREATE TABLE entry (note_id INTEGER REFERENCES note(id))',
+      )
+      await connection.execute(`PRAGMA foreign_keys = ${previous}`)
+      await connection.execute('BEGIN')
+      await connection.execute('INSERT INTO note VALUES (7)')
+      await assert.rejects(
+        connection.executeDump(
+          `PRAGMA foreign_keys = ${previous === 'ON' ? 'OFF' : 'ON'}; SAVEPOINT nested; INSERT INTO note VALUES (8); SELECT * FROM missing;`,
+        ),
+        /no such table: missing/,
+      )
+      await connection.execute('ROLLBACK TO nested')
+      await connection.execute('COMMIT')
+      assert.deepEqual(await connection.execute('SELECT id FROM note'), [
+        { id: 7 },
+      ])
+      const insert = connection.execute('INSERT INTO entry VALUES (404)')
+      if (previous === 'ON')
+        await assert.rejects(insert, /FOREIGN KEY constraint failed/)
+      else await assert.doesNotReject(insert)
+    } finally {
+      await orm.close()
+    }
+  })
+}
+
+for (const failure of ['error', 'ignored']) {
+  test(`preserves the SQL error and blocks queued work when foreign-key restoration is ${failure}`, async () => {
+    const orm = createOrm('foreign-key-restoration-failure.db')
+    const connection = orm.em.getConnection()
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    try {
+      await orm.schema.create()
+      await connection.execute(
+        'CREATE TABLE entry (note_id INTEGER REFERENCES note(id))',
+      )
+      beforeExecute = async (sql, database) => {
+        if (sql !== 'PRAGMA foreign_keys = ON') return
+        started.resolve()
+        await resume.promise
+        if (failure === 'error') throw new Error('injected restoration failure')
+        database.execute('BEGIN')
+      }
+      const rejected = assert.rejects(
+        connection.executeDump(
+          'PRAGMA foreign_keys = OFF; INSERT INTO note VALUES (1); SELECT * FROM missing;',
+        ),
+        /no such table: missing/,
+      )
+      await Promise.race([started.promise, rejected])
+      const queued = assert.rejects(
+        connection.execute('INSERT INTO entry VALUES (404)'),
+        /failed dump foreign-key restoration/,
+      )
+      resume.resolve()
+      await Promise.all([rejected, queued])
+      await assert.rejects(
+        connection.execute('SELECT id FROM note'),
+        /failed dump foreign-key restoration/,
+      )
+      beforeExecute = undefined
+      await orm.reconnect()
+      assert.deepEqual(await connection.execute('SELECT id FROM note'), [
+        { id: 1 },
+      ])
+      await assert.rejects(
+        connection.execute('INSERT INTO entry VALUES (404)'),
+        /FOREIGN KEY constraint failed/,
+      )
+    } finally {
+      resume.resolve()
+      await orm.close()
+    }
+  })
 }
 
 for (const start of ['BEGIN', 'SAVEPOINT unfinished']) {
