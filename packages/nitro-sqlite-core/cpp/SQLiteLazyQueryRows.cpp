@@ -1,5 +1,4 @@
 #include "SQLiteLazyQueryRows.hpp"
-#include <NitroModules/CommonGlobals.hpp>
 #include <cmath>
 #include <functional>
 
@@ -53,7 +52,9 @@ SQLiteLazyQueryRows::SQLiteLazyQueryRows(std::vector<std::string> columnNames, s
 jsi::Object SQLiteLazyQueryRows::toRows(jsi::Runtime& runtime) {
   auto owner = toObject(runtime).asObject(runtime);
   if (!owner.hasProperty(runtime, "cache")) {
-    owner.setProperty(runtime, "cache", CommonGlobals::Object::create(runtime, jsi::Value::null()));
+    auto object = runtime.global().getPropertyAsObject(runtime, "Object");
+    auto cache = object.getPropertyAsFunction(runtime, "create").call(runtime, jsi::Value::null());
+    owner.setProperty(runtime, "cache", std::move(cache));
   }
 
   // The bound functions keep the owner and its cache on the JS heap. Native code holds
