@@ -217,7 +217,7 @@ async function measureJsTimerDelay(
   }
 }
 
-async function readEnvironment(
+export async function readEnvironment(
   buildLabel: string,
   runtime: BenchmarkRuntime,
 ): Promise<BenchmarkReport['environment']> {
@@ -258,7 +258,7 @@ async function readEnvironment(
   }
 }
 
-function readSQLiteSettings(db: Connection): SQLiteSettings {
+export function readSQLiteSettings(db: Connection): SQLiteSettings {
   const journal = db
     .execute<{ journal_mode: string }>('PRAGMA journal_mode')
     .rows.item(0)
@@ -269,12 +269,12 @@ function readSQLiteSettings(db: Connection): SQLiteSettings {
   return { journalMode: journal.journal_mode, synchronous: sync.synchronous }
 }
 
-function percentile(values: number[], fraction: number): number {
+export function percentile(values: number[], fraction: number): number {
   const sorted = [...values].sort((a, b) => a - b)
   const index = Math.ceil(fraction * sorted.length) - 1
   return sorted[Math.max(0, index)] ?? 0
 }
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }

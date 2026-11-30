@@ -8,11 +8,13 @@ interface NativeMemoryMeasurement {
   baselineBytes: number
   peakBytes: number
   intervalMs: number
+  peakWalBytes?: number
 }
 
 interface BenchmarkMemoryModule {
-  startSampling(): Promise<void>
+  startSampling(walPath: string | null): Promise<void>
   stopSampling(): Promise<NativeMemoryMeasurement>
+  getProcessCpuMs(): Promise<number>
   getDeviceIdentifier(): Promise<string>
 }
 
@@ -22,6 +24,7 @@ const nativeMemory = NativeModules.BenchmarkMemory as
 
 export async function measureProcessMemory(
   run: () => unknown | Promise<unknown>,
+  walPath: string | null = null,
 ): Promise<MemoryMeasurement> {
   if (nativeMemory == null) {
     return {
@@ -30,7 +33,7 @@ export async function measureProcessMemory(
     }
   }
 
-  await nativeMemory.startSampling()
+  await nativeMemory.startSampling(walPath)
   let nativeResult: NativeMemoryMeasurement
   try {
     await run()
@@ -46,6 +49,16 @@ export async function measureProcessMemory(
       nativeResult.peakBytes - nativeResult.baselineBytes,
     ),
   }
+}
+
+export async function measureProcessCpu(
+  run: () => Promise<unknown>,
+): Promise<number | null> {
+  if (nativeMemory == null) return null
+
+  const before = await nativeMemory.getProcessCpuMs()
+  await run()
+  return (await nativeMemory.getProcessCpuMs()) - before
 }
 
 export async function getDeviceIdentifier(): Promise<string | undefined> {
