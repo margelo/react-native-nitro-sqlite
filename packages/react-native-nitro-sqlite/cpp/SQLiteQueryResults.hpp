@@ -62,8 +62,12 @@ public:
   size_t size() const {
     return _rowCount;
   }
-  /** Finish this batch and start an empty batch with the same columns. */
-  SQLiteQueryResults takeRows();
+  /** Column names used by this result and its metadata. */
+  const std::vector<std::string>& columnNames() const {
+    return _columnNames;
+  }
+  /** Finish this batch. The last batch can take ownership of the column names. */
+  SQLiteQueryResults takeRows(bool isFinalBatch = false);
 
 private:
   bool startJSON();

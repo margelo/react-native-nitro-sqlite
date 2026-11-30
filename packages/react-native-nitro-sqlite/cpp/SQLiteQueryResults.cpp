@@ -30,7 +30,7 @@ void SQLiteQueryResultBuilder::appendRow(sqlite3_stmt* statement) {
   appendJSONRow(statement);
 }
 
-SQLiteQueryResults SQLiteQueryResultBuilder::takeRows() {
+SQLiteQueryResults SQLiteQueryResultBuilder::takeRows(bool isFinalBatch) {
   // JSON.parse creates an own "__proto__" property, which would invoke the prototype setter in the direct converter.
   if (!_json && _rowCount != 0 && std::find(_columnNames.begin(), _columnNames.end(), "__proto__") != _columnNames.end()) {
     startJSON();
@@ -38,7 +38,8 @@ SQLiteQueryResults SQLiteQueryResultBuilder::takeRows() {
 
   _rowCount = 0;
   if (!_json) {
-    return SQLiteQueryResults(SQLiteNativeQueryResults{_columnNames, std::exchange(_nativeRows, {})});
+    return SQLiteQueryResults(
+        SQLiteNativeQueryResults{isFinalBatch ? std::move(_columnNames) : _columnNames, std::exchange(_nativeRows, {})});
   }
 
   auto& json = _json->json.stringRepresentation;
