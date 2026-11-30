@@ -8,6 +8,7 @@
   "types": "./src/index.ts",
   "files": ["src", "README.md"],
   "scripts": {
+    "test": "node --experimental-test-module-mocks --test tests/*.test.ts",
     "typecheck": "tsc --build",
     "lint": "eslint \"src/**/*.ts\" --fix",
     "prepublishOnly": "bun typecheck"
