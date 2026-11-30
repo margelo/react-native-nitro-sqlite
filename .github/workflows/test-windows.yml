@@ -1,0 +1,51 @@
+name: Build and test React Native Windows
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/test-windows.yml'
+      - 'example/windows/**'
+      - 'packages/react-native-nitro-sqlite/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: React Native Windows x64 smoke test
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.1
+      - name: Pack Nitro SQLite
+        working-directory: packages/react-native-nitro-sqlite
+        run: |
+          $app = Join-Path $env:RUNNER_TEMP 'nitro-sqlite-windows'
+          Copy-Item -Recurse ../../example/windows $app
+          bun pm pack --ignore-scripts --filename "$app/nitro-sqlite.tgz"
+          "SMOKE_APP=$app" >> $env:GITHUB_ENV
+      - name: Install dependencies and generate the Windows app
+        run: |
+          Set-Location $env:SMOKE_APP
+          bun install --frozen-lockfile --ignore-scripts
+          bun run windows:init
+          bun add ./nitro-sqlite.tgz --ignore-scripts
+      - name: Build and open the x64 Release app
+        run: |
+          Set-Location $env:SMOKE_APP
+          bun run windows:build
+      - name: Check native SQLite results in the app
+        shell: powershell
+        run: |
+          Set-Location $env:SMOKE_APP
+          ./assert-smoke.ps1

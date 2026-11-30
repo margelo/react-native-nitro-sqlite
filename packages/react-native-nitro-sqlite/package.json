@@ -53,6 +53,8 @@
     "nitrogen",
     "android",
     "ios",
+    "windows/RNNitroSQLite/*.*",
+    "react-native.config.js",
     "cpp",
     "RNNitroSQLite.podspec",
     "app.plugin.js",

@@ -12,6 +12,15 @@ module.exports = {
        * @type {import('@react-native-community/cli-types').AndroidDependencyParams}
        */
       android: {},
+      windows: {
+        sourceDir: 'windows',
+        projects: [
+          {
+            projectFile: 'RNNitroSQLite/RNNitroSQLite.vcxproj',
+            directDependency: true,
+          },
+        ],
+      },
     },
   },
 }
