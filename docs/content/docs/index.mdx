@@ -15,13 +15,9 @@ npm install react-native-nitro-sqlite@nitro-v1 react-native-nitro-modules@1.0.0-
 
 ## 2. Set up the native project
 
-The default database location needs no custom SQLite settings. Nitro V1 builds iOS dependencies with Swift Package Manager. If your project has an `ios` directory, set up or refresh the Swift packages from your app directory after adding the packages:
+For iOS, follow the [React Native SwiftPM setup](/docs/configuration/ios#set-up-swift-package-manager). If your app uses Expo prebuild, follow the [Expo setup](/docs/configuration/expo#generate-and-rebuild) to generate the Xcode project and set up SwiftPM before building.
 
-```sh
-npx react-native spm
-```
-
-If your iOS project still uses CocoaPods, convert it first with `npx react-native spm add --deintegrate`. Android needs no additional Nitro SQLite configuration for the default setup. For a React Native macOS project, see the [stable macOS setup](/docs/configuration/macos). Use [Configuration](/docs/configuration) for the shared `package.json` options. The [iOS](/docs/configuration/ios), [Android](/docs/configuration/android), and [macOS](/docs/configuration/macos) pages cover platform settings and build alternatives.
+Android needs no additional Nitro SQLite configuration for the default setup. For macOS and visionOS, install Nitro SQLite 10.x with Nitro Modules 0.37.2 and reinstall Pods in your platform's native project. The [macOS setup](/docs/configuration/macos) describes the stable macOS example, and the [10.x CocoaPods options](https://github.com/margelo/react-native-nitro-sqlite/blob/v10.4.0/docs/content/docs/configuration/ios.mdx) cover Apple build settings for both platforms. Use [Configuration](/docs/configuration) for the shared `package.json` options.
 
 ## 3. Rebuild the app
 
@@ -45,8 +41,6 @@ npx expo run:android
 
 > [!NOTE]
 > Expo Go does not include Nitro SQLite. Use a native build after adding the package.
-
-Expo's run commands generate native directories when they do not exist. If your project keeps generated native directories, follow [Expo's prebuild guidance](https://docs.expo.dev/develop/development-builds/introduction/) to refresh them after adding a native dependency, then rebuild.
 
 For optional features such as FTS5, vector search, or iOS App Groups, use the [Expo config plugin](/docs/configuration/expo).
 
