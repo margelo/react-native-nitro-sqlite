@@ -87,15 +87,11 @@ The SQLite version and available modules then depend on the operating system. Pl
 
 ## Generate and rebuild
 
-Run prebuild after changing configuration, then rebuild:
+Run `npx expo prebuild` after changing the configuration. On Android, rebuild with `npx expo run:android`.
 
-```sh
-npx expo prebuild
-npx react-native spm add --deintegrate
-npx expo run:ios
-# or
-npx expo run:android
-```
+On iOS, if prebuild changed the SQLite options in `ios/Podfile.properties.json`, delete `~/Library/Caches/org.swift.swiftpm/manifests` before rebuilding. SwiftPM caches the settings for both SQLite packages. See [iOS build settings](/docs/configuration/ios#build-settings).
+
+For a generated iOS project that uses CocoaPods, run `npx react-native spm add --deintegrate` once. For an existing SwiftPM project, run `npx react-native spm` to refresh its packages. Then rebuild with `npx expo run:ios`.
 
 Repeated prebuilds merge flags and App Groups without duplicates. To remove a plugin entry or a previously generated setting, regenerate the native directories with a clean prebuild. A clean prebuild deletes those directories, so move any manual native changes into config plugins first.
 

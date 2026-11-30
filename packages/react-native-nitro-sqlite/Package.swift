@@ -78,7 +78,7 @@ struct SQLiteBuildOptions {
       customNames.contains($0.name) || ($0.name == "SQLITE_THREADSAFE" && customNames.contains("THREADSAFE"))
     }
     defines += customDefines
-    defines += readExpoDefines(properties, reserved: Set(defines.map(\.name)), useSystemSQLite: useSystemSQLite)
+    defines += readExpoDefines(properties, customDefines: customDefines, useSystemSQLite: useSystemSQLite)
     return SQLiteBuildOptions(defines: defines, useSystemSQLite: useSystemSQLite)
   }
 }
@@ -159,12 +159,23 @@ func shouldUseSystemSQLite(_ properties: [String: ConfigValue]) -> Bool {
 }
 
 func readExpoDefines(
-  _ properties: [String: ConfigValue], reserved: Set<String>, useSystemSQLite: Bool
+  _ properties: [String: ConfigValue], customDefines: [(name: String, value: String?)], useSystemSQLite: Bool
 ) -> [(name: String, value: String?)] {
   guard let property = properties["nitroSqlite.flags"] else { return [] }
   guard case .string(let flags) = property else { fatalError("nitroSqlite.flags must be a string") }
+  let entries = flags.split(whereSeparator: \.isWhitespace)
+  guard !entries.isEmpty else { return [] }
+  if useSystemSQLite { fatalError("nitroSqlite.flags cannot configure Apple's system SQLite") }
+
+  let policy = URL(fileURLWithPath: Context.packageDirectory).appendingPathComponent("plugin/src/reserved-flags.json")
+  let reserved: Set<String>
+  do {
+    reserved = try JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: policy))
+  } catch {
+    fatalError("Failed to read \(policy.path): \(error)")
+  }
   var definitions: [String: String] = [:]
-  for flag in flags.split(whereSeparator: \.isWhitespace) {
+  for flag in entries {
     guard flag.wholeMatch(of: /(?:SQLITE_|HAVE_)[A-Z0-9_]+=(-?[0-9]+|[A-Z_][A-Z0-9_]*)/) != nil else {
       fatalError("Invalid nitroSqlite.flags definition: \(flag)")
     }
@@ -177,10 +188,11 @@ func readExpoDefines(
     if reserved.contains(name) {
       fatalError("\(name) is reserved by Nitro SQLite's native configuration")
     }
-    definitions[name] = value
-  }
-  if useSystemSQLite && !definitions.isEmpty {
-    fatalError("nitroSqlite.flags cannot configure Apple's system SQLite")
+    let custom = customDefines.filter { $0.name == name }
+    if custom.contains(where: { ($0.value ?? "1") != value }) {
+      fatalError("nitroSqlite.flags conflicts with iosSqliteFlags for \(name)")
+    }
+    if custom.isEmpty { definitions[name] = value }
   }
   return definitions.sorted(by: { $0.key < $1.key }).map { ($0.key, $0.value) }
 }

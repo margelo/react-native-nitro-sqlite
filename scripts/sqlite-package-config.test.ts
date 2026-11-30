@@ -19,6 +19,7 @@ const environmentNames = [
   'NITRO_SQLITE_THREADSAFE',
   'NITRO_SQLITE_PERFORMANCE_MODE',
   'NITRO_SQLITE_USE_PHONE_VERSION',
+  'NITRO_SQLITE_VEC',
 ]
 const optimizationDefines = [
   'SQLITE_DQS=0',
@@ -196,6 +197,22 @@ test('Expo flags apply to the SwiftPM build of bundled SQLite', () => {
   }
 })
 
+test('Expo and package.json definitions must agree', () => {
+  const app = { nitroSQLite: { iosSqliteFlags: '-DSQLITE_ENABLE_FTS5' } }
+  const flag = 'nitroSqlite.flags'
+  const target = sqliteTarget(app, {}, { [flag]: 'SQLITE_ENABLE_FTS5=1' })
+  assert.deepEqual(
+    defines(target).filter((name) => name.startsWith('SQLITE_ENABLE_FTS5')),
+    ['SQLITE_ENABLE_FTS5'],
+  )
+  const conflict = dumpPackage(app, {}, { [flag]: 'SQLITE_ENABLE_FTS5=0' })
+  assert.notEqual(conflict.status, 0)
+  assert.match(
+    conflict.stderr,
+    /conflicts with iosSqliteFlags for SQLITE_ENABLE_FTS5/,
+  )
+})
+
 test('Expo config selects system SQLite in both Swift packages', () => {
   const properties = {
     'nitroSqlite.useSystemSqlite': 'true',
@@ -228,6 +245,10 @@ test('Expo flags cannot change system SQLite or override a reserved definition',
     [
       { 'nitroSqlite.flags': 'SQLITE_THREADSAFE=0' },
       'SQLITE_THREADSAFE is reserved',
+    ],
+    [
+      { 'nitroSqlite.flags': 'SQLITE_OMIT_MUTEX=1' },
+      'SQLITE_OMIT_MUTEX is reserved',
     ],
   ] as const) {
     const result = dumpPackage({}, {}, properties)
@@ -294,6 +315,11 @@ function dumpPackage(
     const linkedVec = join(linkedPackage, 'RNNitroSqliteVec')
     const coreHeaders = join(linkedCore, 'cpp/sqlite')
     mkdirSync(coreHeaders, { recursive: true })
+    mkdirSync(join(linkedCore, 'plugin/src'), { recursive: true })
+    copyFileSync(
+      join(packageDirectory, 'plugin/src/reserved-flags.json'),
+      join(linkedCore, 'plugin/src/reserved-flags.json'),
+    )
     mkdirSync(linkedVec, { recursive: true })
     writeFileSync(join(app, 'package.json'), JSON.stringify(appPackage))
     if (properties) {
