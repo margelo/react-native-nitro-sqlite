@@ -1,11 +1,11 @@
-#include "ReactPackageProvider.h"
 #include "pch.h"
+
+#include "ReactPackageProvider.h"
 #if __has_include("ReactPackageProvider.g.cpp")
 #include "ReactPackageProvider.g.cpp"
 #endif
 
 #include "CallInvokerDispatcher.hpp"
-#include "HybridNitroSQLite.hpp"
 #include "HybridObjectRegistry.hpp"
 #include "InstallNitro.hpp"
 #include "NitroSQLiteUtils.hpp"
@@ -14,6 +14,10 @@
 #include <filesystem>
 #include <mutex>
 #include <optional>
+
+// WinNT also uses DELETE as an access-mask macro.
+#undef DELETE
+#include "HybridNitroSQLite.hpp"
 
 namespace winrt::RNNitroSQLite::implementation {
 
