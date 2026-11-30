@@ -120,7 +120,9 @@ export interface NitroSQLite
    * async queries with batched rows waiting for rows that never arrive.
    * @param handler Receives the query's row batch ID and its next batch of leading rows, in order.
    * Batches can arrive after the query's promise settles; its `batchedRowCount` says how many rows
-   * to expect.
+   * to expect. A query's next batch is posted to the JS thread only after the handler has returned
+   * for the previous one, so frames and other JavaScript work can run between batches. If the query
+   * fails, batches that were not posted yet are dropped.
    */
   setRowBatchHandler(
     handler: (rowBatchId: number, rows: NitroSQLiteQueryRows) => void,

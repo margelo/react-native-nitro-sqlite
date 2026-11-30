@@ -8,6 +8,7 @@
 #include "../NitroSQLiteOperations.hpp"
 #include "HybridNitroSQLitePreparedStatement.hpp"
 #include "NitroSQLiteConnectionOperation.hpp"
+#include "NitroSQLiteRowBatchSender.hpp"
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -195,14 +196,25 @@ std::shared_ptr<Promise<NitroSQLiteQueryResult>> HybridNitroSQLite::executeAsync
     return Promise<NitroSQLiteQueryResult>::rejected(std::current_exception());
   }
 
+  // A per-query callback keeps posting every batch: its JavaScript caller doesn't wait for batches
+  // that arrive after the result. The shared handler's caller does, so its batches can be paced.
   SQLiteRowBatchHandler rowBatches = onRows.value_or(nullptr);
+  std::shared_ptr<RowBatchSender> sender;
   if (!rowBatches && rowBatchId && _rowBatchHandler) {
-    rowBatches = [handler = _rowBatchHandler, id = *rowBatchId](SQLiteQueryResults rows) { (*handler)(id, std::move(rows)); };
+    sender = std::make_shared<RowBatchSender>(_rowBatchHandler, *rowBatchId);
+    rowBatches = [sender](SQLiteQueryResults rows) { sender->send(std::move(rows)); };
   }
 
   return enqueueConnectionOperation<NitroSQLiteQueryResult>(
-      connection, [connection, query, copiedParams, rowBatches = std::move(rowBatches)]() -> NitroSQLiteQueryResult {
-        return sqliteExecute(connection, query, copiedParams, rowBatches);
+      connection, [connection, query, copiedParams, rowBatches = std::move(rowBatches), sender]() -> NitroSQLiteQueryResult {
+        try {
+          return sqliteExecute(connection, query, copiedParams, rowBatches);
+        } catch (...) {
+          if (sender) {
+            sender->cancel();
+          }
+          throw;
+        }
       });
 };
 
