@@ -3,6 +3,7 @@
 #include "SQLiteException.hpp"
 #include "SQLiteLogs.hpp"
 #include "SQLiteOperationCancellation.hpp"
+#include <algorithm>
 #include <array>
 #include <condition_variable>
 #include <cstring>
