@@ -112,15 +112,69 @@ for (const pauseAt of ['hook', 'handoff']) {
       const closing = assert.rejects(connection.close(), /busy/)
       resume.resolve()
       await closing
-      assert.deepEqual((await result).map((query) => query.rows), [
-        [{ value: 42 }],
-        [{ value: 73 }],
-      ])
+      assert.deepEqual(
+        (await result).map((query) => query.rows),
+        [[{ value: 42 }], [{ value: 73 }]],
+      )
     } finally {
       resume.resolve()
       await Promise.allSettled(queries)
       await orm.close()
     }
+    open({ name }).delete()
+  })
+}
+
+for (const shouldRetry of [false, true]) {
+  test(`releases failed initialization for ${shouldRetry ? 'retry' : 'close'} without leaking a handle`, async () => {
+    const name = 'failed-initialization.db'
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    const hookError = new Error('connection setup failed')
+    let shouldFail = true
+    let closeCalls = 0
+    beforeClose = () => {
+      closeCalls++
+    }
+    const orm = new MikroORM({
+      driver: NitroSQLiteDriver,
+      dbName: name,
+      entities: [Note],
+      onCreateConnection: async () => {
+        if (!shouldFail) return
+        started.resolve()
+        await resume.promise
+        throw hookError
+      },
+    })
+    const connection = orm.em.getConnection()
+    const client = connection.getClient()
+    const queries = [1, 2].map((value) =>
+      assert.rejects(
+        client.executeQuery(CompiledQuery.raw(`select ${value}`)),
+        (error) => error === hookError,
+      ),
+    )
+    try {
+      await started.promise
+      await assert.rejects(connection.close(), /busy/)
+      resume.resolve()
+      await Promise.all(queries)
+      assert.equal(closeCalls, 1)
+      if (shouldRetry) {
+        shouldFail = false
+        assert.deepEqual(
+          (await client.executeQuery(CompiledQuery.raw('select 42 as value')))
+            .rows,
+          [{ value: 42 }],
+        )
+      }
+    } finally {
+      resume.resolve()
+      await Promise.allSettled(queries)
+      await orm.close()
+    }
+    assert.equal(closeCalls, shouldRetry ? 2 : 1)
     open({ name }).delete()
   })
 }

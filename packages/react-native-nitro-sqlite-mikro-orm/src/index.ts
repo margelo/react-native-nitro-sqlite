@@ -206,15 +206,35 @@ class NitroSQLiteAdapter extends SqliteAdapter {
 
 class NitroSQLiteKyselyDriver extends GenericSqliteDriver {
   readonly #leases: Array<() => void> = []
+  #isInitializing = false
   #isClosing = false
   #rollbackFailure?: Error
 
+  constructor(...options: ConstructorParameters<typeof GenericSqliteDriver>) {
+    super(...options)
+    const initialize = this.init
+    this.init = async (options) => {
+      this.assertCanAcquire()
+      this.#isInitializing = true
+      try {
+        await initialize(options)
+        // Kysely awaits init before requesting the first lease. Keep close
+        // blocked across that handoff, including when other callers await init.
+      } catch (error) {
+        this.#isInitializing = false
+        throw error
+      }
+    }
+  }
+
   override async acquireConnection() {
     this.assertCanAcquire()
-    await new Promise<void>((ready) => {
+    const lease = new Promise<void>((ready) => {
       this.#leases.push(ready)
       if (this.#leases.length === 1) ready()
     })
+    this.#isInitializing = false
+    await lease
     try {
       if (this.#rollbackFailure) throw this.#rollbackFailure
       return await super.acquireConnection()
@@ -244,7 +264,7 @@ class NitroSQLiteKyselyDriver extends GenericSqliteDriver {
   }
 
   startClosing(): void {
-    if (this.#leases.length > 0) {
+    if (this.#isInitializing || this.#leases.length > 0) {
       throw new Error(
         'Cannot close the Nitro SQLite connection while it is busy.',
       )
