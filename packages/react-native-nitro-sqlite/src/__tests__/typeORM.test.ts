@@ -122,7 +122,7 @@ describe('typeORMDriver', () => {
     await connection.executeSql('INVALID', undefined, jest.fn(), queryFailed)
     expect(queryFailed).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: 'NitroSQLiteError',
+        name: 'SQLiteError',
         message: 'query failed',
       }),
     )
@@ -134,7 +134,7 @@ describe('typeORMDriver', () => {
     connection.close(jest.fn(), closeFailed)
     expect(closeFailed).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: 'NitroSQLiteError',
+        name: 'SQLiteError',
         message: 'close failed',
       }),
     )
@@ -155,7 +155,7 @@ describe('typeORMDriver', () => {
     expect(opened).not.toHaveBeenCalled()
     expect(failed).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: 'NitroSQLiteError',
+        name: 'SQLiteError',
         message: 'open failed',
       }),
     )

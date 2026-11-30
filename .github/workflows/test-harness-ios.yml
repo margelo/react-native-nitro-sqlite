@@ -101,7 +101,7 @@ jobs:
         run: xcrun simctl install "$IOS_SIMULATOR_UDID" example/ios/build/DerivedData/Build/Products/Debug-iphonesimulator/NitroSQLiteExample.app
 
       - name: Run iOS integration tests
-        uses: callstackincubator/react-native-harness@v1.6.0
+        uses: callstackincubator/react-native-harness@v1.7.0
         env:
           HARNESS_DEBUG: "1"
         with:

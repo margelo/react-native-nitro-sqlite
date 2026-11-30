@@ -9,9 +9,16 @@ import type {
   QueryResultRow,
   QueryResult,
 } from '../types'
-import { executeAsyncManaged, executeManaged } from './execute'
+import { callNativeAsync } from '../nativePromise'
+import {
+  executeAsyncManaged,
+  executeManaged,
+  executeRawAsyncManaged,
+  executeRawManaged,
+} from './execute'
 import { executeBatch, executeBatchAsync } from './executeBatch'
 import { prepare } from './prepare'
+import { createChangeListeners } from './changeListeners'
 import SQLiteError from '../SQLiteError'
 import {
   closeDatabaseQueue,
@@ -40,6 +47,7 @@ export function open(options: ConnectionOptions): Connection {
   const { name, location: databaseLocation, connection, readOnly } = options
   const { connectionId, queueKey } = openNativeConnection(options)
   const connectionQueue = getDatabaseQueue(queueKey)
+  const changeListeners = createChangeListeners(connectionId, connectionQueue)
 
   const assertCurrentConnection = () => {
     if (
@@ -63,10 +71,13 @@ export function open(options: ConnectionOptions): Connection {
     }
   }
 
-  const runSyncOperation = <Result>(callback: () => Result): Result => {
+  const runSyncOperation = <Result>(
+    callback: () => Result,
+    queueOptions?: Parameters<typeof startOperationSync>[2],
+  ): Result => {
     try {
       assertCurrentConnection()
-      return startOperationSync(queueKey, callback)
+      return startOperationSync(queueKey, callback, queueOptions)
     } catch (error) {
       throw SQLiteError.fromError(error)
     }
@@ -77,10 +88,25 @@ export function open(options: ConnectionOptions): Connection {
     return callback()
   }
 
+  // Like an `async` wrapper, reports a closed connection as a rejection, without its extra promise.
+  const runAsyncOperation = <Result>(
+    callback: () => Promise<Result>,
+  ): Promise<Result> => {
+    try {
+      assertCurrentConnection()
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    return callback()
+  }
+
   return {
     close: () => {
-      runSyncOperation(() => HybridNitroSQLite.close(connectionId))
+      runSyncOperation(() => HybridNitroSQLite.close(connectionId), {
+        requiresEmptyQueue: true,
+      })
       closeDatabaseQueue(queueKey)
+      changeListeners.clear()
     },
     delete: () => {
       if (readOnly) {
@@ -97,6 +123,7 @@ export function open(options: ConnectionOptions): Connection {
             } else {
               HybridNitroSQLite.drop(name, databaseLocation)
             }
+            changeListeners.clear()
           } catch (error) {
             dropFailed = true
             throw error
@@ -108,7 +135,7 @@ export function open(options: ConnectionOptions): Connection {
           return
         }
 
-        startOperationSync(queueKey, drop)
+        startOperationSync(queueKey, drop, { requiresEmptyQueue: true })
         closeDatabaseQueue(queueKey)
       } catch (error) {
         if (
@@ -118,6 +145,7 @@ export function open(options: ConnectionOptions): Connection {
           !HybridNitroSQLite.isConnectionOpen(connectionId)
         ) {
           closeDatabaseQueue(queueKey)
+          changeListeners.clear()
         }
         throw SQLiteError.fromError(error)
       }
@@ -128,41 +156,50 @@ export function open(options: ConnectionOptions): Connection {
       ),
     detach: (alias: string) =>
       runSyncOperation(() => HybridNitroSQLite.detach(connectionId, alias)),
-    transaction: async <Result = void>(
-      fn: (tx: Transaction) => Promise<Result>,
-    ) => runOperation(() => transaction(connectionId, fn, false, queueKey)),
+    transaction: <Result = void>(fn: (tx: Transaction) => Promise<Result>) =>
+      runAsyncOperation(() => transaction(connectionId, fn, false, queueKey)),
     execute: <Row extends QueryResultRow = never>(
       query: string,
       params?: SQLiteQueryParams,
     ): QueryResult<Row> =>
       runOperation(() => executeManaged(connectionId, query, params, queueKey)),
-    executeAsync: async <Row extends QueryResultRow = never>(
+    executeAsync: <Row extends QueryResultRow = never>(
       query: string,
       params?: SQLiteQueryParams,
     ): Promise<QueryResult<Row>> =>
+      runAsyncOperation(() =>
+        executeAsyncManaged<Row>(connectionId, query, params, queueKey),
+      ),
+    executeRaw: (query: string, params?: SQLiteQueryParams) =>
       runOperation(() =>
-        executeAsyncManaged(connectionId, query, params, queueKey),
+        executeRawManaged(connectionId, query, params, queueKey),
+      ),
+    executeRawAsync: (query: string, params?: SQLiteQueryParams) =>
+      runAsyncOperation(() =>
+        executeRawAsyncManaged(connectionId, query, params, queueKey),
       ),
     prepare: (query: string) =>
       runOperation(() => prepare(connectionId, query, queueKey)),
     executeBatch: (commands: BatchQueryCommand[]) =>
       runOperation(() => executeBatch(connectionId, commands, queueKey)),
-    executeBatchAsync: async (commands: BatchQueryCommand[]) =>
-      runOperation(() => executeBatchAsync(connectionId, commands, queueKey)),
+    executeBatchAsync: (commands: BatchQueryCommand[]) =>
+      runAsyncOperation(() =>
+        executeBatchAsync(connectionId, commands, queueKey),
+      ),
     loadFile: (location: string) =>
       runSyncOperation(() =>
         HybridNitroSQLite.loadFile(connectionId, location),
       ),
     loadFileAsync: (location: string) =>
-      runOperation(() =>
-        queueStatementAsync(queueKey, async () => {
-          try {
-            return await HybridNitroSQLite.loadFileAsync(connectionId, location)
-          } catch (error) {
-            throw SQLiteError.fromError(error)
-          }
-        }),
+      runAsyncOperation(() =>
+        queueStatementAsync(queueKey, () =>
+          callNativeAsync(() =>
+            HybridNitroSQLite.loadFileAsync(connectionId, location),
+          ),
+        ),
       ),
+    addChangeListener: (listener) =>
+      runOperation(() => changeListeners.add(listener)),
   }
 }
 

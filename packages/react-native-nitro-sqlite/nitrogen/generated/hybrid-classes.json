@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "classes": {
     "NitroSQLite": {
       "android": {
@@ -9,7 +9,7 @@
         },
         "language": "c++"
       },
-      "ios": {
+      "apple": {
         "implementation": {
           "className": "HybridNitroSQLite",
           "include": "\"hybridObjects/HybridNitroSQLite.hpp\""
@@ -24,7 +24,7 @@
         },
         "language": "kotlin"
       },
-      "ios": {
+      "apple": {
         "implementation": {
           "className": "HybridPlatformContext",
           "include": "\"hybridObjects/HybridPlatformContext.hpp\""
@@ -40,7 +40,7 @@
         },
         "language": "c++"
       },
-      "ios": {
+      "apple": {
         "implementation": {
           "className": "HybridPreparedStatement",
           "include": "\"hybridObjects/HybridPreparedStatement.hpp\""

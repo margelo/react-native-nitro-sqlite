@@ -8,6 +8,7 @@ import {
   execute,
   executeAsync,
   executeAsyncManaged,
+  executeAsyncNative,
   executeManaged,
 } from '../operations/execute'
 import { deferred, nativeResult } from './testUtils'
@@ -15,6 +16,16 @@ import { deferred, nativeResult } from './testUtils'
 const dbName = 'execute-test'
 const query = 'SELECT ? AS value'
 const params = [7]
+
+// The managed API registers its row batch handler on the first async query.
+let deliverRowBatch:
+  | Parameters<typeof HybridNitroSQLite.setRowBatchHandler>[0]
+  | undefined
+jest
+  .mocked(HybridNitroSQLite.setRowBatchHandler)
+  .mockImplementation((handler) => {
+    deliverRowBatch = handler
+  })
 
 beforeEach(() => jest.clearAllMocks())
 
@@ -101,7 +112,8 @@ describe('execute', () => {
       dbName,
       query,
       params,
-      expect.any(Function),
+      undefined,
+      expect.any(Number),
     )
     expect(HybridNitroSQLite.executeAsync).toHaveBeenCalledTimes(3)
   })
@@ -109,11 +121,13 @@ describe('execute', () => {
   it('joins rows delivered in batches before the remaining result rows', async () => {
     jest
       .mocked(HybridNitroSQLite.executeAsync)
-      .mockImplementationOnce(async (_dbName, _query, _params, onRows) => {
-        onRows?.([{ value: 1 }, { value: 2 }])
-        onRows?.([{ value: 3 }])
-        return nativeResult([{ value: 4 }])
-      })
+      .mockImplementationOnce(
+        async (_dbName, _query, _params, _onRows, rowBatchId) => {
+          deliverRowBatch!(rowBatchId!, [{ value: 1 }, { value: 2 }])
+          deliverRowBatch!(rowBatchId!, [{ value: 3 }])
+          return { ...nativeResult([{ value: 4 }]), batchedRowCount: 3 }
+        },
+      )
 
     const result = await executeAsync(dbName, query, params)
     expect(result.results).toEqual([
@@ -142,11 +156,24 @@ describe('execute', () => {
       const native = {
         ...nativeResult(rows.slice(rowBatchCount * 256)),
         rowBatchCount,
+        batchedRowCount: rowBatchCount * 256,
       }
       const completion = deferred<typeof native>()
       const deliveries: (() => void)[] = []
+      let olderNative = HybridNitroSQLite
+      let olderExecuteAsync = executeAsyncNative
+      jest.isolateModules(() => {
+        olderNative =
+          jest.requireMock<typeof import('../nitro')>(
+            '../nitro',
+          ).HybridNitroSQLite
+        delete (olderNative as Partial<typeof olderNative>).setRowBatchHandler
+        olderExecuteAsync = jest.requireActual<
+          typeof import('../operations/execute')
+        >('../operations/execute').executeAsyncNative
+      })
       jest
-        .mocked(HybridNitroSQLite.executeAsync)
+        .mocked(olderNative.executeAsync)
         .mockImplementationOnce((_dbName, _query, _params, onRows) => {
           for (let batch = 0; batch < rowBatchCount; batch++) {
             deliveries.push(() =>
@@ -158,7 +185,7 @@ describe('execute', () => {
         })
 
       const completed = jest.fn()
-      const pending = executeAsync<{ value: number }>(
+      const pending = olderExecuteAsync<{ value: number }>(
         dbName,
         query,
         params,
@@ -185,6 +212,83 @@ describe('execute', () => {
       expect(result.rows.item(size - 1)).toEqual(rows[size - 1])
     },
   )
+  it('waits for row batches that arrive after the native result', async () => {
+    let rowBatchId: number | undefined
+    jest
+      .mocked(HybridNitroSQLite.executeAsync)
+      .mockImplementationOnce((_dbName, _query, _params, _onRows, id) => {
+        rowBatchId = id
+        return Promise.resolve({
+          ...nativeResult([{ value: 3 }]),
+          batchedRowCount: 2,
+        })
+      })
+
+    let settled = false
+    const pending = executeAsync(dbName, query, params).then((result) => {
+      settled = true
+      return result
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    deliverRowBatch!(rowBatchId!, [{ value: 1 }])
+    await Promise.resolve()
+    expect(settled).toBe(false)
+
+    deliverRowBatch!(rowBatchId!, [{ value: 2 }])
+    const result = await pending
+    expect(result.results).toEqual([{ value: 1 }, { value: 2 }, { value: 3 }])
+    expect(result.rows.length).toBe(3)
+  })
+
+  it.each([false, true])(
+    'passes a row callback and transaction requirement without setRowBatchHandler: %s',
+    async (requireTransaction) => {
+      let olderNative = HybridNitroSQLite
+      let olderExecuteAsync = executeAsyncNative
+      jest.isolateModules(() => {
+        olderNative =
+          jest.requireMock<typeof import('../nitro')>(
+            '../nitro',
+          ).HybridNitroSQLite
+        delete (olderNative as Partial<typeof olderNative>).setRowBatchHandler
+        olderExecuteAsync = jest.requireActual<
+          typeof import('../operations/execute')
+        >('../operations/execute').executeAsyncNative
+      })
+      jest
+        .mocked(olderNative.executeAsync)
+        .mockImplementationOnce(async (_dbName, _query, _params, onRows) => {
+          onRows?.([{ value: 1 }])
+          return nativeResult([{ value: 2 }])
+        })
+
+      const result = await olderExecuteAsync(
+        dbName,
+        query,
+        undefined,
+        requireTransaction,
+      )
+      expect(result.results).toEqual([{ value: 1 }, { value: 2 }])
+      if (requireTransaction) {
+        expect(olderNative.executeAsync).toHaveBeenCalledWith(
+          dbName,
+          query,
+          undefined,
+          expect.any(Function),
+          undefined,
+          true,
+        )
+      } else {
+        expect(olderNative.executeAsync).toHaveBeenCalledWith(
+          dbName,
+          query,
+          undefined,
+          expect.any(Function),
+        )
+      }
+    },
+  )
 
   it('keeps the native rows when no batch was delivered', async () => {
     const native = nativeResult([{ value: 7 }])
@@ -200,9 +304,9 @@ describe('execute', () => {
     const delivery = deferred<() => void>()
     jest
       .mocked(HybridNitroSQLite.executeAsync)
-      .mockImplementationOnce(async (_dbName, _query, _params, onRows) => {
-        delivery.resolve(() => onRows?.([{ value: 1 }]))
-        return { ...nativeResult([{ value: 2 }]), rowBatchCount: 1 }
+      .mockImplementationOnce(async (_dbName, _query, _params, _onRows, id) => {
+        delivery.resolve(() => deliverRowBatch!(id!, [{ value: 1 }]))
+        return { ...nativeResult([{ value: 2 }]), batchedRowCount: 1 }
       })
 
     const pending = executeAsync(dbName, query)
@@ -223,11 +327,86 @@ describe('execute', () => {
       .mockResolvedValueOnce(nativeResult())
 
     await expect(executeAsync(dbName, query)).rejects.toMatchObject({
-      name: 'NitroSQLiteError',
+      name: 'SQLiteError',
       message: 'async failed',
     })
     await expect(executeAsync(dbName, query)).resolves.toMatchObject({
       rows: { length: 0 },
     })
+  })
+
+  it('ignores row batches delivered after their query has rejected', async () => {
+    let rowBatchId: number | undefined
+    jest
+      .mocked(HybridNitroSQLite.executeAsync)
+      .mockImplementationOnce(async (_dbName, _query, _params, _onRows, id) => {
+        rowBatchId = id
+        throw new Error('query failed after reading rows')
+      })
+
+    await expect(executeAsync(dbName, query)).rejects.toThrow('query failed')
+    if (rowBatchId === undefined || deliverRowBatch === undefined) {
+      throw new Error('Native row batch delivery was not configured')
+    }
+    const lateRows = [{ value: 1 }]
+    deliverRowBatch(rowBatchId, lateRows)
+    deliverRowBatch(rowBatchId, [{ value: 2 }])
+    expect(lateRows).toEqual([{ value: 1 }])
+  })
+
+  it('rejects and releases the queue if materializing the final rows fails after a batch', async () => {
+    openDatabaseQueue(dbName)
+    const native = { ...nativeResult(), batchedRowCount: 1 }
+    Object.defineProperty(native, 'results', {
+      get() {
+        throw new Error('could not materialize rows')
+      },
+    })
+    let deliver: (() => void) | undefined
+    jest
+      .mocked(HybridNitroSQLite.executeAsync)
+      .mockImplementationOnce(async (_dbName, _query, _params, _onRows, id) => {
+        deliver = () => deliverRowBatch!(id!, [{ value: 1 }])
+        return native
+      })
+      .mockResolvedValueOnce(nativeResult())
+
+    const pending = executeAsync(dbName, query)
+    await Promise.resolve()
+    deliver?.()
+    await expect(pending).rejects.toThrow('could not materialize rows')
+    await expect(executeAsync(dbName, query)).resolves.toMatchObject({
+      rows: { length: 0 },
+    })
+  })
+
+  it('rejects instead of throwing when the native call throws synchronously', async () => {
+    openDatabaseQueue(dbName)
+    jest.mocked(HybridNitroSQLite.executeAsync).mockImplementationOnce(() => {
+      throw new Error('bind failed')
+    })
+
+    let pending: Promise<unknown> | undefined
+    expect(() => {
+      pending = executeAsync(dbName, query)
+    }).not.toThrow()
+    await expect(pending).rejects.toMatchObject({
+      name: 'SQLiteError',
+      message: 'bind failed',
+    })
+    jest
+      .mocked(HybridNitroSQLite.executeAsync)
+      .mockResolvedValueOnce(nativeResult())
+    await expect(executeAsync(dbName, query)).resolves.toMatchObject({
+      rows: { length: 0 },
+    })
+  })
+
+  it('rejects instead of throwing when a managed queue is not open', async () => {
+    let pending: Promise<unknown> | undefined
+    expect(() => {
+      pending = executeAsyncManaged(dbName, query, undefined, 'missing-queue')
+    }).not.toThrow()
+    await expect(pending).rejects.toThrow('not open')
   })
 })

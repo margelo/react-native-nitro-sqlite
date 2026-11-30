@@ -13,7 +13,7 @@ describe('SQLiteError', () => {
   it('preserves the legacy error constructor and category exports', () => {
     expect(NitroSQLiteError).toBe(SQLiteError)
     expect(NitroSQLiteExceptionType).toBe(SQLiteExceptionType)
-    expect(new SQLiteError('query failed')).toBeInstanceOf(NitroSQLiteError)
+    expect(new SQLiteError('query failed')).toBeInstanceOf(SQLiteError)
   })
 
   it('keeps its name, cause, and prototype', () => {
@@ -22,7 +22,7 @@ describe('SQLiteError', () => {
 
     expect(error).toBeInstanceOf(Error)
     expect(error).toBeInstanceOf(SQLiteError)
-    expect(error.name).toBe('NitroSQLiteError')
+    expect(error.name).toBe('SQLiteError')
     expect(error.cause).toBe(cause)
     expect(error.type).toBeUndefined()
   })

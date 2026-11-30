@@ -211,6 +211,34 @@ export default function registerExecuteUnitTests() {
       }
     })
 
+    it('rejects a large asynchronous read that fails after several row batches', async () => {
+      const db = createQueryResultTestDb('query_result_rows_async_failure')
+
+      try {
+        try {
+          // abs() of the smallest integer overflows, so the read fails at row 2,000.
+          await db.executeAsync(
+            'SELECT id, CASE WHEN id < 2000 THEN id ELSE abs(-9223372036854775807 - 1) END AS value FROM QueryResultRows ORDER BY id',
+          )
+          throw new Error('Expected executeAsync to reject')
+        } catch (error: unknown) {
+          if (!isSQLiteError(error)) throw error
+          expect(error.message).toContain('integer overflow')
+        }
+
+        const result = await db.executeAsync(
+          'SELECT * FROM QueryResultRows ORDER BY id',
+        )
+        expectQueryResultRows(result, 10_000)
+        expect(
+          result.rows._array.every((row, index) => row.id === index + 1),
+        ).toBe(true)
+      } finally {
+        db.close()
+        db.delete()
+      }
+    })
+
     describe('Insert', () => {
       it('Insert', () => {
         const id = chance.integer()

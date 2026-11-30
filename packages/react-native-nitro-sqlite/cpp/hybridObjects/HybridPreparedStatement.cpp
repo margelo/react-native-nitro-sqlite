@@ -1,4 +1,5 @@
 #include "HybridPreparedStatement.hpp"
+#include "SQLiteConnectionOperation.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 
 namespace margelo::nitro::rnnitrosqlite {
@@ -36,7 +37,19 @@ Promise<NativeQueryResult> HybridPreparedStatement::executeAsync(const std::opti
   const auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto statement = _statement;
 
-  return Promise<NativeQueryResult>::async([statement, copiedParams]() -> NativeQueryResult { return statement->execute(copiedParams); });
+  return enqueueConnectionOperation<NativeQueryResult>(statement->connection(),
+                                                       [statement, copiedParams]() { return statement->execute(copiedParams); });
+}
+
+NativeRawQueryResult HybridPreparedStatement::executeRaw(const std::optional<SQLiteQueryParams>& params) {
+  return _statement->executeRaw(params);
+}
+
+Promise<NativeRawQueryResult> HybridPreparedStatement::executeRawAsync(const std::optional<SQLiteQueryParams>& params) {
+  const auto copiedParams = copyArrayBufferParamsForBackground(params);
+  const auto statement = _statement;
+  return enqueueConnectionOperation<NativeRawQueryResult>(statement->connection(),
+                                                          [statement, copiedParams]() { return statement->executeRaw(copiedParams); });
 }
 
 void HybridPreparedStatement::finalize() {

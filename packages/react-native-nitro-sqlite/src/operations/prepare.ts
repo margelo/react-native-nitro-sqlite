@@ -6,8 +6,10 @@ import type {
   QueryResultRow,
   SQLiteQueryParams,
 } from '../types'
+import type { NativeRawQueryResult } from '../specs/NativeQueryResult'
 import { buildJSQueryResult } from './execute'
-import { queueOperationAsync, startOperationSync } from '../DatabaseQueue'
+import { rejectWithSQLiteError } from '../nativePromise'
+import { queueStatementAsync, startOperationSync } from '../DatabaseQueue'
 import type { DatabaseQueueKey } from '../DatabaseQueue'
 
 /**
@@ -44,17 +46,32 @@ export function prepare(
           throw SQLiteError.fromError(error)
         }
       },
-      executeAsync: async <Row extends QueryResultRow = QueryResultRow>(
+      // Chained instead of `async`, which would add promise layers to every execution.
+      // Native code runs executions on the connection's worker in call order, so they
+      // queue as statements and several can be submitted without waiting for each result.
+      executeAsync: <Row extends QueryResultRow = QueryResultRow>(
         params?: SQLiteQueryParams,
-      ): Promise<QueryResult<Row>> => {
+      ): Promise<QueryResult<Row>> =>
+        queueStatementAsync(queueKey, () =>
+          nativeStatement
+            .executeAsync(params)
+            .then((result) => buildJSQueryResult<Row>(result)),
+        ).catch(rejectWithSQLiteError),
+      executeRaw: (params?: SQLiteQueryParams): NativeRawQueryResult => {
         try {
-          return await queueOperationAsync(queueKey, async () =>
-            buildJSQueryResult(await nativeStatement.executeAsync(params)),
+          return startOperationSync(queueKey, () =>
+            nativeStatement.executeRaw(params),
           )
         } catch (error) {
           throw SQLiteError.fromError(error)
         }
       },
+      executeRawAsync: (
+        params?: SQLiteQueryParams,
+      ): Promise<NativeRawQueryResult> =>
+        queueStatementAsync(queueKey, () =>
+          nativeStatement.executeRawAsync(params),
+        ).catch(rejectWithSQLiteError),
       finalize: () => {
         try {
           startOperationSync(queueKey, () => nativeStatement.finalize())

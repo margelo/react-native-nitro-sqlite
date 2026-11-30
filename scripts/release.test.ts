@@ -216,22 +216,27 @@ test('partial publication retries skip only packages from the same release commi
   const stub = mock.method(
     globalThis,
     'fetch',
-    async (input: string | URL | Request) =>
-      String(input).includes('react-native-nitro-sqlite-vec/')
+    async (input: string | URL | Request) => {
+      if (String(input).endsWith('/dist-tags'))
+        return Response.json({ latest: '10.1.0' })
+      return String(input).includes('react-native-nitro-sqlite-vec/')
         ? new Response('', { status: 404 })
-        : Response.json({ gitHead: 'release-commit' }),
+        : Response.json({ gitHead: 'release-commit' })
+    },
   )
   try {
-    assert.deepEqual(await pendingPackages('10.1.0', 'release-commit'), [
-      'react-native-nitro-sqlite-vec',
-    ])
+    assert.deepEqual(
+      await pendingPackages('10.1.0', 'release-commit', 'latest'),
+      ['react-native-nitro-sqlite-vec'],
+    )
     await verifyPublication(
       'react-native-nitro-sqlite',
       '10.1.0',
       'release-commit',
+      'latest',
     )
     await assert.rejects(
-      pendingPackages('10.1.0', 'another-commit'),
+      pendingPackages('10.1.0', 'another-commit', 'latest'),
       /different commit/,
     )
   } finally {
@@ -246,7 +251,10 @@ test('registry errors fail preflight rather than treating a version as unpublish
     async () => new Response('', { status: 503 }),
   )
   try {
-    await assert.rejects(pendingPackages('10.1.0', 'release-commit'), /503/)
+    await assert.rejects(
+      pendingPackages('10.1.0', 'release-commit', 'latest'),
+      /503/,
+    )
   } finally {
     stub.mock.restore()
   }
@@ -400,6 +408,32 @@ test('Release Please updates every public version and keeps the configured chang
         validateReleaseVersions(version)
       })
     }
+  } finally {
+    stub.mock.restore()
+  }
+})
+
+test('verification keeps polling through connection errors until npm shows the version', async () => {
+  let requests = 0
+  const stub = mock.method(globalThis, 'fetch', async () => {
+    requests++
+    if (requests === 1) throw new TypeError('fetch failed')
+    if (requests === 2) return new Response('', { status: 404 })
+    if (requests === 3) return new Response('', { status: 503 })
+    if (requests === 5) return Response.json({ 'nitro-v1': '10.0.0' })
+    if (requests === 7)
+      return Response.json({ 'nitro-v1': '11.0.0-nitro-v1.0' })
+    return Response.json({ gitHead: 'release-commit' })
+  })
+  try {
+    await verifyPublication(
+      'react-native-nitro-sqlite',
+      '11.0.0-nitro-v1.0',
+      'release-commit',
+      'nitro-v1',
+      1,
+    )
+    assert.equal(requests, 7)
   } finally {
     stub.mock.restore()
   }

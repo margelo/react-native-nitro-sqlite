@@ -4,6 +4,7 @@ const pak = require('../package.json')
 
 const root = path.resolve(__dirname, '..')
 const modules = Object.keys({ ...pak.peerDependencies })
+const defaultConfig = getDefaultConfig(__dirname)
 
 const config = {
   projectRoot: __dirname,
@@ -12,10 +13,14 @@ const config = {
   // We need to make sure that only one version is loaded for peerDependencies
   // So we blacklist them at the root, and alias them to the versions in example's node_modules
   resolver: {
+    // The example shares migration fixtures with the Drizzle package tests.
+    // Without watchman, Metro checks directory paths with no trailing slash, so `fixtures` must match at the end too.
+    blockList: /\/__tests__\/(?!fixtures(?:\/|$)).*/,
     extraNodeModules: modules.reduce((acc, name) => {
       acc[name] = path.join(__dirname, 'node_modules', name)
       return acc
     }, {}),
+    sourceExts: [...defaultConfig.resolver.sourceExts, 'sql'],
   },
 
   transformer: {
@@ -28,4 +33,4 @@ const config = {
   },
 }
 
-module.exports = mergeConfig(getDefaultConfig(__dirname), config)
+module.exports = mergeConfig(defaultConfig, config)

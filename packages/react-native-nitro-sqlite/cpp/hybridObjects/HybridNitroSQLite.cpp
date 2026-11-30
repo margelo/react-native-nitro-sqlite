@@ -7,6 +7,8 @@
 #include "../SQLiteMacros.hpp"
 #include "../SQLiteOperations.hpp"
 #include "HybridPreparedStatement.hpp"
+#include "SQLiteConnectionOperation.hpp"
+#include "SQLiteRowBatchSender.hpp"
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
@@ -79,36 +81,6 @@ static std::vector<BatchQuery> copyArrayBufferParamsForBackground(const std::vec
   }
 
   return copiedCommands;
-}
-
-template <typename Result, typename Operation>
-static Promise<Result> enqueueConnectionOperation(const SQLiteConnectionPtr& connection, Operation&& operation) {
-  auto promise = Promise<Result>::pending();
-  try {
-    connection->enqueueAsync([promise, operation = std::forward<Operation>(operation)]() mutable {
-      std::optional<Result> result;
-      try {
-        result.emplace(operation());
-      } catch (...) {
-        promise.reject(std::current_exception());
-        return;
-      }
-      // Resolving may dispatch to JavaScript and throw after the native promise
-      // has settled. Do not try to reject that same promise again.
-      try {
-        promise.resolve(std::move(*result));
-      } catch (...) {
-        if (promise.isPending()) {
-          promise.reject(std::current_exception());
-          return;
-        }
-        throw;
-      }
-    });
-  } catch (...) {
-    promise.reject(std::current_exception());
-  }
-  return promise;
 }
 
 const std::string getDocPath(const std::string& databaseDirectory, const std::optional<std::string>& location) {
@@ -231,13 +203,16 @@ void HybridNitroSQLite::detach(const std::string& mainDbName, const std::string&
 };
 
 NativeQueryResult HybridNitroSQLite::execute(const std::string& dbName, const std::string& query,
-                                             const std::optional<SQLiteQueryParams>& params) {
-  return sqliteExecute(_connections.get(dbName), query, params);
+                                             const std::optional<SQLiteQueryParams>& params,
+                                             const std::optional<bool>& requireTransaction) {
+  return sqliteExecute(_connections.get(dbName), query, params, nullptr, requireTransaction.value_or(false));
 };
 
 Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& dbName, const std::string& query,
                                                            const std::optional<SQLiteQueryParams>& params,
-                                                           const std::optional<Callback<void(SQLiteQueryResults)>>& onRows) {
+                                                           const std::optional<Callback<void(SQLiteQueryResults)>>& onRows,
+                                                           const std::optional<double>& rowBatchId,
+                                                           const std::optional<bool>& requireTransaction) {
   const auto copiedParams = copyArrayBufferParamsForBackground(params);
   SQLiteConnectionPtr connection;
   try {
@@ -246,16 +221,75 @@ Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& db
     return Promise<NativeQueryResult>::rejected(std::current_exception());
   }
 
-  SQLiteRowBatchHandler rowBatchHandler = nullptr;
+  // Preserve direct callback delivery for callers that do not use the shared, paced handler.
+  SQLiteRowBatchHandler rowBatches;
+  std::shared_ptr<RowBatchSender> sender;
   if (onRows) {
-    rowBatchHandler = [onRows = *onRows](SQLiteQueryResults rows) { onRows(std::move(rows)); };
+    rowBatches = [onRows = *onRows](SQLiteQueryResults rows) { onRows(std::move(rows)); };
+  } else if (rowBatchId && _rowBatchHandler) {
+    sender = std::make_shared<RowBatchSender>(*_rowBatchHandler, *rowBatchId);
+    rowBatches = [sender](SQLiteQueryResults rows) { sender->send(std::move(rows)); };
   }
 
-  return enqueueConnectionOperation<NativeQueryResult>(connection,
-                                                       [connection, query, copiedParams, rowBatchHandler]() -> NativeQueryResult {
-                                                         return sqliteExecute(connection, query, copiedParams, rowBatchHandler);
-                                                       });
+  return enqueueConnectionOperation<NativeQueryResult>(
+      connection, [connection, query, copiedParams, rowBatches = std::move(rowBatches), sender, requireTransaction]() -> NativeQueryResult {
+        try {
+          return sqliteExecute(connection, query, copiedParams, rowBatches, requireTransaction.value_or(false));
+        } catch (...) {
+          if (sender) {
+            sender->cancel();
+          }
+          throw;
+        }
+      });
 };
+
+void HybridNitroSQLite::setRowBatchHandler(const Callback<void(double, SQLiteQueryResults)>& handler) {
+  _rowBatchHandler = handler;
+}
+
+void HybridNitroSQLite::setChangeHandler(const std::string& dbName,
+                                         const std::optional<Callback<void(const std::vector<DatabaseChange>&)>>& handler) {
+  const auto connection = _connections.get(dbName);
+  if (!handler) {
+    connection->setChangeHandler(std::nullopt);
+    return;
+  }
+  connection->setChangeHandler([handler = *handler](std::vector<SQLiteChange> changes) {
+    std::vector<DatabaseChange> converted;
+    converted.reserve(changes.size());
+    for (auto& change : changes) {
+      const auto operation = change.operation == SQLITE_INSERT   ? DatabaseChangeOperation::INSERT
+                             : change.operation == SQLITE_UPDATE ? DatabaseChangeOperation::UPDATE
+                                                                 : DatabaseChangeOperation::DELETE;
+      converted.emplace_back(operation, std::move(change.database), std::move(change.table), static_cast<double>(change.rowId));
+    }
+    handler(converted);
+  });
+}
+
+NativeRawQueryResult HybridNitroSQLite::executeRaw(const std::string& dbName, const std::string& query,
+                                                   const std::optional<SQLiteQueryParams>& params,
+                                                   const std::optional<bool>& requireTransaction) {
+  return sqliteExecuteRaw(_connections.get(dbName), query, params, requireTransaction.value_or(false));
+}
+
+Promise<NativeRawQueryResult> HybridNitroSQLite::executeRawAsync(const std::string& dbName, const std::string& query,
+                                                                 const std::optional<SQLiteQueryParams>& params,
+                                                                 const std::optional<bool>& requireTransaction) {
+  const auto copiedParams = copyArrayBufferParamsForBackground(params);
+  SQLiteConnectionPtr connection;
+  try {
+    connection = _connections.get(dbName);
+  } catch (...) {
+    return Promise<NativeRawQueryResult>::rejected(std::current_exception());
+  }
+
+  return enqueueConnectionOperation<NativeRawQueryResult>(
+      connection, [connection, query, copiedParams, requireTransaction]() -> NativeRawQueryResult {
+        return sqliteExecuteRaw(connection, query, copiedParams, requireTransaction.value_or(false));
+      });
+}
 
 std::shared_ptr<HybridPreparedStatementSpec> HybridNitroSQLite::prepare(const std::string& dbName, const std::string& query) {
   return std::make_shared<HybridPreparedStatement>(sqlitePrepare(_connections.get(dbName), query));

@@ -193,11 +193,12 @@ jobs:
         run: node scripts/merge-release.ts
 
   publish:
-    name: Publish both packages from the release tag
+    name: Publish packages from the release tag
     needs: [preflight, merge, release-please]
     if: ${{ always() && needs.preflight.result == 'success' && (needs.merge.result == 'success' || needs.release-please.outputs.tag != '' || inputs.release_tag != '') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Allow up to 20 minutes per package for npm propagation, plus builds and checks.
+    timeout-minutes: 80
     permissions:
       contents: write
       id-token: write
@@ -239,7 +240,6 @@ jobs:
       - name: Assemble announcement, changelog and contributors
         run: node scripts/generate-release-notes.ts "${RELEASE_TAG#v}" "$RUNNER_TEMP/release-notes.md"
       - name: Publish packages with trusted publishing
-        # Both packages keep their existing trusted publisher for release.yml.
         run: node scripts/publish-release.ts "${RELEASE_TAG#v}"
         env:
           NPM_CONFIG_CACHE: ${{ runner.temp }}/npm-cache
