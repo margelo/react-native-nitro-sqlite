@@ -73,6 +73,15 @@ test('generated platform bindings do not trigger the other mobile platform', () 
   assert.equal(checks.ios, false)
 })
 
+test('MikroORM Metro helper changes run both mobile integration checks', () => {
+  const checks = selectChecks(
+    ['packages/react-native-nitro-sqlite-mikro-orm/metro.js'],
+    false,
+  )
+  assert.equal(checks.android, true)
+  assert.equal(checks.ios, true)
+})
+
 test('JavaScript unit tests do not rebuild native apps', () => {
   const checks = selectChecks(
     ['packages/react-native-nitro-sqlite/src/__tests__/transaction.test.ts'],
