@@ -503,6 +503,7 @@ export default function registerExecuteUnitTests() {
 
             db = open({ name })
             isOpen = true
+            db.execute('PRAGMA legacy_alter_table = OFF')
             db.execute('ALTER TABLE Item RENAME TO RenamedItem')
             db.execute('ALTER TABLE SpatialIndex RENAME TO RenamedSpatialIndex')
 
