@@ -2,11 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { git, parseVersion } from './release-plan.ts'
+import { findPreviousReleaseTag, git, parseVersion } from './release-plan.ts'
 
 /** Assemble announcement text, Release Please's changelog and first-time contributor acknowledgements.
  * Reads the current version's committed changelog without changing its sections or formatting.
- * Contributor detection uses the previous reachable tag and the checked-out release commit.
+ * Contributor detection uses the previous tag on the release line and the checked-out release commit.
  * @param version Exact version being released.
  * @returns Markdown separated by a divider, with acknowledgements only when GitHub detects newcomers.
  * @throws If the changelog or GitHub contributor detection is unavailable.
@@ -14,14 +14,7 @@ import { git, parseVersion } from './release-plan.ts'
 export async function generateReleaseNotes(version: string): Promise<string> {
   parseVersion(version)
   const releaseCommit = git('rev-parse', 'HEAD')
-  const previousTag = git(
-    'describe',
-    '--tags',
-    '--match',
-    'v[0-9]*',
-    '--abbrev=0',
-    `${releaseCommit}^`,
-  )
+  const previousTag = findPreviousReleaseTag(`${releaseCommit}^`)
   const currentTag = `v${version}`
   let announcement: string
   try {
