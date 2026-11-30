@@ -23,7 +23,6 @@
     "spm": "react-native spm"
   },
   "dependencies": {
-    "@craftzdog/react-native-buffer": "^6.1.2",
     "@react-native-clipboard/clipboard": "^1.16.3",
     "@react-navigation/native": "^7.5.1",
     "@react-navigation/native-stack": "^7.21.0",

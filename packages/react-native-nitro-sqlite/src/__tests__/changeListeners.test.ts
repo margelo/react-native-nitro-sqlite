@@ -4,6 +4,7 @@ import { HybridNitroSQLite } from '../nitro'
 import { closeDatabaseQueue, isDatabaseOpen } from '../DatabaseQueue'
 import { open } from '../operations/session'
 import type { DatabaseChange } from '../types'
+import { deferred, nativeResult } from './testUtils'
 
 const dbName = 'change-listener-test'
 const insert: DatabaseChange = {
@@ -70,6 +71,101 @@ describe('addChangeListener', () => {
     subscription.remove()
     nativeHandler()([insert])
     expect(listener).toHaveBeenCalledTimes(3)
+    db.close()
+  })
+
+  it('skips a removed listener and waits for the next batch to call a new one', () => {
+    const db = open({ name: dbName })
+    const removed = jest.fn()
+    const added = jest.fn()
+    const first = db.addChangeListener(() => {
+      removedSubscription.remove()
+      db.addChangeListener(added)
+      first.remove()
+    })
+    const removedSubscription = db.addChangeListener(removed)
+
+    nativeHandler()([insert])
+    expect(removed).not.toHaveBeenCalled()
+    expect(added).not.toHaveBeenCalled()
+    nativeHandler()([insert])
+    expect(added).toHaveBeenCalledWith([insert])
+    db.close()
+  })
+
+  it('skips the remaining listeners if the connection closes during notification', () => {
+    const db = open({ name: dbName })
+    db.addChangeListener(() => db.close())
+    const remaining = jest.fn()
+    db.addChangeListener(remaining)
+
+    nativeHandler()([insert])
+    expect(remaining).not.toHaveBeenCalled()
+  })
+
+  it('does not send a queued native batch to a replacement subscription', () => {
+    const db = open({ name: dbName })
+    const initial = db.addChangeListener(jest.fn())
+    const previousHandler = nativeHandler()
+    initial.remove()
+    const replacement = jest.fn()
+    db.addChangeListener(replacement)
+
+    previousHandler([insert])
+    expect(replacement).not.toHaveBeenCalled()
+    nativeHandler()([insert])
+    expect(replacement).toHaveBeenCalledWith([insert])
+    db.close()
+  })
+
+  it('lets a listener read after an async write in queue order', async () => {
+    jest.useFakeTimers()
+    const db = open({ name: dbName })
+    const write = deferred<ReturnType<typeof nativeResult>>()
+    const earlier = deferred<ReturnType<typeof nativeResult>>()
+    const order: string[] = []
+    jest
+      .mocked(HybridNitroSQLite.executeAsync)
+      .mockImplementationOnce(() => write.promise)
+      .mockImplementationOnce(() => earlier.promise)
+      .mockImplementationOnce(async () => {
+        order.push('later query')
+        return nativeResult()
+      })
+    jest
+      .mocked(HybridNitroSQLite.execute)
+      .mockReturnValueOnce(nativeResult([{ id: insert.rowId }]))
+    const read = jest.fn()
+    const closeError = jest.fn()
+    db.addChangeListener(() => {
+      order.push('listener')
+      read(db.execute('SELECT id FROM users').results)
+      try {
+        db.close()
+      } catch (error) {
+        closeError(error)
+      }
+    })
+
+    const pendingWrite = db.executeAsync('INSERT INTO users DEFAULT VALUES')
+    const pendingEarlier = db.executeAsync('SELECT 1')
+    nativeHandler()([insert])
+    const pendingLater = db.executeAsync('SELECT 2')
+    write.resolve(nativeResult())
+    await pendingWrite
+    const callsBeforeRelease = order.slice()
+    earlier.resolve(nativeResult())
+    await Promise.all([pendingEarlier, pendingLater])
+
+    expect(callsBeforeRelease).toEqual([])
+    expect(order).toEqual(['listener', 'later query'])
+    expect(read).toHaveBeenCalledWith([{ id: insert.rowId }])
+    expect(closeError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('busy'),
+      }),
+    )
+    expect(HybridNitroSQLite.close).not.toHaveBeenCalled()
     db.close()
   })
 

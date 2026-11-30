@@ -73,6 +73,8 @@ Each entry must define a `SQLITE_` or `HAVE_` macro with an integer or unquoted 
 
 ## Use Apple's system SQLite
 
+Keep bundled SQLite if your iOS app uses sqlite-vec. Apple's system SQLite does not support the extension's automatic registration.
+
 Set `ios.useSystemSqlite` to `true` to link the iOS library with Apple's SQLite instead of the bundled version:
 
 ```json

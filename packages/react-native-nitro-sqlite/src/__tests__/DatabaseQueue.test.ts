@@ -112,6 +112,23 @@ describe('DatabaseQueue', () => {
     await expect(queueOperationAsync(dbName, async () => 1)).resolves.toBe(1)
   })
 
+  it('runs work already queued behind a synchronously throwing exclusive operation', async () => {
+    openDatabaseQueue(dbName)
+    const prior = deferred<void>()
+    const first = queueStatementAsync(dbName, () => prior.promise)
+    const failed = queueOperationAsync(dbName, () => {
+      throw new Error('exclusive sync failure')
+    })
+    const nextStatement = jest.fn(async () => 42)
+    const next = queueStatementAsync(dbName, nextStatement)
+
+    prior.resolve()
+    await first
+    await expect(failed).rejects.toThrow('exclusive sync failure')
+    expect(nextStatement).toHaveBeenCalledTimes(1)
+    await expect(next).resolves.toBe(42)
+  })
+
   it('submits a burst of statements before waiting for native results', async () => {
     openDatabaseQueue(dbName)
     const first = deferred<number>()

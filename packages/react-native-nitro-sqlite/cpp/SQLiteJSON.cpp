@@ -3,6 +3,10 @@
 #include <charconv>
 #include <cmath>
 #include <stdexcept>
+#if defined(__APPLE__) && defined(NITRO_SQLITE_USE_PHONE_VERSION)
+#include <cstdio>
+#include <xlocale.h>
+#endif
 
 namespace margelo::nitro::rnnitrosqlite {
 
@@ -62,7 +66,13 @@ bool appendJSONNumber(std::string& json, double value) {
     return false;
 
   char buffer[32];
-#if defined(__APPLE__)
+#if defined(__APPLE__) && defined(NITRO_SQLITE_USE_PHONE_VERSION)
+  // Older system SQLite formatters can round a finite REAL to a different double.
+  const int length = snprintf_l(buffer, sizeof(buffer), nullptr, "%.17g", value);
+  if (length < 0 || static_cast<size_t>(length) >= sizeof(buffer))
+    throw std::runtime_error("Failed to encode SQLite number as JSON");
+  json.append(buffer, static_cast<size_t>(length));
+#elif defined(__APPLE__)
   // Apple marks floating-point to_chars unavailable when targeting the supported iOS 16.0 minimum.
   if (value == 0 && std::signbit(value)) {
     json.append("-0");

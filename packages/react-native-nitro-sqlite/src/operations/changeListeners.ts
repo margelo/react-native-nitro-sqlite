@@ -1,6 +1,7 @@
+import { queueNotification } from '../DatabaseQueue'
+import type { DatabaseQueue } from '../DatabaseQueue'
 import { HybridNitroSQLite } from '../nitro'
 import type {
-  DatabaseChange,
   DatabaseChangeListener,
   DatabaseChangeSubscription,
 } from '../types'
@@ -17,45 +18,54 @@ export interface ChangeListeners {
  * Track the change listeners of one connection. The native handler is set only
  * while at least one listener is registered, so SQLite records no changes otherwise.
  * @param connectionId Name or ID of the native connection.
+ * @param queue Managed connection queue used to deliver notifications in order.
  */
-export function createChangeListeners(connectionId: string): ChangeListeners {
-  const listeners = new Set<DatabaseChangeListener>()
-  let closed = false
-
-  const notify = (changes: DatabaseChange[]) => {
-    for (const listener of [...listeners]) {
-      try {
-        listener(changes)
-      } catch (error) {
-        // Report the error without skipping the remaining listeners.
-        setTimeout(() => {
-          throw error
-        })
-      }
-    }
-  }
+export function createChangeListeners(
+  connectionId: string,
+  queue: DatabaseQueue,
+): ChangeListeners {
+  let listeners: Set<DatabaseChangeListener> | undefined
 
   return {
     add(listener) {
       // Wrap so that adding the same function twice creates two subscriptions.
       const entry: DatabaseChangeListener = (changes) => listener(changes)
-      if (listeners.size === 0) {
-        HybridNitroSQLite.setChangeHandler(connectionId, notify)
+      if (listeners === undefined) {
+        // A callback already posted by native code still owns the old set.
+        const current = new Set<DatabaseChangeListener>()
+        HybridNitroSQLite.setChangeHandler(connectionId, (changes) => {
+          if (current.size === 0) return
+          const snapshot = [...current]
+          queueNotification(queue, () => {
+            for (const registered of snapshot) {
+              if (!current.has(registered)) continue
+              try {
+                registered(changes)
+              } catch (error) {
+                // Report the error without skipping the remaining listeners.
+                setTimeout(() => {
+                  throw error
+                })
+              }
+            }
+          })
+        })
+        listeners = current
       }
       listeners.add(entry)
 
       return {
         remove() {
-          const isLastListener = listeners.delete(entry) && listeners.size === 0
-          if (isLastListener && !closed) {
+          if (listeners?.delete(entry) && listeners.size === 0) {
+            listeners = undefined
             HybridNitroSQLite.setChangeHandler(connectionId)
           }
         },
       }
     },
     clear() {
-      closed = true
-      listeners.clear()
+      listeners?.clear()
+      listeners = undefined
     },
   }
 }
