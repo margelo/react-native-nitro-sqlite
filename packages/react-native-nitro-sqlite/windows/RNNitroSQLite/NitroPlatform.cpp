@@ -1,8 +1,10 @@
-#include "NitroLogger.hpp"
-#include "ThreadUtils.hpp"
 #include "pch.h"
+
 #include <memory>
 #include <stdexcept>
+
+#include "NitroLogger.hpp"
+#include "ThreadUtils.hpp"
 
 namespace margelo::nitro {
 
