@@ -9,7 +9,7 @@ import {
 import type { PreparedStatement } from '../specs/PreparedStatement.nitro'
 import { prepare } from '../operations/prepare'
 import { open } from '../operations/session'
-import { nativeRawResult, nativeResult } from './testUtils'
+import { nativeLazyResult, nativeRawResult, nativeResult } from './testUtils'
 
 const dbName = 'prepare-test'
 const query = 'SELECT ? AS value'
@@ -144,6 +144,29 @@ it('runs raw executions through the statement queue', async () => {
   await expect(statement.executeRawAsync()).rejects.toMatchObject({
     name: 'SQLiteError',
     message: 'async raw failed',
+  })
+  statement.finalize()
+})
+
+it('runs lazy executions through the statement queue without converting rows', async () => {
+  const native = mockStatement()
+  const lazy = nativeLazyResult(7)
+  jest.mocked(native.executeLazy).mockReturnValue(lazy)
+  jest.mocked(native.executeLazyAsync).mockResolvedValue(lazy)
+  jest.mocked(HybridNitroSQLite.prepare).mockReturnValue(native)
+  const statement = prepare(dbName, query)
+
+  expect(statement.executeLazy([7])).toBe(lazy)
+  const pending = statement.executeLazyAsync([7])
+  expect(() => statement.executeLazy()).toThrow('busy')
+  await expect(pending).resolves.toBe(lazy)
+  expect(native.executeLazy).toHaveBeenCalledWith([7])
+  expect(native.executeLazyAsync).toHaveBeenCalledWith([7])
+  expect(lazy.rows.item).not.toHaveBeenCalled()
+  jest.mocked(native.executeLazyAsync).mockRejectedValueOnce('invalid SQL')
+  await expect(statement.executeLazyAsync()).rejects.toMatchObject({
+    name: 'NitroSQLiteError',
+    message: 'invalid SQL',
   })
   statement.finalize()
 })

@@ -3,6 +3,7 @@ import type {
   NativeRawQueryResult,
 } from '../specs/NativeQueryResult'
 import type { SQLiteValue } from '../types'
+import type { NitroSQLiteLazyQueryResult } from '../specs/NitroSQLiteLazyQueryResult'
 
 export function nativeResult(
   results: Record<string, SQLiteValue>[] = [],
@@ -19,6 +20,20 @@ export function nativeRawResult(
     columnNames,
     rows,
   } as NativeRawQueryResult
+}
+
+export function nativeLazyResult(
+  value: SQLiteValue,
+): NitroSQLiteLazyQueryResult {
+  const row = { value }
+  return {
+    rowsAffected: 0,
+    rows: {
+      length: 1,
+      item: jest.fn((index: number) => (index === 0 ? row : undefined)),
+      toArray: jest.fn(() => [row]),
+    },
+  }
 }
 
 export function deferred<T>() {

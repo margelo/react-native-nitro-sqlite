@@ -18,6 +18,7 @@ export default function registerExecuteLazyUnitTests() {
   it('caches native async rows by index without invoking inherited setters', async () => {
     const key = 'nitroSQLiteLazyTestValue'
     let setterCalls = 0
+    // eslint-disable-next-line no-extend-native -- Exercise inherited column setters.
     Object.defineProperty(Object.prototype, key, {
       configurable: true,
       set(this: object, value: unknown) {
