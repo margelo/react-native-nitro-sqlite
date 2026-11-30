@@ -16,7 +16,7 @@ After merging, Release Please creates a draft release and its tag at the merge c
 
 Supply **announcement** when starting the workflow, or commit `docs/releases/vX.Y.Z.md` on the selected branch beforehand. The workflow saves supplied text in that versioned file. If neither exists, it supplies a short version announcement.
 
-Every release includes the announcement, a Markdown divider, and the current version's complete Release Please changelog. The existing changelog groups are retained. GitHub detects first-time contributors using the previous reachable release tag and the exact release commit. The release includes a new contributors section only when contributors are detected.
+Every release includes the announcement, a Markdown divider, and the current version's complete Release Please changelog. The existing changelog groups are retained. The workflow follows the selected branch's first-parent history to find the previous release tag. GitHub uses that tag and the exact release commit to detect first-time contributors. The release includes a new contributors section only when GitHub detects new contributors.
 
 ## Maintenance channels
 
