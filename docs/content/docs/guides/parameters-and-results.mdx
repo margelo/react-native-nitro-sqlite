@@ -29,7 +29,9 @@ for (const person of result.rows._array) {
 
 `results` is an array of row objects keyed by column name. Its values retain the general `SQLiteValue` type. The connection adds `rows._array` with the same rows, `rows.length`, and `rows.item(index)`. The row generic applies to `rows._array` and `rows.item()`; it does not validate values at runtime. `item()` returns `undefined` outside the array bounds. For a `SELECT`, use `rows.length` or `results.length` to count returned rows. `rowsAffected` uses SQLite's last change count, which can retain an earlier write's count after a `SELECT`; use it for `INSERT`, `UPDATE`, or `DELETE`. `insertId` exposes SQLite's last insert row ID when available and can also refer to an earlier statement.
 
-SQLite INTEGER and REAL result values both arrive as JavaScript numbers. BLOB values arrive as `ArrayBuffer`; NULL values arrive as `null`, even if the parameter was `undefined`. A bound boolean is stored through SQLite's integer binding, so read it as a number and convert it in application code if needed. JavaScript numbers cannot represent every 64-bit SQLite integer exactly; choose a storage representation appropriate for identifiers that exceed the safe integer range.
+SQLite stores REAL values as 64-bit floating-point numbers. Nitro SQLite returns the stored REAL value as a JavaScript number with the bundled or system SQLite library. INTEGER results also arrive as JavaScript numbers, which cannot represent every 64-bit integer exactly. Choose a storage representation appropriate for identifiers that exceed the safe integer range.
+
+BLOB results arrive as `ArrayBuffer`. NULL results arrive as `null`, including when the parameter was `undefined`. SQLite stores bound booleans as integers, so read them as numbers and convert them in application code if needed.
 
 ## Rows as arrays
 
