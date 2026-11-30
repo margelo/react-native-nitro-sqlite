@@ -1,4 +1,6 @@
 #include "SQLiteDatabaseConnections.hpp"
+#include "SQLiteDatabaseMigration.hpp"
+#include "SQLiteUtils.hpp"
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
@@ -380,6 +382,28 @@ int main() {
     expect(batches.size() == 4 && rowIds(3) == std::vector<sqlite3_int64>{10},
            "a replacement handler must only receive changes it recorded, and discard its failed statements");
     registry.close("changes.sqlite");
+
+    using margelo::nitro::rnnitrosqlite::getWritableDatabasePath;
+    using margelo::nitro::rnnitrosqlite::migrateDatabase;
+    using margelo::nitro::rnnitrosqlite::pathFromUtf8;
+    using margelo::nitro::rnnitrosqlite::pathToUtf8;
+    const std::string unicodeName = "caf\xC3\xA9.sqlite";
+    const auto unicodeDirectory = root / pathFromUtf8("\xE6\x95\xB0\xE6\x8D\xAE") / "nested";
+    const auto unicodePath = pathFromUtf8(getWritableDatabasePath(unicodeName, pathToUtf8(unicodeDirectory)));
+    const auto unicodeId = registry.openIndependent(unicodePath, false);
+    execute(registry.get(unicodeId), "CREATE TABLE example (value INTEGER); INSERT INTO example VALUES (42)");
+    expect(fs::exists(unicodeDirectory / pathFromUtf8(unicodeName)), "SQLite must create the UTF-8 database in the requested directory");
+    expectThrows([&]() { registry.drop(unicodeName, unicodePath, std::nullopt); }, "drop must detect a live handle on the UTF-8 path");
+    registry.close(unicodeId);
+
+    const auto migratedDirectory = unicodeDirectory / "moved";
+    expect(migrateDatabase(unicodeName, unicodeDirectory, migratedDirectory) == migratedDirectory,
+           "migration must find and copy a database with a UTF-8 name");
+    const auto migratedPath = migratedDirectory / pathFromUtf8(unicodeName);
+    const auto migratedId = registry.openIndependent(migratedPath, false);
+    expect(scalar(registry.get(migratedId), "SELECT value FROM example") == 42, "migration must preserve the database contents");
+    registry.drop(unicodeName, migratedPath, migratedId);
+    expect(!fs::exists(migratedPath), "drop must decode the independent ID and remove the UTF-8 database");
 
     registry.closeAll();
     fs::remove_all(root);

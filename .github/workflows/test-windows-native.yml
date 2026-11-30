@@ -1,0 +1,33 @@
+name: Test Windows SQLite files
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/test-windows-native.yml'
+      - 'packages/react-native-nitro-sqlite/cpp/**'
+      - 'packages/react-native-nitro-sqlite/tests/cpp/databaseConnections.test.cpp'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-files:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and run the database connection tests with MSVC
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $visualStudio = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Import-Module "$visualStudio\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $visualStudio -SkipAutomaticLocation -DevCmdArguments '-arch=x64'
+          $package = Resolve-Path packages/react-native-nitro-sqlite
+          Set-Location $env:RUNNER_TEMP
+          cl /nologo /c /TC /DSQLITE_THREADSAFE=2 "$package\cpp\sqlite\sqlite3.c" /Fosqlite3.obj
+          cl /nologo /std:c++20 /EHsc /utf-8 "/I$package\cpp" `
+            "$package\cpp\NitroSQLiteDatabaseConnections.cpp" "$package\cpp\NitroSQLiteDatabaseMigration.cpp" `
+            "$package\tests\cpp\databaseConnections.test.cpp" sqlite3.obj /FedatabaseConnectionsTests.exe
+          .\databaseConnectionsTests.exe

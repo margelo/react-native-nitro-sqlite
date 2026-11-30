@@ -6,6 +6,7 @@
 #include "../SQLiteLogs.hpp"
 #include "../SQLiteMacros.hpp"
 #include "../SQLiteOperations.hpp"
+#include "../SQLiteUtils.hpp"
 #include "HybridPreparedStatement.hpp"
 #include "SQLiteConnectionOperation.hpp"
 #include "SQLiteRowBatchSender.hpp"
@@ -110,14 +111,14 @@ const std::string getMigratedDocPath(DatabaseConnections& connections, const std
   const auto oldDocPath = getOldDocPath(legacyDatabaseDirectory, location);
   std::string selectedPath;
   connections.withConnectionsLocked([&]() {
-    const auto oldPath = std::filesystem::path(oldDocPath) / dbName;
-    const auto livePath = connections.findLivePath(oldPath, std::filesystem::path(currentDocPath) / dbName);
+    const auto oldPath = pathFromUtf8(oldDocPath) / pathFromUtf8(dbName);
+    const auto livePath = connections.findLivePath(oldPath, pathFromUtf8(currentDocPath) / pathFromUtf8(dbName));
     if (livePath) {
       selectedPath = *livePath == oldPath ? oldDocPath : currentDocPath;
     } else if (readOnly) {
-      selectedPath = std::filesystem::exists(std::filesystem::path(oldDocPath) / dbName) ? oldDocPath : currentDocPath;
+      selectedPath = std::filesystem::exists(pathFromUtf8(oldDocPath) / pathFromUtf8(dbName)) ? oldDocPath : currentDocPath;
     } else {
-      selectedPath = migrateDatabase(dbName, oldDocPath, currentDocPath).string();
+      selectedPath = pathToUtf8(migrateDatabase(dbName, pathFromUtf8(oldDocPath), pathFromUtf8(currentDocPath)));
     }
   });
   return selectedPath;
@@ -167,9 +168,9 @@ void HybridNitroSQLite::drop(const std::string& dbName, const std::optional<std:
 
   const auto oldDocPath = getOldDocPath(_legacyDatabaseDirectory, location);
   const auto preferredPath = _connections.physicalPathForKey(connectionId.value_or(dbName));
-  const auto currentPath = std::filesystem::path(currentDocPath) / dbName;
+  const auto currentPath = pathFromUtf8(currentDocPath) / pathFromUtf8(dbName);
   std::error_code ec;
-  const bool oldDatabaseExists = std::filesystem::exists(std::filesystem::path(oldDocPath) / dbName, ec);
+  const bool oldDatabaseExists = std::filesystem::exists(pathFromUtf8(oldDocPath) / pathFromUtf8(dbName), ec);
   if (ec) {
     LOGW("Failed to inspect database %s in its old location: %s", dbName.c_str(), ec.message().c_str());
   }

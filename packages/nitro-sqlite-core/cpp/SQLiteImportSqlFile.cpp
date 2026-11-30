@@ -5,6 +5,7 @@
 #include "SQLiteImportSqlFile.hpp"
 #include "SQLiteException.hpp"
 #include "SQLiteOperations.hpp"
+#include "SQLiteUtils.hpp"
 #include <fstream>
 #include <iostream>
 #include <optional>
@@ -13,7 +14,7 @@ namespace margelo::nitro::nitrosqlite {
 
 SQLiteOperationResult importSqlFile(const SQLiteConnectionPtr& connection, const std::string& fileLocation) {
   std::lock_guard lock(connection->mutex);
-  std::ifstream sqFile(fileLocation);
+  std::ifstream sqFile(pathFromUtf8(fileLocation));
   if (!sqFile.is_open()) {
     throw SQLiteException::CouldNotLoadFile(fileLocation);
   }

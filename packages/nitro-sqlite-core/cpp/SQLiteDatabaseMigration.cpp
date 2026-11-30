@@ -1,5 +1,6 @@
 #include "SQLiteDatabaseMigration.hpp"
 #include "SQLiteLogs.hpp"
+#include "SQLiteUtils.hpp"
 #include <array>
 #include <system_error>
 
@@ -21,7 +22,7 @@ namespace {
 fs::path migrateDatabase(const std::string& dbName, const fs::path& fromDirectory, const fs::path& toDirectory) {
   const auto files = getDatabaseFiles(dbName);
   std::error_code ec;
-  const bool sourceExists = fs::exists(fromDirectory / dbName, ec);
+  const bool sourceExists = fs::exists(fromDirectory / pathFromUtf8(dbName), ec);
 
   if (ec) {
     LOGW("Failed to inspect database %s in its old location: %s", dbName.c_str(), ec.message().c_str());
@@ -43,7 +44,7 @@ fs::path migrateDatabase(const std::string& dbName, const fs::path& fromDirector
 
   fs::create_directories(toDirectory, ec);
   if (ec) {
-    LOGW("Failed to create database migration directory %s: %s", toDirectory.string().c_str(), ec.message().c_str());
+    LOGW("Failed to create database migration directory %s: %s", pathToUtf8(toDirectory).c_str(), ec.message().c_str());
     return fromDirectory;
   }
 
@@ -54,7 +55,7 @@ fs::path migrateDatabase(const std::string& dbName, const fs::path& fromDirector
   // Delete the database first. If this fails, every source journal must remain beside it so the
   // caller can safely keep using the old location. Leftover journals after a successful database
   // deletion are harmless and are removed on the next migration attempt.
-  if (!fs::remove(fromDirectory / dbName, ec) || ec) {
+  if (!fs::remove(fromDirectory / pathFromUtf8(dbName), ec) || ec) {
     LOGW("Failed to remove migrated database %s from its old location: %s", dbName.c_str(), ec.message().c_str());
     return fromDirectory;
   }
@@ -68,7 +69,7 @@ bool removeDatabaseFiles(const std::string& dbName, const fs::path& directory) {
 
   for (const auto& file : files) {
     std::error_code ec;
-    fs::remove(directory / file, ec);
+    fs::remove(directory / pathFromUtf8(file), ec);
     if (ec) {
       LOGW("Failed to remove database file %s: %s", file.c_str(), ec.message().c_str());
       return false;
@@ -87,7 +88,7 @@ namespace {
   bool copyDatabaseFiles(const DatabaseFiles& files, const fs::path& fromDirectory, const fs::path& toDirectory) {
     for (const auto& file : files) {
       std::error_code ec;
-      const bool sourceExists = fs::exists(fromDirectory / file, ec);
+      const bool sourceExists = fs::exists(fromDirectory / pathFromUtf8(file), ec);
 
       if (ec) {
         LOGW("Failed to inspect database file %s: %s", file.c_str(), ec.message().c_str());
@@ -98,7 +99,7 @@ namespace {
         continue;
       }
 
-      if (!fs::copy_file(fromDirectory / file, toDirectory / file, ec) || ec) {
+      if (!fs::copy_file(fromDirectory / pathFromUtf8(file), toDirectory / pathFromUtf8(file), ec) || ec) {
         LOGW("Failed to migrate database file %s: %s", file.c_str(), ec.message().c_str());
         return false;
       }
@@ -111,7 +112,7 @@ namespace {
     for (std::size_t index = 1; index < files.size(); index++) {
       const auto& file = files[index];
       std::error_code ec;
-      fs::remove(directory / file, ec);
+      fs::remove(directory / pathFromUtf8(file), ec);
       if (ec) {
         LOGW("Failed to remove database file %s: %s", file.c_str(), ec.message().c_str());
       }

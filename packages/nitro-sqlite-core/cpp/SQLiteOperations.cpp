@@ -14,7 +14,6 @@
 #include <mutex>
 #include <optional>
 #include <sstream>
-#include <unistd.h>
 
 #ifdef NITRO_SQLITE_VEC
 // Angle-bracket so it resolves via -I (CocoaPods intercepts quoted includes).
@@ -34,8 +33,8 @@ void sqliteOpenDb(DatabaseConnections& connections, const std::string& dbName, c
   // Register before opening so the connection exposes vec0 + vec_*.
   margelo::nitrosqlitevec::registerVectorExtensions();
 #endif
-  const std::string dbPath = readOnly ? docPath + "/" + dbName : get_db_path(dbName, docPath);
-  connections.open(dbName, dbPath, readOnly, encryptionKey);
+  const std::string dbPath = readOnly ? docPath + "/" + dbName : getWritableDatabasePath(dbName, docPath);
+  connections.open(dbName, pathFromUtf8(dbPath), readOnly, encryptionKey);
 }
 
 std::string sqliteOpenConnection(DatabaseConnections& connections, const std::string& dbName, const std::string& docPath, bool readOnly,
@@ -46,20 +45,18 @@ std::string sqliteOpenConnection(DatabaseConnections& connections, const std::st
 #ifdef NITRO_SQLITE_VEC
   margelo::nitrosqlitevec::registerVectorExtensions();
 #endif
-  const std::string dbPath = readOnly ? docPath + "/" + dbName : get_db_path(dbName, docPath);
-  return connections.openIndependent(dbPath, readOnly, encryptionKey);
+  const std::string dbPath = readOnly ? docPath + "/" + dbName : getWritableDatabasePath(dbName, docPath);
+  return connections.openIndependent(pathFromUtf8(dbPath), readOnly, encryptionKey);
 }
 
 void sqliteAttachDb(const SQLiteConnectionPtr& connection, const std::string& docPath, const std::string& databaseToAttach,
                     const std::string& alias) {
-  std::string dbPath = get_db_path(databaseToAttach, docPath);
-  std::string statement = "ATTACH DATABASE '" + dbPath + "' AS " + alias;
-
+  std::string dbPath = getWritableDatabasePath(databaseToAttach, docPath);
   try {
-    sqliteExecuteCommand(connection, statement);
+    sqliteExecuteCommand(connection, "ATTACH DATABASE ? AS " + alias, SQLiteQueryParams{dbPath});
   } catch (SQLiteException& e) {
     throw SQLiteException(SQLiteExceptionType::UnableToAttachToDatabase,
-                          connection->name + " was unable to attach another database: " + std::string(e.what()));
+                               connection->name + " was unable to attach another database: " + std::string(e.what()));
   }
 }
 
@@ -78,9 +75,9 @@ void sqliteRemoveDb(DatabaseConnections& connections, const std::string& dbName,
                     const std::optional<std::string>& connectionId, const std::optional<std::string>& otherDocPath) {
   std::optional<std::filesystem::path> otherPath;
   if (otherDocPath) {
-    otherPath = std::filesystem::path(*otherDocPath) / dbName;
+    otherPath = pathFromUtf8(*otherDocPath) / pathFromUtf8(dbName);
   }
-  connections.drop(dbName, std::filesystem::path(docPath) / dbName, connectionId, otherPath);
+  connections.drop(dbName, pathFromUtf8(docPath) / pathFromUtf8(dbName), connectionId, otherPath);
 }
 
 void bindStatement(sqlite3_stmt* statement, const SQLiteQueryParams& values) {
