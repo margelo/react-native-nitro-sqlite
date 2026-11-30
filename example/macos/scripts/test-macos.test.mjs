@@ -57,13 +57,13 @@ test('fails when the app reports a failed test', async () => {
 test('times out when the app does not report results', async () => {
   const result = await runRunner({
     appScenario: 'no-report',
-    testTimeoutMs: 100,
+    testTimeoutMs: 2_000,
   })
 
   assert.equal(result.code, 1, result.output)
   assert.match(
     result.output,
-    /Timed out waiting for macOS test results after 100ms/,
+    /Timed out waiting for macOS test results after 2000ms/,
   )
   assert.match(
     result.output,

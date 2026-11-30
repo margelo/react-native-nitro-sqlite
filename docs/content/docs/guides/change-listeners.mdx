@@ -23,11 +23,15 @@ const subscription = db.addChangeListener((changes) => {
 
 db.execute('INSERT INTO notes (body) VALUES (?)', ['Buy milk'])
 // Logs "insert notes 1" after execute() returns.
-
-subscription.remove()
 ```
 
 Listeners run on the JavaScript thread after the call that committed the changes has returned, so they can query the database. A listener that throws does not stop the other listeners, and its error is reported afterwards. Closing or deleting the connection removes its listeners.
+
+Keep the subscription active while you need notifications. Remove it during cleanup, such as when the screen unmounts:
+
+```ts
+subscription.remove()
+```
 
 ## Use changes to refresh queries
 

@@ -4,7 +4,11 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import { open, resetAllDatabases } from 'react-native-nitro-sqlite/mock'
 import type { NitroSQLiteConnection } from 'react-native-nitro-sqlite'
 import { drizzle, useMigrations } from '../index'
-import type { MigrationState, NitroSQLiteDatabase } from '../index'
+import type {
+  MigrationConfig,
+  MigrationState,
+  NitroSQLiteDatabase,
+} from '../index'
 import migrations from './fixtures/drizzle/migrations'
 
 let renderer: ReactTestRenderer | undefined
@@ -84,3 +88,64 @@ it('reports a migration failure', async () => {
   expect(state?.success).toBe(false)
   expect(state?.error?.message).toBe('Missing migration: 0000_init')
 })
+
+it.each([
+  ['database', 'success'],
+  ['database', 'error'],
+  ['migration bundle', 'success'],
+  ['migration bundle', 'error'],
+] as const)(
+  'returns pending on the first render with a new %s after %s',
+  async (changedInput, previousResult) => {
+    const firstDb = drizzle(
+      open({ name: 'first-render-migrate' }) as NitroSQLiteConnection,
+    )
+    const nextDb =
+      changedInput === 'database'
+        ? drizzle(
+            open({ name: 'next-render-migrate' }) as NitroSQLiteConnection,
+          )
+        : firstDb
+    if (previousResult === 'error') {
+      jest
+        .spyOn(firstDb.dialect, 'migrate')
+        .mockRejectedValueOnce(new Error('Migration failed'))
+    }
+    const firstMigrations = migrations
+    const nextMigrations =
+      changedInput === 'migration bundle' ? { ...migrations } : firstMigrations
+    const renders: MigrationState[] = []
+    function Migrations({
+      db,
+      config,
+    }: {
+      db: NitroSQLiteDatabase
+      config: MigrationConfig
+    }) {
+      renders.push(useMigrations(db, config))
+      return null
+    }
+
+    await act(async () => {
+      renderer = create(
+        createElement(Migrations, { db: firstDb, config: firstMigrations }),
+      )
+    })
+    expect(renders.at(-1)?.success).toBe(previousResult === 'success')
+    expect(renders.at(-1)?.error != null).toBe(previousResult === 'error')
+
+    const pending = Promise.withResolvers<void>()
+    jest.spyOn(nextDb.dialect, 'migrate').mockReturnValue(pending.promise)
+    renders.length = 0
+    await act(async () => {
+      renderer?.update(
+        createElement(Migrations, { db: nextDb, config: nextMigrations }),
+      )
+    })
+
+    expect(renders[0]).toEqual({ success: false })
+
+    await act(async () => pending.resolve())
+    expect(renders.at(-1)).toEqual({ success: true })
+  },
+)
