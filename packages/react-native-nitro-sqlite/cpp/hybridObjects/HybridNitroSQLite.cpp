@@ -200,7 +200,8 @@ void HybridNitroSQLite::detach(const std::string& mainDbName, const std::string&
 NativeQueryResult HybridNitroSQLite::execute(const std::string& dbName, const std::string& query,
                                              const std::optional<SQLiteQueryParams>& params,
                                              const std::optional<bool>& requireTransaction) {
-  return sqliteExecute(_connections.get(dbName), query, params, nullptr, requireTransaction.value_or(false));
+  return sqliteExecute(_connections.get(dbName), query, params, SQLiteExecutionMode::Synchronous, nullptr,
+                       requireTransaction.value_or(false));
 };
 
 Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& dbName, const std::string& query,
@@ -231,7 +232,8 @@ Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& db
       [connection, query, copiedParams = std::move(copiedParams), rowBatches = std::move(rowBatches), sender,
        requireTransaction]() -> NativeQueryResult {
         try {
-          return sqliteExecute(connection, query, copiedParams, rowBatches, requireTransaction.value_or(false));
+          return sqliteExecute(connection, query, copiedParams, SQLiteExecutionMode::Asynchronous, rowBatches,
+                               requireTransaction.value_or(false));
         } catch (...) {
           if (sender) {
             sender->cancel();
