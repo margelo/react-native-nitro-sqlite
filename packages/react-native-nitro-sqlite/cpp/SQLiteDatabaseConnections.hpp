@@ -6,6 +6,7 @@
 #include "SQLiteStatementCache.hpp"
 #include "sqlite/sqlite3.h"
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -64,7 +65,8 @@ struct SQLiteConnection final {
   /** Submit an operation to this connection's native FIFO worker. */
   void enqueueAsync(std::function<void()> operation);
   /** Send committed row changes to @p handler, or stop recording them with std::nullopt.
-   * Does not wait for the connection's running operation.
+   * A replacement handler receives only changes recorded after its registration. Does not wait
+   * for the connection's running operation.
    */
   void setChangeHandler(std::optional<SQLiteChangeHandler> handler);
   /** Send the recorded changes to the change handler if no transaction is open. Requires mutex. */
@@ -81,13 +83,16 @@ struct SQLiteConnection final {
    * which every statement step holds.
    */
   std::vector<SQLiteChange> pendingChanges;
-  /** Whether the update hook records changes. Set while a change handler is registered. */
-  std::atomic<bool> recordsChanges = false;
+  /** The handler generation that owns pendingChanges. Guarded by mutex. */
+  uint64_t pendingChangesGeneration = 0;
+  /** The registered handler's generation, or zero while recording is disabled. */
+  std::atomic<uint64_t> changeHandlerGeneration = 0;
 
 private:
   // Separate from mutex so that registering a handler never waits for a running query.
   std::mutex changeHandlerMutex;
   std::optional<SQLiteChangeHandler> changeHandler;
+  uint64_t lastChangeHandlerGeneration = 0;
   std::mutex asyncWorkerMutex;
   // Started by the first async operation. One dedicated thread, rather than a shared pool that
   // spreads operations across its threads, lets the OS scheduler see the connection's sustained load.
@@ -110,6 +115,7 @@ public:
 private:
   SQLiteConnection& _connection;
   const size_t _recordedChanges;
+  const uint64_t _recordedGeneration;
   const int _uncaughtExceptions;
 };
 

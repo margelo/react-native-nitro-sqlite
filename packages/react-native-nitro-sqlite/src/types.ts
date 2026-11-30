@@ -105,7 +105,10 @@ export interface Connection {
   /** Listen for rows that this connection inserts, updates, or deletes.
    * SQLite reports each change through its update hook. NitroSQLite holds the changes until their
    * transaction commits, then calls the listener once with all of them, asynchronously on the JS
-   * thread. Rolled-back changes and changes from a failed statement are not reported.
+   * thread. Notifications wait for earlier work on the connection, so a listener can query it
+   * synchronously. When the last listener is removed, buffered changes are dropped before they can
+   * reach a replacement listener. Rolled-back changes and changes from a failed statement are not
+   * reported.
    * Changes made on other connections, `WITHOUT ROWID` tables, and rows deleted by
    * `ON CONFLICT REPLACE` are not reported either. Changes undone with `ROLLBACK TO` a savepoint
    * are still reported when the outer transaction commits.
@@ -139,7 +142,7 @@ export type DatabaseChangeListener = (changes: DatabaseChange[]) => void
 
 /** A registered change listener. */
 export interface DatabaseChangeSubscription {
-  /** Stop calling the listener. Repeated calls do nothing. */
+  /** Stop calling the listener, including for pending notifications. Repeated calls do nothing. */
   remove(): void
 }
 

@@ -27,18 +27,16 @@ public:
   RowBatchSender(RowBatchHandler handler, double rowBatchId) : _handler(std::move(handler)), _rowBatchId(rowBatchId) {}
 
   void send(SQLiteQueryResults rows) {
-    {
-      std::lock_guard lock(_mutex);
-      if (_isCancelled) {
-        return;
-      }
-      if (_isBatchInFlight) {
-        _waitingBatches.push(std::move(rows));
-        return;
-      }
-      _isBatchInFlight = true;
+    std::unique_lock lock(_mutex);
+    if (_isCancelled) {
+      return;
     }
-    post(std::move(rows));
+    if (_isBatchInFlight) {
+      _waitingBatches.push(std::move(rows));
+      return;
+    }
+    _isBatchInFlight = true;
+    post(std::move(rows), std::move(lock));
   }
 
   /** Drops the batches that were not posted yet, and every later one. */
@@ -49,16 +47,20 @@ public:
   }
 
 private:
-  void post(SQLiteQueryResults rows) {
+  void post(SQLiteQueryResults rows, std::unique_lock<std::mutex> lock) {
     std::optional<Promise<void>> handled;
     try {
       handled.emplace(_handler.callAsync(_rowBatchId, std::move(rows)));
     } catch (const std::exception& error) {
       // The JS runtime is gone, so nothing can receive the rest of the rows.
       LOGE("Could not hand rows to JavaScript: %s", error.what());
-      cancel();
+      _isCancelled = true;
+      _waitingBatches = {};
       return;
     }
+    // Submission must finish before cancel() returns. Attaching a listener can
+    // call it inline if the dispatched callback has already finished.
+    lock.unlock();
     isAttachingListeners = true;
     handled->addOnResolvedListener([self = shared_from_this()]() { self->onBatchHandled(); });
     handled->addOnRejectedListener([self = shared_from_this()](const std::exception_ptr&) { self->onBatchHandled(); });
@@ -82,17 +84,14 @@ private:
   }
 
   void postNext() {
-    std::optional<SQLiteQueryResults> next;
-    {
-      std::lock_guard lock(_mutex);
-      if (_waitingBatches.empty()) {
-        _isBatchInFlight = false;
-        return;
-      }
-      next.emplace(std::move(_waitingBatches.front()));
-      _waitingBatches.pop();
+    std::unique_lock lock(_mutex);
+    if (_waitingBatches.empty()) {
+      _isBatchInFlight = false;
+      return;
     }
-    post(std::move(*next));
+    auto next = std::move(_waitingBatches.front());
+    _waitingBatches.pop();
+    post(std::move(next), std::move(lock));
   }
 
   // Shorter than a frame at 120 Hz, but long enough that few batches pay for the extra hop.

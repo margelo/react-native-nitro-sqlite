@@ -47,7 +47,7 @@ export function open(options: ConnectionOptions): Connection {
   const { name, location: databaseLocation, connection, readOnly } = options
   const { connectionId, queueKey } = openNativeConnection(options)
   const connectionQueue = getDatabaseQueue(queueKey)
-  const changeListeners = createChangeListeners(connectionId)
+  const changeListeners = createChangeListeners(connectionId, connectionQueue)
 
   const assertCurrentConnection = () => {
     if (
@@ -71,10 +71,13 @@ export function open(options: ConnectionOptions): Connection {
     }
   }
 
-  const runSyncOperation = <Result>(callback: () => Result): Result => {
+  const runSyncOperation = <Result>(
+    callback: () => Result,
+    queueOptions?: Parameters<typeof startOperationSync>[2],
+  ): Result => {
     try {
       assertCurrentConnection()
-      return startOperationSync(queueKey, callback)
+      return startOperationSync(queueKey, callback, queueOptions)
     } catch (error) {
       throw SQLiteError.fromError(error)
     }
@@ -99,7 +102,9 @@ export function open(options: ConnectionOptions): Connection {
 
   return {
     close: () => {
-      runSyncOperation(() => HybridNitroSQLite.close(connectionId))
+      runSyncOperation(() => HybridNitroSQLite.close(connectionId), {
+        requiresEmptyQueue: true,
+      })
       closeDatabaseQueue(queueKey)
       changeListeners.clear()
     },
@@ -130,7 +135,7 @@ export function open(options: ConnectionOptions): Connection {
           return
         }
 
-        startOperationSync(queueKey, drop)
+        startOperationSync(queueKey, drop, { requiresEmptyQueue: true })
         closeDatabaseQueue(queueKey)
       } catch (error) {
         if (
