@@ -5,13 +5,13 @@
 
 namespace margelo::nitro::rnnitrosqlite {
 
-/** Restricts one execution to reads and interrupts it on the thread using SQLite.
+/** Restricts one execution to reads and makes its handle available for interruption.
  * The caller holds the connection mutex for this scope and resets or finalizes
  * the statement before releasing it.
  */
 class SQLiteReadCancellationScope final {
 public:
-  SQLiteReadCancellationScope(const SQLiteConnection& connection, const SQLiteOperationCancellation* cancellation)
+  SQLiteReadCancellationScope(const SQLiteConnection& connection, SQLiteOperationCancellation* cancellation)
       : _connection(connection), _cancellation(cancellation) {
     if (_cancellation == nullptr) {
       return;
@@ -20,25 +20,26 @@ public:
     if (sqlite3_get_autocommit(_connection.database) == 0) {
       throw SQLiteException::SqlExecution("Cancellable reads require a connection outside a transaction");
     }
-#ifdef SQLITE_OMIT_PROGRESS_CALLBACK
-    throw SQLiteException::SqlExecution("Cancellable reads require SQLite progress callbacks");
-#else
+    sqlite3_stmt* anchor = nullptr;
+    const int status = sqlite3_prepare_v2(_connection.database, "SELECT 1", -1, &anchor, nullptr);
+    _interruptAnchor.reset(anchor);
+    if (status != SQLITE_OK || sqlite3_step(anchor) != SQLITE_ROW) {
+      throw SQLiteException::SqlExecution(sqlite3_errmsg(_connection.database));
+    }
+    // SQLite clears an interrupt when the next statement starts with no other statement
+    // running. Keep a paused statement open so an abort before the read's first step sticks.
+    _cancellation->activate(_connection.database);
+
     // Setting the authorizer expires existing statements. SQLite checks the read policy
     // when it recompiles them, including prepared statements and cached statements.
     sqlite3_set_authorizer(_connection.database, authorizeRead, nullptr);
-    sqlite3_progress_handler(
-        _connection.database, 1000,
-        [](void* context) -> int { return static_cast<const SQLiteReadCancellationScope*>(context)->_cancellation->isCancelled(); }, this);
-#endif
   }
 
   ~SQLiteReadCancellationScope() {
-#ifndef SQLITE_OMIT_PROGRESS_CALLBACK
     if (_cancellation != nullptr) {
-      sqlite3_progress_handler(_connection.database, 0, nullptr, nullptr);
+      _cancellation->deactivate();
       _connection.restoreAuthorizer();
     }
-#endif
   }
 
   SQLiteReadCancellationScope(const SQLiteReadCancellationScope&) = delete;
@@ -70,7 +71,8 @@ private:
   }
 
   const SQLiteConnection& _connection;
-  const SQLiteOperationCancellation* const _cancellation;
+  SQLiteOperationCancellation* const _cancellation;
+  std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> _interruptAnchor{nullptr, sqlite3_finalize};
 };
 
 } // namespace margelo::nitro::rnnitrosqlite

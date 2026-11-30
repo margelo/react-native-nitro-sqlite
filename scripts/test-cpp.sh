@@ -23,6 +23,7 @@ sh scripts/test-private-sqlite-symbols.sh
 clang \
   -std=c11 \
   -DSQLITE_THREADSAFE=2 \
+  -DSQLITE_OMIT_PROGRESS_CALLBACK=1 \
   -c packages/nitro-sqlite-core/cpp/sqlite/sqlite3.c \
   -o /tmp/sqlite3.o
 

@@ -296,7 +296,7 @@ namespace {
   // Runs a query on the connection's cached statement for it, bound to params.
   template <typename Execute>
   auto executeCached(const SQLiteConnectionPtr& connection, const std::string& query, const std::optional<SQLiteQueryParams>& params,
-                     bool requireTransaction, const SQLiteOperationCancellation* cancellation, Execute&& execute) {
+                     bool requireTransaction, SQLiteOperationCancellation* cancellation, Execute&& execute) {
     std::lock_guard lock(connection->mutex);
     sqlite3* db = connection->database;
     if (db == nullptr) {
@@ -320,13 +320,13 @@ namespace {
 
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
                                 const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode,
-                                const SQLiteRowBatchHandler& onRows, bool requireTransaction, const SQLiteOperationCancellation* cancellation) {
+                                const SQLiteRowBatchHandler& onRows, bool requireTransaction, SQLiteOperationCancellation* cancellation) {
   return executeCached(connection, query, params, requireTransaction, cancellation,
                        [&](sqlite3* db, sqlite3_stmt* statement) { return executeStatement(db, statement, mode, onRows); });
 }
 
 NativeRawQueryResult sqliteExecuteRaw(const SQLiteConnectionPtr& connection, const std::string& query,
-                                      const std::optional<SQLiteQueryParams>& params, bool requireTransaction, const SQLiteOperationCancellation* cancellation) {
+                                      const std::optional<SQLiteQueryParams>& params, bool requireTransaction, SQLiteOperationCancellation* cancellation) {
   return executeCached(connection, query, params, requireTransaction, cancellation, executeStatementRaw);
 }
 
@@ -383,7 +383,7 @@ SQLitePreparedStatement::~SQLitePreparedStatement() {
 }
 
 template <typename Execute>
-auto SQLitePreparedStatement::executeBound(const std::optional<SQLiteQueryParams>& params, const SQLiteOperationCancellation* cancellation,
+auto SQLitePreparedStatement::executeBound(const std::optional<SQLiteQueryParams>& params, SQLiteOperationCancellation* cancellation,
                                            Execute&& execute) {
   std::lock_guard lock(_state->mutex);
   std::lock_guard connectionLock(_state->connection->mutex);
@@ -422,12 +422,12 @@ auto SQLitePreparedStatement::executeBound(const std::optional<SQLiteQueryParams
   }
 }
 
-NativeQueryResult SQLitePreparedStatement::execute(const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode, const SQLiteOperationCancellation* cancellation) {
+NativeQueryResult SQLitePreparedStatement::execute(const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode, SQLiteOperationCancellation* cancellation) {
   return executeBound(params, cancellation, [mode](sqlite3* database, sqlite3_stmt* statement) { return executeStatement(database, statement, mode); });
 }
 
 NativeRawQueryResult SQLitePreparedStatement::executeRaw(const std::optional<SQLiteQueryParams>& params,
-                                                              const SQLiteOperationCancellation* cancellation) {
+                                                              SQLiteOperationCancellation* cancellation) {
   return executeBound(params, cancellation, executeStatementRaw);
 }
 

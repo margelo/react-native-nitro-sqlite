@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SQLiteException.hpp"
+#include "sqlite/sqlite3.h"
 #include <atomic>
 #include <functional>
 #include <mutex>
@@ -25,7 +26,7 @@ public:
     return true;
   }
 
-  /** Remove a queued job, or ask the active job to stop at its next cancellation check. */
+  /** Remove a queued job, or interrupt this operation's live SQLite handle. */
   void cancel() {
     std::function<void()> removeFromQueue;
     {
@@ -34,6 +35,9 @@ public:
         return;
       }
       _state = State::Cancelled;
+      if (_activeDatabase != nullptr) {
+        sqlite3_interrupt(_activeDatabase);
+      }
       removeFromQueue = std::move(_removeFromQueue);
     }
     if (removeFromQueue) {
@@ -52,7 +56,7 @@ public:
     return true;
   }
 
-  /** Safe to poll from SQLite's progress handler without taking a lock. */
+  /** Whether cancellation won against completion. */
   bool isCancelled() const noexcept {
     return _state.load() == State::Cancelled;
   }
@@ -64,11 +68,27 @@ public:
     }
   }
 
+  /** Enable interrupts once the worker has started a statement on @p database. The
+   * caller holds the connection lock until deactivate() has returned.
+   */
+  void activate(sqlite3* database) {
+    std::lock_guard lock(_mutex);
+    throwIfCancelled();
+    _activeDatabase = database;
+  }
+
+  /** Wait for any concurrent interrupt and clear the handle before it can close. */
+  void deactivate() {
+    std::lock_guard lock(_mutex);
+    _activeDatabase = nullptr;
+  }
+
 private:
   enum class State { Pending, Cancelled, Finished };
   std::atomic<State> _state = State::Pending;
   std::mutex _mutex;
   bool _isSubmitted = false;
+  sqlite3* _activeDatabase = nullptr;
   std::function<void()> _removeFromQueue;
 };
 

@@ -146,6 +146,23 @@ void testActiveCancellation(bool closeWhileRunning) {
   cancellation->cancel();
 }
 
+void testCancellationBeforeFirstStep() {
+  sqlite3* database = nullptr;
+  expect(sqlite3_open(":memory:", &database) == SQLITE_OK, "open SQLite");
+  SQLiteConnection connection("before-step", ":memory:", false, database);
+  std::lock_guard lock(connection.mutex);
+  SQLiteOperationCancellation cancellation;
+  {
+    SQLiteReadCancellationScope read(connection, &cancellation);
+    sqlite3_stmt* statement = nullptr;
+    expect(sqlite3_prepare_v2(database, "SELECT 42", -1, &statement, nullptr) == SQLITE_OK, "prepare the read");
+    const std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> prepared(statement, sqlite3_finalize);
+    cancellation.cancel();
+    expect(sqlite3_step(prepared.get()) == SQLITE_INTERRUPT, "an interrupt before the first step must reach the read");
+  }
+  expect(sqlite3_exec(database, "SELECT 43", nullptr, nullptr, nullptr) == SQLITE_OK, "the next statement must clear the interrupt");
+}
+
 } // namespace
 
 int main() {
@@ -153,6 +170,7 @@ int main() {
     testQueuedCancellation();
     testActiveCancellation(false);
     testActiveCancellation(true);
+    testCancellationBeforeFirstStep();
     {
       SerialWorker worker("fifo");
       std::mutex mutex;
