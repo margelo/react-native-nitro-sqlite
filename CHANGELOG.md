@@ -1,5 +1,27 @@
 # Changelog
 
+## [11.0.0-nitro-v1.1](https://github.com/margelo/react-native-nitro-sqlite/compare/v11.0.0-nitro-v1.0...v11.0.0-nitro-v1.1) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* The package no longer ships a CommonJS build. Jest setups that load react-native-nitro-sqlite/mock must add the package to transformIgnorePatterns so Jest transforms its ES modules.
+
+### 🐛 Bug Fixes
+
+* **expo:** apply SQLite build options in SwiftPM ([#554](https://github.com/margelo/react-native-nitro-sqlite/issues/554)) ([e0bc2ca](https://github.com/margelo/react-native-nitro-sqlite/commit/e0bc2ca337531b23c377cf5a74d304ff7a0c1bc7))
+* keep Nitro V1 release notes on the release branch ([#552](https://github.com/margelo/react-native-nitro-sqlite/issues/552)) ([2f3065e](https://github.com/margelo/react-native-nitro-sqlite/commit/2f3065e6886810edcbd9ee614f14b418bf4b0a52))
+
+
+### 🏗️ Project configuration and build flow
+
+* integrate main into the Nitro V1 release lane ([#553](https://github.com/margelo/react-native-nitro-sqlite/issues/553)) ([8ccdd68](https://github.com/margelo/react-native-nitro-sqlite/commit/8ccdd6856621579ccb75784a33d77a9c5f5252f7))
+
+
+### 📚 Documentation
+
+* clarify Nitro V1 Apple deployment requirements ([#556](https://github.com/margelo/react-native-nitro-sqlite/issues/556)) ([8ebd9c2](https://github.com/margelo/react-native-nitro-sqlite/commit/8ebd9c21a380fcb860c25dd7386f4b22ef7186b9))
+
 ## [11.0.0-nitro-v1.0](https://github.com/margelo/react-native-nitro-sqlite/compare/v10.2.0...v11.0.0-nitro-v1.0) (2026-11-13)
 
 
