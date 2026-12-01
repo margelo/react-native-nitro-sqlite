@@ -65,22 +65,17 @@ static std::optional<SQLiteQueryParams> copyArrayBufferParamsForBackground(const
   return copiedParams;
 }
 
-// Copy ArrayBuffer params inside each grouped batch command.
-static std::vector<BatchQuery> copyArrayBufferParamsForBackground(const std::vector<BatchQuery>& commands) {
-  std::vector<BatchQuery> copiedCommands;
-  copiedCommands.reserve(commands.size());
-
-  for (const auto& command : commands) {
-    BatchQuery copiedCommand{command.sql, {}};
-    copiedCommand.parameterSets.reserve(command.parameterSets.size());
-    for (const auto& params : command.parameterSets) {
-      copiedCommand.parameterSets.push_back(*copyArrayBufferParamsForBackground(params));
+// Replace JS-backed ArrayBuffers inside each grouped batch command with native copies, in place.
+static void copyArrayBuffersForBackground(std::vector<BatchQuery>& commands) {
+  for (auto& command : commands) {
+    for (auto& params : command.parameterSets) {
+      for (auto& value : params) {
+        if (value && std::holds_alternative<ArrayBuffer>(*value)) {
+          *value = ArrayBuffer::copy(std::get<ArrayBuffer>(*value));
+        }
+      }
     }
-
-    copiedCommands.push_back(std::move(copiedCommand));
   }
-
-  return copiedCommands;
 }
 
 const std::string getDocPath(const std::string& databaseDirectory, const std::optional<std::string>& location) {
@@ -213,7 +208,7 @@ Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& db
                                                            const std::optional<Callback<void(SQLiteQueryResults)>>& onRows,
                                                            const std::optional<double>& rowBatchId,
                                                            const std::optional<bool>& requireTransaction) {
-  const auto copiedParams = copyArrayBufferParamsForBackground(params);
+  auto copiedParams = copyArrayBufferParamsForBackground(params);
   SQLiteConnectionPtr connection;
   try {
     connection = _connections.get(dbName);
@@ -232,7 +227,9 @@ Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& db
   }
 
   return enqueueConnectionOperation<NativeQueryResult>(
-      connection, [connection, query, copiedParams, rowBatches = std::move(rowBatches), sender, requireTransaction]() -> NativeQueryResult {
+      connection,
+      [connection, query, copiedParams = std::move(copiedParams), rowBatches = std::move(rowBatches), sender,
+       requireTransaction]() -> NativeQueryResult {
         try {
           return sqliteExecute(connection, query, copiedParams, rowBatches, requireTransaction.value_or(false));
         } catch (...) {
@@ -306,8 +303,8 @@ Promise<BatchQueryResult> HybridNitroSQLite::executeBatchAsync(const std::string
                                                                const std::vector<BatchQueryCommand>& batchParams) {
   // Convert BatchQueryCommand objects on the JS thread and copy any JS-backed
   // ArrayBuffers into native buffers before going off-thread.
-  const auto commands = batchParamsToCommands(batchParams);
-  const auto copiedCommands = copyArrayBufferParamsForBackground(commands);
+  auto commands = batchParamsToCommands(batchParams);
+  copyArrayBuffersForBackground(commands);
   SQLiteConnectionPtr connection;
   try {
     connection = _connections.get(dbName);
@@ -315,8 +312,8 @@ Promise<BatchQueryResult> HybridNitroSQLite::executeBatchAsync(const std::string
     return Promise<BatchQueryResult>::rejected(std::current_exception());
   }
 
-  return enqueueConnectionOperation<BatchQueryResult>(connection, [connection, copiedCommands]() -> BatchQueryResult {
-    auto result = sqliteExecuteBatch(connection, copiedCommands);
+  return enqueueConnectionOperation<BatchQueryResult>(connection, [connection, commands = std::move(commands)]() -> BatchQueryResult {
+    auto result = sqliteExecuteBatch(connection, commands);
     return BatchQueryResult(result.rowsAffected);
   });
 };
