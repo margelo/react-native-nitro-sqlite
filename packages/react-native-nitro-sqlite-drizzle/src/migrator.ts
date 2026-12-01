@@ -59,6 +59,8 @@ export interface MigrationState {
  * Run {@linkcode migrate} on mount and when the database or migration bundle changes.
  * Concurrent calls on the same connection are serialized, including Strict Mode
  * effect replays. Results from earlier inputs or after unmount do not update state.
+ * Changing either input returns pending state immediately, before the effect runs.
+ * Queued and running migrations still finish after an input change or unmount.
  * @typeParam TSchema Tables and relations supplied to Drizzle.
  * @param db Database returned by `drizzle()`.
  * @param migrations The `migrations.js` module that drizzle-kit generates.
@@ -68,20 +70,28 @@ export function useMigrations<TSchema extends Record<string, unknown>>(
   db: NitroSQLiteDatabase<TSchema>,
   migrations: MigrationConfig,
 ): MigrationState {
-  const [state, setState] = useState<MigrationState>({ success: false })
+  const [state, setState] = useState<{
+    db: NitroSQLiteDatabase<TSchema>
+    migrations: MigrationConfig
+    result: MigrationState
+  }>({ db, migrations, result: { success: false } })
 
   useEffect(() => {
     let active = true
-    setState({ success: false })
+    setState({ db, migrations, result: { success: false } })
     migrate(db, migrations)
       .then(() => {
-        if (active) setState({ success: true })
+        if (active) setState({ db, migrations, result: { success: true } })
       })
       .catch((error: unknown) => {
         if (active) {
           setState({
-            success: false,
-            error: error instanceof Error ? error : new Error(String(error)),
+            db,
+            migrations,
+            result: {
+              success: false,
+              error: error instanceof Error ? error : new Error(String(error)),
+            },
           })
         }
       })
@@ -90,7 +100,9 @@ export function useMigrations<TSchema extends Record<string, unknown>>(
     }
   }, [db, migrations])
 
-  return state
+  return state.db === db && state.migrations === migrations
+    ? state.result
+    : { success: false }
 }
 
 function readMigrationFiles({
