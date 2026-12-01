@@ -29,7 +29,7 @@ inline SQLiteStatement prepareSingleStatement(sqlite3* db, const std::string& qu
   const int status = sqlite3_prepare_v2(db, query.c_str(), -1, &rawStatement, &tail);
   SQLiteStatement statement(rawStatement, sqlite3_finalize);
   if (status != SQLITE_OK) {
-    throw SQLiteException::SqlExecution(sqlite3_errmsg(db));
+    throw SQLiteException::SqlExecution(sqlite3_errmsg(db), sqlite3_extended_errcode(db));
   }
   if (!statement) {
     throw SQLiteException::SqlExecution("Query does not contain any SQL statement");

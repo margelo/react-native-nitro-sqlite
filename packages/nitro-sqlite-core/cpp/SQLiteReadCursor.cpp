@@ -51,6 +51,7 @@ SQLiteReadCursor::SQLiteReadCursor(const SQLiteConnectionPtr& source, const std:
     bind(statement.get());
   }
   _statement = std::move(statement);
+  updateExternalMemorySize();
 }
 
 SQLiteReadCursor::~SQLiteReadCursor() {
@@ -72,7 +73,7 @@ bool SQLiteReadCursor::readPage(const std::function<void(sqlite3_stmt*, int)>& v
     for (size_t row = 0; row < _pageSize; ++row) {
       const int status = sqlite3_step(_statement.get());
       if (status != SQLITE_ROW && status != SQLITE_DONE) {
-        throw SQLiteException::SqlExecution(sqlite3_errmsg(connection->database));
+        throw SQLiteException::SqlExecution(sqlite3_errmsg(connection->database), sqlite3_extended_errcode(connection->database));
       }
       visit(_statement.get(), status);
       if (status == SQLITE_DONE) {
@@ -80,6 +81,7 @@ bool SQLiteReadCursor::readPage(const std::function<void(sqlite3_stmt*, int)>& v
         return true;
       }
     }
+    updateExternalMemorySize();
     return false;
   } catch (...) {
     close();
@@ -92,7 +94,24 @@ void SQLiteReadCursor::close() noexcept {
     std::lock_guard lock(connection->mutex);
     _statement.reset();
     connection->close();
+    _externalMemorySize.store(sizeof(*this), std::memory_order_relaxed);
   }
+}
+
+size_t SQLiteReadCursor::getExternalMemorySize() const noexcept {
+  return _externalMemorySize.load(std::memory_order_relaxed);
+}
+
+void SQLiteReadCursor::updateExternalMemorySize() noexcept {
+  size_t bytes = sizeof(*this) + sizeof(SQLiteConnection);
+  for (const int category : {SQLITE_DBSTATUS_CACHE_USED, SQLITE_DBSTATUS_SCHEMA_USED, SQLITE_DBSTATUS_STMT_USED}) {
+    int current = 0;
+    int highwater = 0;
+    if (sqlite3_db_status(_connection->database, category, &current, &highwater, 0) == SQLITE_OK && current > 0) {
+      bytes += static_cast<size_t>(current);
+    }
+  }
+  _externalMemorySize.store(bytes, std::memory_order_relaxed);
 }
 
 } // namespace margelo::nitro::nitrosqlite

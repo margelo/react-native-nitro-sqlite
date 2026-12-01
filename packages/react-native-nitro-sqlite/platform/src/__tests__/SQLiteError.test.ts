@@ -112,3 +112,22 @@ describe('SQLiteError', () => {
     expect(error.message).toBe('[NativeNitroSQLiteException][SqlExecutionError')
   })
 })
+
+it.each([5, 6, 517])(
+  'preserves SQLite result code %s across the native bridge',
+  (code) => {
+    const error = NitroSQLiteError.fromError(
+      new Error(
+        `[NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=${code}] database is locked`,
+      ),
+    )
+    expect(error.type).toBe(NitroSQLiteExceptionType.SqlExecutionError)
+    expect(error.sqliteCode).toBe(code)
+  },
+)
+
+it('leaves SQLite result codes absent for ordinary errors', () => {
+  expect(
+    new NitroSQLiteError('failed [SQLiteCode=5]').sqliteCode,
+  ).toBeUndefined()
+})

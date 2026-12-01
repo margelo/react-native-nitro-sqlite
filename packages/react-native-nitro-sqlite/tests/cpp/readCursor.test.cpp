@@ -33,8 +33,9 @@ void execute(const SQLiteConnectionPtr& connection, const char* sql) {
 }
 
 int checkpoint(const SQLiteConnectionPtr& writer) {
-  auto statement = prepareSingleStatement(writer->database, "PRAGMA wal_checkpoint(TRUNCATE)");
-  expect(sqlite3_step(statement.get()) == SQLITE_ROW, "checkpoint must report its status");
+  auto statement = prepareSingleStatement(writer->database, "PRAGMA main.wal_checkpoint(TRUNCATE)");
+  const int status = sqlite3_step(statement.get());
+  expect(status == SQLITE_ROW, "checkpoint must report its status: " + std::to_string(status) + " " + sqlite3_errmsg(writer->database));
   return sqlite3_column_int(statement.get(), 0);
 }
 
@@ -59,6 +60,8 @@ void verifyPages(const SQLiteConnectionPtr& writer) {
   SQLiteReadCursor cursor(writer, "SELECT id AS item_id FROM items WHERE id <= ? ORDER BY id; -- tail", 2, std::nullopt,
                           [](sqlite3_stmt* statement) { expect(sqlite3_bind_int(statement, 1, 4) == SQLITE_OK, "bind page limit"); });
   expect(sqlite3_stmt_busy(sqlite3_next_stmt(cursor.connection()->database, nullptr)) == 0, "open must leave the statement unstepped");
+  expect(cursor.getExternalMemorySize() > sizeof(SQLiteReadCursor) + sizeof(SQLiteConnection),
+         "memory estimate includes SQLite allocations");
   auto first = read(cursor);
   expect(first.rows == std::vector{1, 2} && first.columnName == "item_id" && !first.done, "first page must have exactly two rows");
   auto second = read(cursor);
@@ -86,6 +89,54 @@ void verifyPages(const SQLiteConnectionPtr& writer) {
   }
 }
 
+template <typename Action>
+void expectCode(Action action, int code) {
+  try {
+    action();
+  } catch (const SQLiteException& error) {
+    expect(error.sqliteCode() == code, "SQLite result code must survive the native exception");
+    expect(std::string(error.what()).find("[SQLiteCode=" + std::to_string(code) + "]") != std::string::npos,
+           "SQLite result code must survive the JavaScript exception bridge");
+    return;
+  }
+  throw std::runtime_error("Expected a SQLite failure");
+}
+
+void verifyRollbackJournal(const SQLiteConnectionPtr& writer) {
+  execute(writer, "PRAGMA journal_mode=DELETE");
+  SQLiteReadCursor cursor(writer, "SELECT id FROM items ORDER BY id", 1, std::nullopt);
+  expect(read(cursor).rows == std::vector{1}, "rollback journal must support paged reads");
+  expect(sqlite3_exec(writer->database, "INSERT INTO items VALUES (99)", nullptr, nullptr, nullptr) == SQLITE_BUSY,
+         "a parked reader must block an autocommit write");
+  execute(writer, "BEGIN; UPDATE items SET id = 98 WHERE id = 4");
+  expect(sqlite3_exec(writer->database, "COMMIT", nullptr, nullptr, nullptr) == SQLITE_BUSY,
+         "a parked reader must block an explicit commit");
+  cursor.close();
+  execute(writer, "COMMIT; UPDATE items SET id = 4 WHERE id = 98");
+
+  execute(writer, "BEGIN EXCLUSIVE");
+  expectCode([&] { SQLiteReadCursor blocked(writer, "SELECT id FROM items", 1, std::nullopt); }, SQLITE_BUSY);
+  execute(writer, "ROLLBACK");
+
+  SQLiteReadCursor blockedStep(writer, "SELECT id FROM items", 1, std::nullopt);
+  execute(writer, "BEGIN EXCLUSIVE");
+  expectCode([&] { read(blockedStep); }, SQLITE_BUSY);
+  expect(!blockedStep.connection(), "a busy step must release its reader");
+  execute(writer, "ROLLBACK");
+  SQLiteReadCursor retry(writer, "SELECT id FROM items ORDER BY id", 4, std::nullopt);
+  expect(read(retry).rows == std::vector({1, 2, 3, 4}), "a new cursor must succeed once the lock is released");
+  retry.close();
+  execute(writer, "INSERT INTO items VALUES (99); DELETE FROM items WHERE id = 99");
+}
+
+void verifySchemaScope(const SQLiteConnectionPtr& writer) {
+  execute(writer, "CREATE TEMP TABLE local_items (id); ATTACH ':memory:' AS extra; CREATE TABLE extra.items (id)");
+  for (const char* query : {"SELECT * FROM temp.local_items", "SELECT * FROM extra.items"}) {
+    expectCode([&] { SQLiteReadCursor cursor(writer, query, 1, std::nullopt); }, SQLITE_ERROR);
+  }
+  execute(writer, "DROP TABLE temp.local_items; DETACH extra");
+}
+
 void verifySnapshot(const SQLiteConnectionPtr& writer) {
   expect(checkpoint(writer) == 0, "checkpoint before reading must succeed");
   execute(writer, "BEGIN; UPDATE items SET id = 60 WHERE id = 4");
@@ -104,6 +155,7 @@ void verifySnapshot(const SQLiteConnectionPtr& writer) {
   execute(writer, "INSERT INTO items VALUES (8)");
   expect(checkpoint(writer) == 1, "the partial read must still hold a WAL snapshot");
   earlyClose.close();
+  expect(earlyClose.getExternalMemorySize() == sizeof(SQLiteReadCursor), "closed cursor releases its external memory estimate");
   earlyClose.close();
   expect(checkpoint(writer) == 0, "explicit close must release the WAL snapshot");
   expectError([&] { read(earlyClose); }, "a closed cursor must reject another page");
@@ -119,8 +171,11 @@ int main() {
     const auto name = path.filename().string();
     registry->open(name, path, false);
     const auto writer = registry->get(name);
-    execute(writer, "PRAGMA journal_mode=WAL; CREATE TABLE items (id INTEGER PRIMARY KEY); INSERT INTO items VALUES (1), (2), (3), (4)");
+    execute(writer, "CREATE TABLE items (id INTEGER PRIMARY KEY); INSERT INTO items VALUES (1), (2), (3), (4)");
 
+    verifyRollbackJournal(writer);
+    verifySchemaScope(writer);
+    execute(writer, "PRAGMA journal_mode=WAL");
     verifyPages(writer);
     verifySnapshot(writer);
 

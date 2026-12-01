@@ -46,11 +46,21 @@ export default class SQLiteError extends Error {
    */
   readonly type: SQLiteExceptionType | undefined
 
+  /** SQLite result code for native operations that report it, otherwise `undefined`.
+   * Includes extended codes. Use `sqliteCode & 0xff` for the primary code, such as
+   * 5 (`SQLITE_BUSY`) or 6 (`SQLITE_LOCKED`). Cursor prepare and page failures report it.
+   */
+  readonly sqliteCode: number | undefined
+
   /** Create an error with a message and optional cause. */
   constructor(message: string, options?: ErrorOptions) {
     super(message, options)
     this.name = SQLITE_ERROR_NAME
     this.type = getNativeExceptionType(message)
+    const code = message.match(
+      /\[NativeNitroSQLiteException\]\[[^\]]+\]\[SQLiteCode=(\d+)\]/,
+    )
+    this.sqliteCode = code ? Number(code[1]) : undefined
 
     // Maintains proper prototype chain for instanceof checks
     Object.setPrototypeOf(this, SQLiteError.prototype)

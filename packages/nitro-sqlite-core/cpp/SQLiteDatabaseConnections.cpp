@@ -152,8 +152,13 @@ namespace {
     sqlite3_stmt* rawStatement = nullptr;
     const int prepared = sqlite3_prepare_v2(database, "SELECT count(*) FROM sqlite_schema", -1, &rawStatement, nullptr);
     std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(rawStatement, sqlite3_finalize);
-    if (prepared != SQLITE_OK || sqlite3_step(statement.get()) != SQLITE_ROW) {
-      throw SQLiteException(SQLiteExceptionType::DatabaseCannotBeDecrypted, sqlite3_errmsg(database));
+    const int status = prepared == SQLITE_OK ? sqlite3_step(statement.get()) : prepared;
+    if (status != SQLITE_ROW) {
+      const int code = sqlite3_extended_errcode(database);
+      const bool isLockContention = (code & 0xff) == SQLITE_BUSY || (code & 0xff) == SQLITE_LOCKED;
+      const auto type =
+          isLockContention ? SQLiteExceptionType::SqlExecutionError : SQLiteExceptionType::DatabaseCannotBeDecrypted;
+      throw SQLiteException(type, sqlite3_errmsg(database), code);
     }
 #else
     (void)database;
