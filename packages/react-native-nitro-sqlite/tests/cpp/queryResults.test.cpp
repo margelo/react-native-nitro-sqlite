@@ -103,6 +103,19 @@ int main() {
   expectEqual("ordinary names", describeRows("SELECT 1 AS id, NULL AS name"),
               R"([[true,[["id",true,true,true,"number",1],["name",true,true,true,"object",null]]]])");
 
+  expectEqual("ordinary names in distinct direct rows", describeRows("SELECT 1 AS id UNION ALL SELECT 2"),
+              R"([[true,[["id",true,true,true,"number",1]]],[true,[["id",true,true,true,"number",2]]]])");
+
+  runtime->evaluateJavaScript(std::make_shared<jsi::StringBuffer>(R"(
+    Object.defineProperty(Object.prototype, "liveSetter", {
+      set() { throw new Error("Column assignment reached the inherited setter"); },
+      configurable: true
+    });
+  )"),
+                              "install inherited setter");
+  expectEqual("live inherited setter in direct rows", describeRows("SELECT 1 AS liveSetter UNION ALL SELECT 2"),
+              R"([[true,[["liveSetter",true,true,true,"number",1]]],[true,[["liveSetter",true,true,true,"number",2]]]])");
+
   sqlite3_close(database);
   std::cout << "Query result conversion tests passed\n";
 }

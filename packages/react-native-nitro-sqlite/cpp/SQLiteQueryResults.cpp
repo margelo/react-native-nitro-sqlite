@@ -200,14 +200,15 @@ jsi::Value JSIConverter<rnnitrosqlite::SQLiteQueryResults>::toJSI(jsi::Runtime& 
     }
     // Assigning a name such as "__proto__" would reach an inherited setter instead of creating an own property like
     // JSON.parse does, so such rows are written without a prototype and get the ordinary one afterwards.
-    jsi::Object probe(runtime);
+    jsi::Object firstRow(runtime);
     const bool hasInheritedName =
-        std::any_of(names.begin(), names.end(), [&](const jsi::PropNameID& name) { return probe.hasProperty(runtime, name); });
-    const auto objectPrototype = hasInheritedName ? probe.getPrototype(runtime) : jsi::Value::undefined();
+        std::any_of(names.begin(), names.end(), [&](const jsi::PropNameID& name) { return firstRow.hasProperty(runtime, name); });
+    const auto objectPrototype = hasInheritedName ? firstRow.getPrototype(runtime) : jsi::Value::undefined();
 
     jsi::Array array(runtime, native->rows.size());
     for (size_t rowIndex = 0; rowIndex < native->rows.size(); rowIndex++) {
-      auto object = hasInheritedName ? jsi::Object::create(runtime, jsi::Value::null()) : jsi::Object(runtime);
+      auto object = hasInheritedName ? jsi::Object::create(runtime, jsi::Value::null())
+                                     : (rowIndex == 0 ? std::move(firstRow) : jsi::Object(runtime));
       const auto& row = native->rows[rowIndex];
       for (size_t columnIndex = 0; columnIndex < names.size(); columnIndex++) {
         object.setProperty(runtime, names[columnIndex], JSIConverter<rnnitrosqlite::SQLiteValue>::toJSI(runtime, row[columnIndex]));
