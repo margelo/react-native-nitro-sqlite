@@ -237,12 +237,12 @@ function startNextOperations(queue: DatabaseQueue) {
 export function startOperationSync<Result>(
   dbName: DatabaseQueueKey,
   callback: () => Result,
-  { requiresEmptyQueue = false }: { requiresEmptyQueue?: boolean } = {},
+  options?: { requiresEmptyQueue?: boolean },
 ): Result {
   const databaseQueue = getDatabaseQueue(dbName)
 
   const canUseNotificationSlot =
-    databaseQueue.isNotifying && !requiresEmptyQueue
+    databaseQueue.isNotifying && !options?.requiresEmptyQueue
   if (
     databaseQueue.inProgress ||
     (databaseQueue.queue.length > 0 && !canUseNotificationSlot)
