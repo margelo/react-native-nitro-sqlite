@@ -14,6 +14,7 @@
 #include <mutex>
 #include <optional>
 #include <sstream>
+#include <string_view>
 
 #ifdef NITRO_SQLITE_VEC
 // Angle-bracket so it resolves via -I (CocoaPods intercepts quoted includes).
@@ -30,24 +31,29 @@ static constexpr double kInt64UpperBoundAsDouble = -kInt64MinAsDouble;
 namespace {
 
   std::string normalizeDatabaseAlias(const std::string& alias) {
-    if (alias.size() < 2)
+    const auto first = alias.find_first_not_of(" \t\r\n\f");
+    if (first == std::string::npos)
       return alias;
-    const char opening = alias.front();
+    const auto last = alias.find_last_not_of(" \t\r\n\f");
+    const std::string_view token(alias.data() + first, last - first + 1);
+    if (token.size() < 2)
+      return alias;
+    const char opening = token.front();
     const char closing = opening == '[' ? ']' : opening;
     const bool isQuoted = opening == '"' || opening == '\'' || opening == '`' || opening == '[';
-    if (!isQuoted || alias.back() != closing)
+    if (!isQuoted || token.back() != closing)
       return alias;
 
     std::string name;
-    name.reserve(alias.size() - 2);
-    for (size_t index = 1; index < alias.size() - 1; index++) {
-      if (alias[index] == closing) {
+    name.reserve(token.size() - 2);
+    for (size_t index = 1; index < token.size() - 1; index++) {
+      if (token[index] == closing) {
         // Only a complete quoted token is legacy syntax. Other input remains a raw name.
-        if (opening == '[' || index + 1 == alias.size() - 1 || alias[index + 1] != closing)
+        if (opening == '[' || index + 1 == token.size() - 1 || token[index + 1] != closing)
           return alias;
         index++;
       }
-      name.push_back(alias[index]);
+      name.push_back(token[index]);
     }
     return name;
   }

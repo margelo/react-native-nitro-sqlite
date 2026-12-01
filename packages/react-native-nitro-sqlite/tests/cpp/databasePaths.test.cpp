@@ -39,6 +39,7 @@ int main() {
         {"'sales ''archive'''", "sales 'archive'", "'sales ''archive'''"},
         {"`sales ``archive```", "sales `archive`", "`sales ``archive```"},
         {"[sales archive]", "sales archive", "[sales archive]"},
+        {" \t\"sales archive\"\n", "sales archive", " \t[sales archive]\n"},
         {R"("""archive""")", R"("archive")", R"("""archive""")"},
         {R"("raw"quote")", R"("raw"quote")", R"("raw"quote")"},
         {"raw; SELECT 1", "raw; SELECT 1", "raw; SELECT 1"},
