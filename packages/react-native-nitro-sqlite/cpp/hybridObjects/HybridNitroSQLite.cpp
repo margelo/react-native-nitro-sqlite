@@ -9,6 +9,7 @@
 #include "HybridPreparedStatement.hpp"
 #include "SQLiteConnectionOperation.hpp"
 #include "SQLiteRowBatchSender.hpp"
+#include <chrono>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
@@ -216,20 +217,37 @@ Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& db
     return Promise<NativeQueryResult>::rejected(std::current_exception());
   }
 
-  // Preserve direct callback delivery for callers that do not use the shared, paced handler.
-  SQLiteRowBatchHandler rowBatches;
-  std::shared_ptr<RowBatchSender> sender;
+  using DirectRowBatchHandler = Callback<void(SQLiteQueryResults)>;
+  struct PacedRowDelivery {
+    RowBatchHandler handler;
+    double id;
+    std::chrono::steady_clock::time_point submittedAt;
+  };
+  std::variant<std::monostate, DirectRowBatchHandler, PacedRowDelivery> batchDelivery;
   if (onRows) {
-    rowBatches = [onRows = *onRows](SQLiteQueryResults rows) { onRows(std::move(rows)); };
+    batchDelivery.emplace<DirectRowBatchHandler>(*onRows);
   } else if (rowBatchId && _rowBatchHandler) {
-    sender = std::make_shared<RowBatchSender>(*_rowBatchHandler, *rowBatchId);
-    rowBatches = [sender](SQLiteQueryResults rows) { sender->send(std::move(rows)); };
+    // Keep the handler and the start of the first pacing interval from submission.
+    batchDelivery.emplace<PacedRowDelivery>(*_rowBatchHandler, *rowBatchId, std::chrono::steady_clock::now());
   }
 
   return enqueueConnectionOperation<NativeQueryResult>(
       connection,
-      [connection, query, copiedParams = std::move(copiedParams), rowBatches = std::move(rowBatches), sender,
-       requireTransaction]() -> NativeQueryResult {
+      [connection, query, copiedParams = std::move(copiedParams), batchDelivery = std::move(batchDelivery),
+       requireTransaction]() mutable -> NativeQueryResult {
+        std::shared_ptr<RowBatchSender> sender;
+        SQLiteRowBatchHandler rowBatches;
+        if (const auto* direct = std::get_if<DirectRowBatchHandler>(&batchDelivery)) {
+          rowBatches = [direct](SQLiteQueryResults rows) { (*direct)(std::move(rows)); };
+        } else if (auto* paced = std::get_if<PacedRowDelivery>(&batchDelivery)) {
+          rowBatches = [paced, &sender](SQLiteQueryResults rows) {
+            if (!sender) {
+              sender = std::make_shared<RowBatchSender>(std::move(paced->handler), paced->id, paced->submittedAt);
+            }
+            sender->send(std::move(rows));
+          };
+        }
+
         try {
           return sqliteExecute(connection, query, copiedParams, rowBatches, requireTransaction.value_or(false));
         } catch (...) {
