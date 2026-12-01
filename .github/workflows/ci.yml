@@ -15,6 +15,7 @@ on:
       - 'bun.lock'
       - 'tsconfig.json'
       - '*release*.json'
+      - '.release-please-manifest.json'
       - '.clang-format'
       - '.prettierrc.js'
   pull_request:

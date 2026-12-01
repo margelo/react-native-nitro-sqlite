@@ -34,10 +34,12 @@ test('Expo example changes select the prebuild check without rebuilding native a
 })
 
 test('release configuration changes only select release automation checks', () => {
-  assert.deepEqual(
-    enabled(selectChecks(['release-please-config.json'], false)),
-    ['release'],
-  )
+  for (const file of [
+    'release-please-config.json',
+    '.release-please-manifest.json',
+  ]) {
+    assert.deepEqual(enabled(selectChecks([file], false)), ['release'], file)
+  }
 })
 
 test('platform changes only select their platform', () => {
