@@ -1,7 +1,6 @@
 #pragma once
 
 #include "ColumnType.hpp"
-#include <NitroModules/JSIConverter.hpp>
 #include <NitroModules/NitroDefines.hpp>
 #include <string>
 #include <utility>
@@ -22,15 +21,3 @@ struct QueryColumnMetadata final {
 };
 
 } // namespace margelo::nitro::rnnitrosqlite
-
-namespace margelo::nitro {
-
-// C++ QueryColumnMetadata <> JS QueryColumnMetadata (object)
-template <>
-struct JSIConverter<margelo::nitro::rnnitrosqlite::QueryColumnMetadata> final {
-  static margelo::nitro::rnnitrosqlite::QueryColumnMetadata fromJSI(jsi::Runtime& runtime, const jsi::Value& arg);
-  static jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::rnnitrosqlite::QueryColumnMetadata& arg);
-  static bool canConvert(jsi::Runtime& runtime, const jsi::Value& value);
-};
-
-} // namespace margelo::nitro

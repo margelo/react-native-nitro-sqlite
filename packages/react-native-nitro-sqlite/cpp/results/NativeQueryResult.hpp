@@ -4,6 +4,7 @@
 #include <NitroModules/JSIConverter.hpp>
 #include <NitroModules/NitroDefines.hpp>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 namespace margelo::nitro::rnnitrosqlite {
@@ -33,9 +34,16 @@ namespace margelo::nitro {
 // C++ NativeQueryResult <> JS NativeQueryResult (object)
 template <>
 struct JSIConverter<rnnitrosqlite::NativeQueryResult> final {
-  static rnnitrosqlite::NativeQueryResult fromJSI(jsi::Runtime& runtime, const jsi::Value& arg);
   static jsi::Value toJSI(jsi::Runtime& runtime, const rnnitrosqlite::NativeQueryResult& arg);
-  static bool canConvert(jsi::Runtime& runtime, const jsi::Value& value);
+
+  // Query results only travel from native code to JavaScript.
+  static rnnitrosqlite::NativeQueryResult fromJSI(jsi::Runtime&, const jsi::Value&) {
+    throw std::logic_error("SQLite query results cannot be passed from JavaScript");
+  }
+
+  static bool canConvert(jsi::Runtime&, const jsi::Value&) {
+    return false;
+  }
 };
 
 } // namespace margelo::nitro
