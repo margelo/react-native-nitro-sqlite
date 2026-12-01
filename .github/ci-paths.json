@@ -311,6 +311,8 @@
     "packages/nitro-sqlite-core/package.json"
   ],
   "macos": [
+    "scripts/test-cursor-jsi.py",
+    "packages/react-native-nitro-sqlite/tests/cpp/cursorMemory.test.cpp",
     ".github/workflows/**",
     ".github/actions/**",
     ".github/ci-paths.json",

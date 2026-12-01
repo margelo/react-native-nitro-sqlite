@@ -19,7 +19,14 @@ public:
   /** Report the cursor and its reader's sampled native allocations to the JavaScript GC. */
   size_t getExternalMemorySize() noexcept override;
 
+protected:
+  void loadHybridMethods() override;
+
 private:
+  jsi::Value readPageRaw(jsi::Runtime& runtime, const jsi::Value& thisArg, const jsi::Value* args, size_t count);
+  jsi::Value closeRaw(jsi::Runtime& runtime, const jsi::Value& thisArg, const jsi::Value* args, size_t count);
+  jsi::Value refreshMemoryOnSettlement(jsi::Runtime& runtime, const jsi::Value& thisArg, jsi::Value promise);
+
   std::shared_ptr<SQLiteReadCursor> _cursor;
   std::weak_ptr<SQLiteConnection> _reader;
   std::mutex _submissionMutex;
