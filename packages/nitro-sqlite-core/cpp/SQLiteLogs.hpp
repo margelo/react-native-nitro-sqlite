@@ -24,24 +24,28 @@
 namespace margelo::nitro::rnnitrosqlite::detail {
 
 template <typename... Args>
-inline void logWindows(const char* level, const char* format, Args... args) {
-  const int size = std::snprintf(nullptr, 0, format, args...);
-  if (size < 0) {
-    OutputDebugStringW(L"react-native-nitro-sqlite: Could not format log message.\n");
-    return;
+inline void logWindows(const char* level, const char* format, Args... args) noexcept {
+  try {
+    const int size = std::snprintf(nullptr, 0, format, args...);
+    if (size < 0) {
+      OutputDebugStringW(L"react-native-nitro-sqlite: Could not format log message.\n");
+      return;
+    }
+    std::string message(static_cast<size_t>(size) + 1, '\0');
+    std::snprintf(message.data(), message.size(), format, args...);
+    message.resize(static_cast<size_t>(size));
+    const std::string line = std::string(NITRO_SQLITE_LOG_TAG) + " [" + level + "]: " + message + "\n";
+    const int length = MultiByteToWideChar(CP_UTF8, 0, line.c_str(), -1, nullptr, 0);
+    if (length == 0) {
+      OutputDebugStringW(L"react-native-nitro-sqlite: Could not decode UTF-8 log message.\n");
+      return;
+    }
+    std::wstring wide(static_cast<size_t>(length), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, line.c_str(), -1, wide.data(), length);
+    OutputDebugStringW(wide.c_str());
+  } catch (...) {
+    OutputDebugStringW(L"react-native-nitro-sqlite: Could not write log message.\n");
   }
-  std::string message(static_cast<size_t>(size) + 1, '\0');
-  std::snprintf(message.data(), message.size(), format, args...);
-  message.resize(static_cast<size_t>(size));
-  const std::string line = std::string(NITRO_SQLITE_LOG_TAG) + " [" + level + "]: " + message + "\n";
-  const int length = MultiByteToWideChar(CP_UTF8, 0, line.c_str(), -1, nullptr, 0);
-  if (length == 0) {
-    OutputDebugStringW(L"react-native-nitro-sqlite: Could not decode UTF-8 log message.\n");
-    return;
-  }
-  std::wstring wide(static_cast<size_t>(length), L'\0');
-  MultiByteToWideChar(CP_UTF8, 0, line.c_str(), -1, wide.data(), length);
-  OutputDebugStringW(wide.c_str());
 }
 
 } // namespace margelo::nitro::rnnitrosqlite::detail

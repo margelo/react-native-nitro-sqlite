@@ -1,11 +1,34 @@
 #include "NitroSQLiteLogs.hpp"
+#include <cstdlib>
 #include <iostream>
+#include <new>
 #include <vector>
+
+namespace {
+bool failAllocations = false;
+}
+
+void* operator new(std::size_t size) {
+  if (failAllocations)
+    throw std::bad_alloc();
+  if (void* memory = std::malloc(size == 0 ? 1 : size))
+    return memory;
+  throw std::bad_alloc();
+}
+
+void operator delete(void* memory) noexcept {
+  std::free(memory);
+}
+
+static_assert(noexcept(margelo::nitro::rnnitrosqlite::detail::logWindows("Warning", "message")));
 
 int wmain(int argc, wchar_t** argv) {
   if (argc > 1) {
     LOGW("Migration %s failed: %d", "caf\xC3\xA9", 42);
     LOGE("Async operation failed");
+    failAllocations = true;
+    LOGW("An allocation failure while reporting a SQLite error must not escape");
+    failAllocations = false;
     return 0;
   }
 
@@ -33,11 +56,6 @@ int wmain(int argc, wchar_t** argv) {
       case CREATE_PROCESS_DEBUG_EVENT:
         if (event.u.CreateProcessInfo.hFile)
           CloseHandle(event.u.CreateProcessInfo.hFile);
-        CloseHandle(event.u.CreateProcessInfo.hProcess);
-        CloseHandle(event.u.CreateProcessInfo.hThread);
-        break;
-      case CREATE_THREAD_DEBUG_EVENT:
-        CloseHandle(event.u.CreateThread.hThread);
         break;
       case LOAD_DLL_DEBUG_EVENT:
         if (event.u.LoadDll.hFile)
@@ -46,9 +64,15 @@ int wmain(int argc, wchar_t** argv) {
       case OUTPUT_DEBUG_STRING_EVENT: {
         const auto& output = event.u.DebugString;
         if (output.fUnicode) {
-          std::vector<wchar_t> text(output.nDebugStringLength);
+          const SIZE_T byteLength = output.nDebugStringLength;
+          if (byteLength % sizeof(wchar_t) != 0) {
+            failed = true;
+            break;
+          }
+          std::vector<wchar_t> text(byteLength / sizeof(wchar_t));
           SIZE_T bytesRead = 0;
-          if (ReadProcessMemory(process.hProcess, output.lpDebugStringData, text.data(), text.size() * sizeof(wchar_t), &bytesRead)) {
+          if (ReadProcessMemory(process.hProcess, output.lpDebugStringData, text.data(), byteLength, &bytesRead) &&
+              bytesRead == byteLength) {
             messages.append(text.data(), bytesRead / sizeof(wchar_t));
           } else {
             failed = true;
@@ -73,8 +97,9 @@ int wmain(int argc, wchar_t** argv) {
   CloseHandle(process.hProcess);
   const bool hasWarning = messages.find(L"react-native-nitro-sqlite [Warning]: Migration caf\u00e9 failed: 42\n") != std::wstring::npos;
   const bool hasError = messages.find(L"react-native-nitro-sqlite [Error]: Async operation failed\n") != std::wstring::npos;
-  if (failed || !hasWarning || !hasError) {
-    std::cerr << "Windows debugger output lost the warning, error, UTF-8 text or format arguments\n";
+  const bool hasAllocationFallback = messages.find(L"react-native-nitro-sqlite: Could not write log message.\n") != std::wstring::npos;
+  if (failed || !hasWarning || !hasError || !hasAllocationFallback) {
+    std::cerr << "Windows debugger output lost the warning, error, UTF-8 text, format arguments or allocation-failure fallback\n";
     return 1;
   }
   std::cout << "[PASS] Windows debugger receives formatted warnings and errors in Release builds\n";
