@@ -55,6 +55,7 @@ export function selectChecks(files: string[], full: boolean) {
       '.github/workflows/**',
       'scripts/**',
       '*release*.json',
+      '.release-please-manifest.json',
       'package.json',
       'bun.lock',
     ]),
