@@ -36,6 +36,8 @@ npm install typeorm@1.1.2
 npm install --save-dev babel-plugin-module-resolver @babel/plugin-transform-class-static-block
 ```
 
+Nitro SQLite 10.4.0 includes the TypeORM driver in core. For releases that ship the standalone adapter, also run `npm install react-native-nitro-sqlite-typeorm` and [switch the driver import and Babel alias](/docs/integrations/orms/typeorm#install-the-separate-adapter).
+
 </TabsContent>
 
 <TabsContent forceMount value="mikro-orm" id="mikro-orm">
@@ -99,6 +101,8 @@ See the [Drizzle ORM guide](/docs/integrations/orms/drizzle) for Drizzle Kit mig
 </TabsContent>
 
 <TabsContent forceMount value="typeorm" id="use-typeorm">
+
+This example uses the core 10.4.0 driver. With the standalone adapter, import `typeORMDriver` from `react-native-nitro-sqlite-typeorm`.
 
 ```ts
 import { DataSource, EntitySchema } from 'typeorm'

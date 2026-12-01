@@ -5,6 +5,23 @@ description: Use Nitro SQLite as the database driver for TypeORM's React Native 
 
 Pass `typeORMDriver` to a [TypeORM](https://typeorm.io) `DataSource` with `type: 'react-native'` to use Nitro SQLite. TypeORM maps your entities to tables and runs their queries through the driver. Use [`open()`](/api/react-native-nitro-sqlite/functions/open) directly when you do not need TypeORM.
 
+## Install the separate adapter
+
+The standalone `react-native-nitro-sqlite-typeorm` package uses Nitro SQLite 10.4.0 or later and TypeORM 1.1.2 or a compatible 1.x version as peer dependencies. If npm lists only the `0.0.0-stage` placeholder, use the [core 10.4.0 setup](/docs/integrations/orms#typeorm). Once an adapter release is available, install all three packages in your app:
+
+```sh
+npm install react-native-nitro-sqlite-typeorm react-native-nitro-sqlite 'typeorm@^1.1.2'
+```
+
+Import the driver and its connection type from the adapter. Keep imports for direct SQLite operations, such as `open()`, in `react-native-nitro-sqlite`.
+
+```ts
+import {
+  typeORMDriver,
+  type TypeOrmNitroSQLiteConnection,
+} from 'react-native-nitro-sqlite-typeorm'
+```
+
 ## Configure module resolution
 
 Install the packages listed in [the TypeORM quick start](/docs/integrations/orms#typeorm). The example uses TypeORM 1.1.2. Its browser build uses static class blocks. Configure the Babel transform and these resolution changes before you initialize the data source.
@@ -17,7 +34,7 @@ Install the packages listed in [the TypeORM quick start](/docs/integrations/orms
      ".": {
    ```
 
-2. Alias the SQLite storage package name that TypeORM imports to Nitro SQLite in `babel.config.js`:
+2. In `babel.config.js`, point the `react-native-sqlite-storage` alias to the package you import `typeORMDriver` from. The example uses core 10.4.0. For the standalone adapter, set the alias target to `react-native-nitro-sqlite-typeorm`.
 
    ```js
    module.exports = {
