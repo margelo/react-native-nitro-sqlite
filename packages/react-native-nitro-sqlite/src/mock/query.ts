@@ -20,12 +20,16 @@ export function executePrepared<Row extends QueryResultRow = QueryResultRow>(
   statement: Statement,
   params?: SQLiteQueryParams,
 ): QueryResult<Row> {
-  const bindings = getBindings(statement.source, params)
-  const results: QueryResultRow[] = []
-  if (statement.reader)
-    results.push(...statement.all(...bindings).map(normalizeRow))
-  else statement.run(...bindings)
-  const { rowsAffected, insertId } = getDatabaseChanges(database)
+  // better-sqlite3 assigns object row columns, so a "__proto__" alias would replace the row's prototype.
+  const { rowsAffected, insertId, columnNames, rows } = executePreparedRaw(
+    database,
+    statement,
+    params,
+  )
+  // Object.fromEntries defines own properties, matching native rows. A repeated alias keeps its last value.
+  const results: QueryResultRow[] = rows.map((row) =>
+    Object.fromEntries(columnNames.map((name, index) => [name, row[index]])),
+  )
   // Native results are HybridObjects. The mock supplies their public data only.
   return {
     results,
@@ -217,14 +221,6 @@ function toBoundValue(value: SQLiteValue): BoundValue {
     return Buffer.from(value)
   }
   return value
-}
-
-function normalizeRow(row: Record<string, unknown>): QueryResultRow {
-  const result: QueryResultRow = {}
-  for (const [key, value] of Object.entries(row)) {
-    result[key] = normalizeValue(value, key)
-  }
-  return result
 }
 
 function normalizeValue(value: unknown, column: string): SQLiteValue {
