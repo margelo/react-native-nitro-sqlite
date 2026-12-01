@@ -26,11 +26,12 @@ namespace margelo::nitro::rnnitrosqlite {
     double rowsAffected     SWIFT_PRIVATE;
     std::optional<double> insertId     SWIFT_PRIVATE;
     margelo::nitro::rnnitrosqlite::SQLiteQueryResults results     SWIFT_PRIVATE;
+    std::optional<double> batchedRowCount     SWIFT_PRIVATE;
     std::optional<std::unordered_map<std::string, QueryColumnMetadata>> metadata     SWIFT_PRIVATE;
     std::optional<double> rowBatchCount     SWIFT_PRIVATE;
 
   public:
-    explicit NativeQueryResult(double rowsAffected, std::optional<double> insertId, margelo::nitro::rnnitrosqlite::SQLiteQueryResults results, std::optional<std::unordered_map<std::string, QueryColumnMetadata>> metadata, std::optional<double> rowBatchCount): rowsAffected(rowsAffected), insertId(std::move(insertId)), results(results), metadata(std::move(metadata)), rowBatchCount(std::move(rowBatchCount)) {}
+    explicit NativeQueryResult(double rowsAffected, std::optional<double> insertId, margelo::nitro::rnnitrosqlite::SQLiteQueryResults results, std::optional<double> batchedRowCount, std::optional<std::unordered_map<std::string, QueryColumnMetadata>> metadata, std::optional<double> rowBatchCount): rowsAffected(rowsAffected), insertId(std::move(insertId)), results(results), batchedRowCount(std::move(batchedRowCount)), metadata(std::move(metadata)), rowBatchCount(std::move(rowBatchCount)) {}
 
   public:
     // NativeQueryResult is not equatable because these properties are not equatable: results

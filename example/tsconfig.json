@@ -1,15 +1,30 @@
 {
   "extends": "../config/tsconfig.json",
   "include": ["src", "tests", "index.js", "rn-harness.config.mjs"],
-  "references": [{ "path": "../packages/react-native-nitro-sqlite" }],
+  "references": [
+    { "path": "../packages/react-native-nitro-sqlite" },
+    { "path": "../packages/react-native-nitro-sqlite-drizzle" },
+    { "path": "../packages/react-native-nitro-sqlite-kysely" },
+    { "path": "../packages/react-native-nitro-sqlite-mikro-orm" },
+    { "path": "../packages/react-native-nitro-sqlite-typeorm" }
+  ],
   "compilerOptions": {
     "paths": {
       "react-native-nitro-sqlite": [
         "../packages/react-native-nitro-sqlite/src/index.ts"
       ],
+      "react-native-nitro-sqlite-drizzle": [
+        "../packages/react-native-nitro-sqlite-drizzle/src/index.ts"
+      ],
+      "react-native-nitro-sqlite-drizzle/*": [
+        "../packages/react-native-nitro-sqlite-drizzle/*"
+      ],
       "@nitro-sqlite/*": ["../packages/react-native-nitro-sqlite/src/*"],
       "@/*": ["./src/*"],
-      "@tests/*": ["./tests/*"]
+      "@tests/*": ["./tests/*"],
+      "react-native-nitro-sqlite-typeorm": [
+        "../packages/react-native-nitro-sqlite-typeorm/src/index.ts"
+      ]
     }
   }
 }

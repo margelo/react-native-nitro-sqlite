@@ -13,7 +13,7 @@ permissions:
 jobs:
   test:
     name: iOS integration tests, Xcode ${{ matrix.config.xcode }}
-    # Nitro V1 requires Swift 6.4, which GitHub provides in its Xcode 27 preview image.
+    # Nitro V1 requires Swift 6.4, which GitHub provides in its Xcode 27 image.
     runs-on: xcode-27
     timeout-minutes: 40
     strategy:
@@ -52,25 +52,6 @@ jobs:
       - name: Select Xcode ${{ matrix.config.xcode }}
         run: sudo xcode-select -s "/Applications/Xcode_${{ matrix.config.xcode }}.app/Contents/Developer"
 
-      - name: Start iOS simulator
-        run: |
-          set -euo pipefail
-
-          simulator="$(xcrun simctl list devices available --json | node -e '
-            const { readFileSync } = require("node:fs")
-            const runtime = `com.apple.CoreSimulator.SimRuntime.iOS-${process.env.IOS_SIMULATOR_OS.replaceAll(".", "-")}`
-            const devices = JSON.parse(readFileSync(0, "utf8")).devices[runtime] ?? []
-            const device = devices.find((candidate) => candidate.name === process.env.IOS_SIMULATOR_NAME && candidate.isAvailable)
-            if (!device) throw new Error(`Simulator ${process.env.IOS_SIMULATOR_NAME} on ${runtime} is unavailable`)
-            console.log(`${device.udid} ${device.state}`)
-          ')"
-          read -r simulator_udid simulator_state <<< "$simulator"
-          echo "IOS_SIMULATOR_UDID=$simulator_udid" >> "$GITHUB_ENV"
-
-          if [[ "$simulator_state" == "Shutdown" ]]; then
-            xcrun simctl boot "$simulator_udid"
-          fi
-
       - name: Generate Swift packages
         working-directory: example
         run: bun spm
@@ -92,6 +73,25 @@ jobs:
             build \
             CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
 
+      - name: Start iOS simulator
+        run: |
+          set -euo pipefail
+
+          simulator="$(xcrun simctl list devices available --json | node -e '
+            const { readFileSync } = require("node:fs")
+            const runtime = `com.apple.CoreSimulator.SimRuntime.iOS-${process.env.IOS_SIMULATOR_OS.replaceAll(".", "-")}`
+            const devices = JSON.parse(readFileSync(0, "utf8")).devices[runtime] ?? []
+            const device = devices.find((candidate) => candidate.name === process.env.IOS_SIMULATOR_NAME && candidate.isAvailable)
+            if (!device) throw new Error(`Simulator ${process.env.IOS_SIMULATOR_NAME} on ${runtime} is unavailable`)
+            console.log(`${device.udid} ${device.state}`)
+          ')"
+          read -r simulator_udid simulator_state <<< "$simulator"
+          echo "IOS_SIMULATOR_UDID=$simulator_udid" >> "$GITHUB_ENV"
+
+          if [[ "$simulator_state" == "Shutdown" ]]; then
+            xcrun simctl boot "$simulator_udid"
+          fi
+
       - name: Wait for iOS simulator
         timeout-minutes: 10
         run: xcrun simctl bootstatus "$IOS_SIMULATOR_UDID" -b
@@ -101,11 +101,22 @@ jobs:
         run: xcrun simctl install "$IOS_SIMULATOR_UDID" example/ios/build/DerivedData/Build/Products/Debug-iphonesimulator/NitroSQLiteExample.app
 
       - name: Run iOS integration tests
-        uses: callstackincubator/react-native-harness@v1.6.0
+        uses: callstackincubator/react-native-harness@v1.7.0
         env:
           HARNESS_DEBUG: "1"
+          RN_HARNESS_DIAGNOSTICS: "1"
         with:
           app: ios/build/DerivedData/Build/Products/Debug-iphonesimulator/NitroSQLiteExample.app
           runner: ios
           projectRoot: example
           packageManager: bun
+
+      - name: Upload iOS test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: harness-ios-diagnostics-xcode${{ matrix.config.xcode }}
+          path: example/.harness/diagnostics/**
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

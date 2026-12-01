@@ -1,4 +1,7 @@
-import type { NativeQueryResult } from './specs/NativeQueryResult'
+import type {
+  NativeQueryResult,
+  NativeRawQueryResult,
+} from './specs/NativeQueryResult'
 
 /** Options for `open()` and `NitroSQLite.open()`. */
 export interface ConnectionOptions {
@@ -63,6 +66,10 @@ export interface Connection {
   execute: ExecuteQuery
   /** Queue one SQL statement and resolve with its result. */
   executeAsync: ExecuteAsyncQuery
+  /** Execute one SQL statement synchronously, returning rows as arrays of column values. Throws while the connection is busy. */
+  executeRaw: ExecuteRawQuery
+  /** Queue one SQL statement and resolve with rows as arrays of column values. */
+  executeRawAsync: ExecuteRawAsyncQuery
   /**
    * Prepare one SQL statement on this connection for repeated execution.
    * Finalize the returned statement before closing the connection.
@@ -95,6 +102,48 @@ export interface Connection {
    * the original import error and any rollback failure. Rejects asynchronously.
    */
   loadFileAsync(location: string): Promise<FileLoadResult>
+  /** Listen for rows that this connection inserts, updates, or deletes.
+   * SQLite reports each change through its update hook. NitroSQLite holds the changes until their
+   * transaction commits, then calls the listener once with all of them, asynchronously on the JS
+   * thread. Notifications wait for earlier work on the connection, so a listener can query it
+   * synchronously. When the last listener is removed, buffered changes are dropped before they can
+   * reach a replacement listener. Rolled-back changes and changes from a failed statement are not
+   * reported.
+   * Changes made on other connections, `WITHOUT ROWID` tables, and rows deleted by
+   * `ON CONFLICT REPLACE` are not reported either. Changes undone with `ROLLBACK TO` a savepoint
+   * are still reported when the outer transaction commits.
+   * Closing the connection removes its listeners.
+   * @param listener Receives the committed changes in the order SQLite made them.
+   * @returns A subscription whose `remove()` stops this listener.
+   * @see [Change listeners guide](https://sqlite.margelo.com/docs/guides/change-listeners)
+   */
+  addChangeListener(
+    listener: DatabaseChangeListener,
+  ): DatabaseChangeSubscription
+}
+
+/** Kind of row change reported by SQLite's update hook. */
+export type DatabaseChangeOperation = 'insert' | 'update' | 'delete'
+
+/** One row change committed on a connection. */
+export interface DatabaseChange {
+  /** Whether the row was inserted, updated, or deleted. */
+  operation: DatabaseChangeOperation
+  /** Schema of the changed table: `main`, `temp`, or the alias of an attached database. */
+  database: string
+  /** Name of the changed table. */
+  table: string
+  /** SQLite rowid of the changed row. It equals an `INTEGER PRIMARY KEY` column, but not other primary keys. */
+  rowId: number
+}
+
+/** Receives the row changes of one committed transaction. */
+export type DatabaseChangeListener = (changes: DatabaseChange[]) => void
+
+/** A registered change listener. */
+export interface DatabaseChangeSubscription {
+  /** Stop calling the listener, including for pending notifications. Repeated calls do nothing. */
+  remove(): void
 }
 
 /** SQLite value categories reported in query column metadata. */
@@ -174,6 +223,25 @@ export type ExecuteAsyncQuery = <Row extends QueryResultRow = QueryResultRow>(
   params?: SQLiteQueryParams,
 ) => Promise<QueryResult<Row>>
 
+/** Execute one SQL statement synchronously and return rows as arrays of column values.
+ * Repeated column names are kept, in the order of `columnNames`.
+ * @param query SQL statement with optional positional placeholders.
+ * @param params Values bound to the placeholders.
+ */
+export type ExecuteRawQuery = (
+  query: string,
+  params?: SQLiteQueryParams,
+) => NativeRawQueryResult
+
+/** Queue one SQL statement and resolve with rows as arrays of column values.
+ * @param query SQL statement with optional positional placeholders.
+ * @param params Values bound to the placeholders.
+ */
+export type ExecuteRawAsyncQuery = (
+  query: string,
+  params?: SQLiteQueryParams,
+) => Promise<NativeRawQueryResult>
+
 /**
  * A reusable SQL statement bound to the connection that prepared it. Each
  * execution resets the statement and its bindings before applying new values.
@@ -186,6 +254,10 @@ export interface PreparedStatement {
   execute: ExecutePreparedStatement
   /** Queue execution on a background thread and resolve with the query result. */
   executeAsync: ExecutePreparedStatementAsync
+  /** Execute on the calling thread like `execute`, returning rows as arrays of column values. */
+  executeRaw: ExecuteRawPreparedStatement
+  /** Queue execution like `executeAsync` and resolve with rows as arrays of column values. */
+  executeRawAsync: ExecuteRawPreparedStatementAsync
   /** Release the native statement. Calling this more than once is safe. */
   finalize(): void
 }
@@ -212,7 +284,28 @@ export type ExecutePreparedStatementAsync = <
   params?: SQLiteQueryParams,
 ) => Promise<QueryResult<Row>>
 
-/** Handle valid only while its transaction callback is active. */
+/**
+ * Execute a prepared statement and return rows as arrays of column values.
+ * Each call replaces the previous parameter bindings.
+ * @param params Values bound to the statement's positional placeholders.
+ */
+export type ExecuteRawPreparedStatement = (
+  params?: SQLiteQueryParams,
+) => NativeRawQueryResult
+
+/**
+ * Queue a prepared statement execution and resolve with rows as arrays of column values.
+ * @param params Values bound to the statement's positional placeholders.
+ */
+export type ExecuteRawPreparedStatementAsync = (
+  params?: SQLiteQueryParams,
+) => Promise<NativeRawQueryResult>
+
+/** Handle valid only while its transaction callback and SQLite transaction are active.
+ * If SQLite implicitly rolls back the transaction, further queries reject before
+ * executing SQL, including queries already queued on the background worker.
+ * A caught ABORT constraint error leaves the transaction usable.
+ */
 export interface Transaction {
   /** Commit now. Marks completion only after SQLite accepts COMMIT.
    * On failure, only rollback remains available and the wrapper rejects unless
@@ -229,6 +322,10 @@ export interface Transaction {
   execute: ExecuteQuery
   /** Execute within this transaction on a background thread. */
   executeAsync: ExecuteAsyncQuery
+  /** Execute within this transaction on the calling thread, returning rows as arrays of column values. */
+  executeRaw: ExecuteRawQuery
+  /** Execute within this transaction on a background thread, returning rows as arrays of column values. */
+  executeRawAsync: ExecuteRawAsyncQuery
 }
 
 /** One command in a batch. A nested `params` array repeats the query for each parameter set. */

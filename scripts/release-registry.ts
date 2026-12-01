@@ -1,19 +1,38 @@
-import { compareVersions, parseVersion } from './release-plan.ts'
+import {
+  compareVersions,
+  parseVersion,
+  prereleaseIdentifiers,
+} from './release-plan.ts'
 
 /** Packages published together, in dependency order. */
 export const releasePackages = [
   'react-native-nitro-sqlite',
   'react-native-nitro-sqlite-vec',
+  'react-native-nitro-sqlite-drizzle',
+  'react-native-nitro-sqlite-kysely',
+  'react-native-nitro-sqlite-mikro-orm',
+  'react-native-nitro-sqlite-typeorm',
 ]
 
 /** Select the channel without moving latest backwards on maintenance releases.
+ * Prereleases use their named identifiers without the trailing number, so 11.0.0-nitro-v1.2 uses nitro-v1.
  * Version 9 always uses legacy-9; older versions of other lines use maintenance-MAJOR.MINOR.
- * @param version Stable version to publish.
- * @returns The distribution tag shared by both packages.
- * @throws On unavailable or malformed npm registry metadata.
+ * @param version Exact version to publish.
+ * @returns The distribution tag shared by all packages.
+ * @throws If a prerelease has no channel name, or on unavailable or malformed npm registry metadata.
  */
 export async function distributionTag(version: string): Promise<string> {
   const [major, minor] = parseVersion(version)
+  const channel = prereleaseIdentifiers(version)
+  if (channel.length) {
+    while (/^\d+$/.test(channel.at(-1) ?? '')) channel.pop()
+    const name = channel.join('.')
+    if (!name || name === 'latest')
+      throw new Error(
+        'A prerelease needs a channel name, such as 11.0.0-beta.0.',
+      )
+    return name
+  }
   if (major === 9) return 'legacy-9'
   for (const name of releasePackages) {
     const latest = await registry(`${name}/latest`, true)
@@ -27,7 +46,7 @@ export async function distributionTag(version: string): Promise<string> {
   return 'latest'
 }
 
-/** Find packages that still need publication after checking both existing versions.
+/** Find packages that still need publication after checking existing versions.
  * Existing versions must record the selected release commit in their gitHead metadata.
  * @returns Unpublished package names, in dependency order.
  * @throws If a version already exists from another commit, or the registry is unavailable.
@@ -53,7 +72,7 @@ export async function pendingPackages(
 
 /** Check every pending package's trusted publisher before any package is published.
  * OIDC exchange tokens are used only for this check and are never logged or stored.
- * @throws If GitHub OIDC or either package's trusted publisher is unavailable.
+ * @throws If GitHub OIDC or a package's trusted publisher is unavailable.
  */
 export async function checkTrustedPublishers(
   packages: string[],
@@ -102,22 +121,33 @@ export async function checkTrustedPublishers(
 }
 
 /** Confirm the published version records the selected commit, allowing registry propagation.
- * @throws After one minute if the version is missing or its commit differs.
+ * Registry and connection errors while waiting are retried until the deadline.
+ * @throws After 20 minutes if the version is missing or unreadable, or at once if its commit differs.
  */
 export async function verifyPublication(
   name: string,
   version: string,
   commit: string,
+  pollMs = 5_000,
 ): Promise<void> {
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const metadata = await registry(`${name}/${version}`, true)
+  // npm hides a new version while it processes it. 10.3.0 took over a minute and 11.0.0-nitro-v1.0 about four.
+  const deadline = Date.now() + 20 * 60_000
+  let lastError: unknown
+  while (Date.now() < deadline) {
+    let metadata: Record<string, unknown> | undefined
+    try {
+      metadata = await registry(`${name}/${version}`, true)
+    } catch (error) {
+      lastError = error
+    }
     if (metadata?.gitHead === commit) return
     if (metadata)
       throw new Error(`${name}: published commit differs from the release tag.`)
-    await new Promise((resolve) => setTimeout(resolve, 5000))
+    await new Promise((resolve) => setTimeout(resolve, pollMs))
   }
   throw new Error(
     `${name}: published version could not be verified. Resume with release_tag.`,
+    { cause: lastError },
   )
 }
 

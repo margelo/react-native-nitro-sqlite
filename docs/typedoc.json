@@ -2,7 +2,12 @@
   "entryPoints": [
     "../packages/react-native-nitro-sqlite",
     "../packages/react-native-nitro-sqlite-vec",
-    "./mock-api"
+    "../packages/react-native-nitro-sqlite-drizzle",
+    "../packages/react-native-nitro-sqlite-kysely",
+    "../packages/react-native-nitro-sqlite-mikro-orm",
+    "../packages/react-native-nitro-sqlite-typeorm",
+    "./mock-api",
+    "./plugin-api"
   ],
   "entryPointStrategy": "packages",
   "name": "API Reference",

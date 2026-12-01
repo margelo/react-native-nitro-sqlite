@@ -6,5 +6,6 @@
 
 - [Getting started](https://sqlite.margelo.com/docs): Installation, native setup, and a first query.
 - [API reference](https://sqlite.margelo.com/docs/api): Public methods and types.
+- [Migrate from react-native-quick-sqlite](https://sqlite.margelo.com/docs/guides/migrate-from-quick-sqlite): `react-native-quick-sqlite` is deprecated and NitroSQLite is its successor. Covers the package swap, connection API changes, and keeping existing database files.
 - [AI coding agents](https://sqlite.margelo.com/docs/guides/ai-agents): Skill link and checks for generated code.
-- [NitroSQLite skill](https://github.com/margelo/react-native-skills/blob/nitro-sqlite/skills/react-native-nitro-sqlite/SKILL.md): Task-specific guidance and references.
+- [NitroSQLite skill](https://github.com/margelo/react-native-skills/blob/main/skills/react-native-nitro-sqlite/SKILL.md): Task-specific guidance and references.

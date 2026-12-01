@@ -1,0 +1,220 @@
+---
+title: ORMs and query builders
+full: true
+description: Install an integration, open a local SQLite database, and write and read your first row.
+---
+
+import { TabsContent } from 'fumadocs-ui/components/tabs'
+import { OrmExamples, OrmTabs } from '@/components/orm-tabs'
+
+Choose **Drizzle ORM**, **TypeORM**, **MikroORM**, or **Kysely**, a typed SQL query builder. All four store data in SQLite on the device. Vector search has a [separate guide](/docs/integrations/vector-search).
+
+For the difference between entity mapping and a typed query builder, see [How ORMs work with SQLite](/docs/concepts/orms-and-query-builders).
+
+<OrmExamples>
+
+## Installation
+
+Follow [Getting Started](/docs) to install Nitro SQLite and Nitro Modules. Add the packages for your library below before rebuilding the native app.
+
+<OrmTabs section="install">
+
+<TabsContent forceMount value="drizzle" id="drizzle">
+
+Install Drizzle and its Nitro SQLite driver.
+
+```sh
+npm install react-native-nitro-sqlite-drizzle drizzle-orm@0.45.4
+```
+
+</TabsContent>
+
+<TabsContent forceMount value="typeorm" id="typeorm">
+
+Install TypeORM and the Babel plugins, then [configure module resolution](/docs/integrations/orms/typeorm#configure-module-resolution).
+
+```sh
+npm install typeorm@1.1.2
+npm install --save-dev babel-plugin-module-resolver @babel/plugin-transform-class-static-block
+```
+
+Nitro SQLite 10.4.0 includes the TypeORM driver in core. For releases that ship the standalone adapter, also run `npm install react-native-nitro-sqlite-typeorm` and [switch the driver import and Babel alias](/docs/integrations/orms/typeorm#install-the-separate-adapter).
+
+</TabsContent>
+
+<TabsContent forceMount value="mikro-orm" id="mikro-orm">
+
+Install the driver and its runtime dependencies. [Configure Metro, Babel, and Buffer](/docs/integrations/orms/mikro-orm#configure-metro-and-babel) before importing the ORM.
+
+```sh
+npm install react-native-nitro-sqlite-mikro-orm @mikro-orm/core@7.2.13 @mikro-orm/sql@7.2.13 kysely@0.29.9 @craftzdog/react-native-buffer@6.1.2 react-native-quick-base64@3.0.1 base64-js@1.5.1
+```
+
+</TabsContent>
+
+<TabsContent forceMount value="kysely" id="kysely">
+
+Install Kysely and its Nitro SQLite dialect.
+
+```sh
+npm install react-native-nitro-sqlite-kysely 'kysely@^0.29.9'
+```
+
+</TabsContent>
+
+</OrmTabs>
+
+## Usage
+
+Open the database, create a table, and read back the note you insert. For an app that keeps its database open, initialize it once and close it after outstanding queries finish.
+
+<OrmTabs section="usage">
+
+<TabsContent forceMount value="drizzle" id="use-drizzle">
+
+```ts
+import { eq } from 'drizzle-orm'
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { open } from 'react-native-nitro-sqlite'
+import { drizzle } from 'react-native-nitro-sqlite-drizzle'
+
+const notes = sqliteTable('notes', {
+  id: integer('id').primaryKey(),
+  title: text('title').notNull(),
+})
+
+const connection = open({ name: 'notes.sqlite' })
+const db = drizzle(connection)
+try {
+  connection.execute(
+    'CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL)',
+  )
+  const { id } = await db.insert(notes).values({ title: 'Packing list' })
+    .returning({ id: notes.id }).get()
+  const saved = await db.select().from(notes).where(eq(notes.id, id)).get()
+  console.log(saved?.title)
+} finally {
+  connection.close()
+}
+```
+
+See the [Drizzle ORM guide](/docs/integrations/orms/drizzle) for Drizzle Kit migrations, connection options, and transactions.
+
+</TabsContent>
+
+<TabsContent forceMount value="typeorm" id="use-typeorm">
+
+This example uses the core 10.4.0 driver. With the standalone adapter, import `typeORMDriver` from `react-native-nitro-sqlite-typeorm`.
+
+```ts
+import { DataSource, EntitySchema } from 'typeorm'
+import { typeORMDriver } from 'react-native-nitro-sqlite'
+
+type Note = { id: number; title: string }
+
+const NoteEntity = new EntitySchema<Note>({
+  name: 'Note',
+  tableName: 'notes',
+  columns: {
+    id: { type: Number, primary: true, generated: true },
+    title: { type: String },
+  },
+})
+
+const dataSource = new DataSource({
+  type: 'react-native',
+  database: 'notes.sqlite',
+  location: '.',
+  driver: typeORMDriver,
+  entities: [NoteEntity],
+  synchronize: true,
+})
+
+await dataSource.initialize()
+try {
+  const notes = dataSource.getRepository(NoteEntity)
+  const { id } = await notes.save({ title: 'Packing list' })
+  const saved = await notes.findOneByOrFail({ id })
+  console.log(saved.title)
+} finally {
+  await dataSource.destroy()
+}
+```
+
+See the [TypeORM guide](/docs/integrations/orms/typeorm) for schema management, connection callbacks, and encryption.
+
+</TabsContent>
+
+<TabsContent forceMount value="mikro-orm" id="use-mikro-orm">
+
+```ts
+import { defineEntity, MikroORM, p } from '@mikro-orm/sql'
+import { NitroSQLiteDriver } from 'react-native-nitro-sqlite-mikro-orm'
+
+const Note = defineEntity({
+  name: 'Note',
+  tableName: 'notes',
+  properties: {
+    id: p.integer().primary(),
+    title: p.string(),
+  },
+})
+
+const orm = new MikroORM({
+  driver: NitroSQLiteDriver,
+  dbName: 'notes.sqlite',
+  entities: [Note],
+})
+
+try {
+  await orm.schema.update()
+  const writer = orm.em.fork()
+  const note = writer.create(Note, { title: 'Packing list' })
+  await writer.flush()
+  const saved = await orm.em.fork().findOneOrFail(Note, note.id)
+  console.log(saved.title)
+} finally {
+  await orm.close()
+}
+```
+
+See the [MikroORM guide](/docs/integrations/orms/mikro-orm) for entity discovery, transactions, and paging.
+
+</TabsContent>
+
+<TabsContent forceMount value="kysely" id="use-kysely">
+
+```ts
+import { Kysely, type Generated } from 'kysely'
+import { createNitroSQLiteDialect } from 'react-native-nitro-sqlite-kysely'
+
+interface Database {
+  notes: { id: Generated<number>; title: string }
+}
+
+const db = new Kysely<Database>({
+  dialect: createNitroSQLiteDialect({ name: 'notes.sqlite' }),
+})
+
+try {
+  await db.schema.createTable('notes').ifNotExists()
+    .addColumn('id', 'integer', (column) => column.primaryKey())
+    .addColumn('title', 'text', (column) => column.notNull())
+    .execute()
+  const { id } = await db.insertInto('notes').values({ title: 'Packing list' })
+    .returning('id').executeTakeFirstOrThrow()
+  const saved = await db.selectFrom('notes').select('title')
+    .where('id', '=', id).executeTakeFirstOrThrow()
+  console.log(saved.title)
+} finally {
+  await db.destroy()
+}
+```
+
+See the [Kysely guide](/docs/integrations/orms/kysely) for connection lifetime, migrations, transactions, and binary values.
+
+</TabsContent>
+
+</OrmTabs>
+
+</OrmExamples>

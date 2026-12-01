@@ -15,6 +15,6 @@ Pod::Spec.new do |s|
   s.platforms    = {
     :ios => "16.0",
     :visionos => "1.0",
-    :osx => "10.13",
+    :osx => "10.15",
   }
 end

@@ -1,7 +1,7 @@
 const path = require('path')
 const libraryPackage = require('../packages/react-native-nitro-sqlite/package.json')
 
-function createExampleBabelConfig(projectRoot) {
+function createExampleBabelConfig(projectRoot, { buffer } = {}) {
   const sourceDirectory = path.join(projectRoot, 'src')
   const testsDirectory = path.join(projectRoot, 'tests')
   const aliases = {
@@ -10,7 +10,7 @@ function createExampleBabelConfig(projectRoot) {
       '../packages/react-native-nitro-sqlite/src/index',
     ),
     'stream': 'readable-stream',
-    'react-native-sqlite-storage': libraryPackage.name,
+    'react-native-sqlite-storage': 'react-native-nitro-sqlite-typeorm',
     '^@nitro-sqlite/(.+)': path.join(
       __dirname,
       '../packages/react-native-nitro-sqlite/src/\\1',
@@ -18,6 +18,8 @@ function createExampleBabelConfig(projectRoot) {
     '^@/(.+)': `${sourceDirectory}/\\1`,
     '^@tests/(.+)': `${testsDirectory}/\\1`,
   }
+
+  if (buffer) aliases.buffer = buffer
 
   return {
     presets: ['module:@react-native/babel-preset'],
@@ -32,6 +34,7 @@ function createExampleBabelConfig(projectRoot) {
       ],
       'babel-plugin-transform-typescript-metadata',
       ['@babel/plugin-proposal-decorators', { legacy: true }],
+      ['inline-import', { extensions: ['.sql'] }],
     ],
   }
 }

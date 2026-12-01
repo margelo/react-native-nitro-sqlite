@@ -15,7 +15,7 @@ export default function registerQueryResultUnitTests() {
         const bytes = [0, 34, 92, 127, 128, 255]
         const result = await execute(
           `SELECT ? AS text, ? AS payload, zeroblob(0) AS empty,
-            ? AS tiny, ? AS huge, ? AS precise, ? AS negative_zero,
+            ? AS tiny, ? AS huge, ? AS precise, ? AS small_fraction, ? AS negative_zero,
             ? AS positive_infinity, ? AS negative_infinity, ? AS missing`,
           [
             text,
@@ -23,6 +23,7 @@ export default function registerQueryResultUnitTests() {
             Number.MIN_VALUE,
             Number.MAX_VALUE,
             1.0000000000000002,
+            -3.1656550389409077e-137,
             -0,
             Infinity,
             -Infinity,
@@ -45,6 +46,7 @@ export default function registerQueryResultUnitTests() {
         expect(row.tiny).toBe(Number.MIN_VALUE)
         expect(row.huge).toBe(Number.MAX_VALUE)
         expect(row.precise).toBe(1.0000000000000002)
+        expect(row.small_fraction).toBe(-3.1656550389409077e-137)
         expect(row.negative_zero).toBe(0)
         expect(row.positive_infinity).toBe(Infinity)
         expect(row.negative_infinity).toBe(-Infinity)

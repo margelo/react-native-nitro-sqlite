@@ -10,7 +10,7 @@ See [Configuration](/docs/configuration) for shared `package.json` settings.
 
 ## Database location
 
-Databases use the app's internal `filesDir`. See [file locations](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases) for the `location` option and prepopulated databases.
+By default, Nitro SQLite opens databases in the app's internal `filesDir`, including existing databases after an app upgrade. When SQLite stores temporary tables on disk, it uses the app's cache directory. See [file locations](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases) for the `location` option and prepopulated databases.
 
 ## Commit I/O
 
@@ -34,7 +34,7 @@ Use `nitroSqliteFlags` in `android/gradle.properties` for additional SQLite feat
 nitroSqliteFlags="-DSQLITE_ENABLE_FTS5=1"
 ```
 
-Custom definitions take precedence over `package.json` defaults. To disable batch atomic writes, use `enableBatchAtomicWrite: false` and remove custom `SQLITE_ENABLE_BATCH_ATOMIC_WRITE` definitions; setting that flag to `0` still enables it.
+Separate several definitions with spaces, for example `nitroSqliteFlags="-DSQLITE_ENABLE_FTS5=1 -DSQLITE_ENABLE_MATH_FUNCTIONS=1"`. Custom definitions take precedence over `package.json` defaults. To disable batch atomic writes, use `enableBatchAtomicWrite: false` and remove custom `SQLITE_ENABLE_BATCH_ATOMIC_WRITE` definitions; setting that flag to `0` still enables it.
 
 Android flushes data with `fdatasync()`. To use `fsync()`, add `-DHAVE_FDATASYNC=0`. Rebuild after changing flags.
 

@@ -40,6 +40,7 @@ export interface TypeOrmConnection {
 /** Adapter for TypeORM's React Native driver. Application code should use `open()`.
  * `openDatabase` reports success or failure through callbacks and returns the
  * connection on success, or `null` when opening fails.
+ * @deprecated Import this adapter from `react-native-nitro-sqlite-typeorm` instead.
  */
 export const typeORMDriver = {
   /** Open a database for TypeORM.

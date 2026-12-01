@@ -14,6 +14,9 @@ struct sqlite3_stmt;
 
 namespace margelo::nitro::rnnitrosqlite {
 
+/** Copy a SQLite column value before its statement advances. */
+SQLiteValue readSQLiteResultColumn(sqlite3_stmt* statement, int columnIndex);
+
 using SQLiteQueryResultRow = std::vector<SQLiteValue>;
 
 struct SQLiteQueryResultPatch {

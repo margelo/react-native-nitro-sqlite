@@ -1,11 +1,17 @@
-import { queueOperationAsync, throwIfDatabaseIsNotOpen } from '../DatabaseQueue'
+import { queueOperationAsync } from '../DatabaseQueue'
 import type {
   Transaction,
   SQLiteQueryParams,
   QueryResult,
   QueryResultRow,
 } from '../types'
-import { executeAsyncNative, executeNative } from './execute'
+import {
+  executeAsyncNative,
+  executeNative,
+  executeRawAsyncNative,
+  executeRawNative,
+} from './execute'
+import type { NativeRawQueryResult } from '../specs/NativeQueryResult'
 import SQLiteError from '../SQLiteError'
 import type { DatabaseQueueKey } from '../DatabaseQueue'
 
@@ -13,6 +19,8 @@ import type { DatabaseQueueKey } from '../DatabaseQueue'
  * Use only the supplied `tx` for work on this database inside the callback.
  * A successful callback commits unless it explicitly committed or rolled back;
  * a thrown error rolls back unless the transaction was already finalized.
+ * Statements reject before execution if SQLite has implicitly ended the transaction.
+ * A caught ABORT constraint error leaves the transaction usable.
  * Failed commits trigger rollback and rejection unless the callback explicitly rolls back.
  * If rollback also fails, the error cause is an AggregateError with both failures.
  * @param dbName Name of the open database.
@@ -22,14 +30,12 @@ import type { DatabaseQueueKey } from '../DatabaseQueue'
  * @returns The callback's result after the transaction finishes.
  * @throws SQLiteError if BEGIN, the callback, COMMIT, or ROLLBACK fails.
  */
-export const transaction = async <Result = void>(
+export const transaction = <Result = void>(
   dbName: string,
   transactionCallback: (tx: Transaction) => Promise<Result>,
   isExclusive = false,
   queueKey: DatabaseQueueKey = dbName,
-) => {
-  throwIfDatabaseIsNotOpen(queueKey)
-
+): Promise<Result> => {
   const state: { current: TransactionState } = {
     current: { kind: 'notStarted' },
   }
@@ -44,29 +50,25 @@ export const transaction = async <Result = void>(
     }
   }
 
-  const executeOnTransaction = <Row extends QueryResultRow = never>(
-    query: string,
-    params?: SQLiteQueryParams,
-  ): QueryResult<Row> => {
+  const throwIfNotActive = () => {
     if (state.current.kind !== 'active') {
       throw new SQLiteError(
         `Cannot execute query on finalized transaction: ${dbName}`,
       )
     }
-    throwIfAsyncPending()
-    return executeNative(dbName, query, params)
   }
 
-  const executeAsyncOnTransaction = <Row extends QueryResultRow = never>(
-    query: string,
-    params?: SQLiteQueryParams,
-  ): Promise<QueryResult<Row>> => {
-    if (state.current.kind !== 'active') {
-      throw new SQLiteError(
-        `Cannot execute query on finalized transaction: ${dbName}`,
-      )
-    }
-    const pending = executeAsyncNative<Row>(dbName, query, params)
+  const runOnTransaction = <Value>(run: () => Value): Value => {
+    throwIfNotActive()
+    throwIfAsyncPending()
+    return run()
+  }
+
+  const runAsyncOnTransaction = <Value>(
+    run: () => Promise<Value>,
+  ): Promise<Value> => {
+    throwIfNotActive()
+    const pending = run()
     pendingAsyncStatements.add(pending)
     pending.then(
       () => pendingAsyncStatements.delete(pending),
@@ -74,6 +76,34 @@ export const transaction = async <Result = void>(
     )
     return pending
   }
+
+  const executeOnTransaction = <Row extends QueryResultRow = never>(
+    query: string,
+    params?: SQLiteQueryParams,
+  ): QueryResult<Row> =>
+    runOnTransaction(() => executeNative<Row>(dbName, query, params, true))
+
+  const executeAsyncOnTransaction = <Row extends QueryResultRow = never>(
+    query: string,
+    params?: SQLiteQueryParams,
+  ): Promise<QueryResult<Row>> =>
+    runAsyncOnTransaction(() =>
+      executeAsyncNative<Row>(dbName, query, params, true),
+    )
+
+  const executeRawOnTransaction = (
+    query: string,
+    params?: SQLiteQueryParams,
+  ): NativeRawQueryResult =>
+    runOnTransaction(() => executeRawNative(dbName, query, params, true))
+
+  const executeRawAsyncOnTransaction = (
+    query: string,
+    params?: SQLiteQueryParams,
+  ): Promise<NativeRawQueryResult> =>
+    runAsyncOnTransaction(() =>
+      executeRawAsyncNative(dbName, query, params, true),
+    )
 
   const commit = () => {
     if (state.current.kind !== 'active') {
@@ -117,12 +147,20 @@ export const transaction = async <Result = void>(
     }
   }
 
-  return await queueOperationAsync(queueKey, async () => {
+  // Only the callback below needs `async`; wrapping the queue too would add promise layers.
+  // The queue rejects when the database is not open.
+  return queueOperationAsync(queueKey, async () => {
     try {
-      await executeAsyncNative(
-        dbName,
-        isExclusive ? 'BEGIN EXCLUSIVE TRANSACTION' : 'BEGIN TRANSACTION',
-      )
+      if (isExclusive) {
+        // BEGIN EXCLUSIVE can wait for other connections' locks, so it stays off the JS thread.
+        await executeAsyncNative(dbName, 'BEGIN EXCLUSIVE TRANSACTION')
+      } else {
+        // A deferred BEGIN takes no lock and returns at once, so it runs synchronously
+        // like COMMIT instead of making a round trip to the native worker thread.
+        executeNative(dbName, 'BEGIN TRANSACTION')
+        // The callback still starts after transaction() returns, as it did with an async BEGIN.
+        await Promise.resolve()
+      }
 
       state.current = { kind: 'active' }
 
@@ -130,6 +168,8 @@ export const transaction = async <Result = void>(
         commit,
         execute: executeOnTransaction,
         executeAsync: executeAsyncOnTransaction,
+        executeRaw: executeRawOnTransaction,
+        executeRawAsync: executeRawAsyncOnTransaction,
         rollback,
       })
 

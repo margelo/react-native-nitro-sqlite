@@ -6,7 +6,15 @@ import { closeDatabaseQueue, isDatabaseOpen } from '../DatabaseQueue'
 import { typeORMDriver } from '../typeORM'
 import { nativeResult } from './testUtils'
 
+const { typeORMDriver: dedicatedDriver } = jest.requireActual<{
+  typeORMDriver: typeof typeORMDriver
+}>('react-native-nitro-sqlite-typeorm')
+
 const dbName = 'typeorm-test'
+
+it('shares the adapter object across the legacy and dedicated entry points', () => {
+  expect(dedicatedDriver).toBe(typeORMDriver)
+})
 
 beforeEach(() => {
   jest.clearAllMocks()
@@ -20,13 +28,16 @@ afterEach(() => {
   if (isDatabaseOpen(dbName)) closeDatabaseQueue(dbName)
 })
 
-describe('typeORMDriver', () => {
+describe.each([
+  ['legacy', typeORMDriver],
+  ['dedicated', dedicatedDriver],
+])('%s typeORMDriver', (_entryPoint, driver) => {
   it('forwards a top-level encryption key from TypeORM', async () => {
     const dataSource = new DataSource({
       type: 'react-native',
       database: dbName,
       location: '.',
-      driver: typeORMDriver,
+      driver,
       encryptionKey: 'secret',
       entities: [],
     })
@@ -42,7 +53,7 @@ describe('typeORMDriver', () => {
   })
 
   it('passes an encryption key through the TypeORM adapter', () => {
-    const connection = typeORMDriver.openDatabase(
+    const connection = driver.openDatabase(
       { name: dbName, encryptionKey: 'secret' },
       jest.fn(),
       jest.fn(),
@@ -59,11 +70,7 @@ describe('typeORMDriver', () => {
   it('opens a connection and forwards successful query, transaction, attachment, and close callbacks', async () => {
     const opened = jest.fn()
     const failed = jest.fn()
-    const connection = typeORMDriver.openDatabase(
-      { name: dbName },
-      opened,
-      failed,
-    )
+    const connection = driver.openDatabase({ name: dbName }, opened, failed)
     if (!connection) throw new Error('expected an open connection')
 
     const querySucceeded = jest.fn()
@@ -108,7 +115,7 @@ describe('typeORMDriver', () => {
   })
 
   it('forwards query and close errors to their failure callbacks', async () => {
-    const connection = typeORMDriver.openDatabase(
+    const connection = driver.openDatabase(
       { name: dbName },
       jest.fn(),
       jest.fn(),
@@ -122,7 +129,7 @@ describe('typeORMDriver', () => {
     await connection.executeSql('INVALID', undefined, jest.fn(), queryFailed)
     expect(queryFailed).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: 'NitroSQLiteError',
+        name: 'SQLiteError',
         message: 'query failed',
       }),
     )
@@ -134,7 +141,7 @@ describe('typeORMDriver', () => {
     connection.close(jest.fn(), closeFailed)
     expect(closeFailed).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: 'NitroSQLiteError',
+        name: 'SQLiteError',
         message: 'close failed',
       }),
     )
@@ -149,13 +156,11 @@ describe('typeORMDriver', () => {
     const opened = jest.fn()
     const failed = jest.fn()
 
-    expect(
-      typeORMDriver.openDatabase({ name: dbName }, opened, failed),
-    ).toBeNull()
+    expect(driver.openDatabase({ name: dbName }, opened, failed)).toBeNull()
     expect(opened).not.toHaveBeenCalled()
     expect(failed).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: 'NitroSQLiteError',
+        name: 'SQLiteError',
         message: 'open failed',
       }),
     )
