@@ -89,6 +89,18 @@ int main() {
   expectEqual("compact inherited names", describeRows(repeatRow(inherited, 257), SQLiteExecutionMode::Synchronous),
               repeatJSON(inheritedRow, 257));
 
+  const std::pair<std::string, std::string> inheritedValues[] = {
+      {"42", R"([true,[["__proto__",true,true,true,"number",42]]])"},
+      {"'text'", R"([true,[["__proto__",true,true,true,"string","text"]]])"},
+      {"NULL", R"([true,[["__proto__",true,true,true,"object",null]]])"},
+  };
+  for (const auto mode : {SQLiteExecutionMode::Synchronous, SQLiteExecutionMode::Asynchronous}) {
+    for (const auto& [value, expectedRow] : inheritedValues) {
+      expectEqual("inherited scalar and null values", describeRows(repeatRow(value + " AS __proto__", 257), mode),
+                  repeatJSON(expectedRow, 257));
+    }
+  }
+
   // A malformed alias disables JSON, so every row of this batch converts directly.
   const std::string malformed = "1 AS \"b\xff\", X'03' AS __proto__";
   const auto malformedRows = describeRows(repeatRow(malformed, 20));

@@ -4,6 +4,7 @@ import type { ColumnType, SQLiteValue } from '../types'
 /** Result rows keyed by column name, decoded through Nitro's `AnyJSON` converter.
  * BLOBs remain `ArrayBuffer` values, and non-finite numbers retain their numeric values.
  * Duplicate column names use the last column's value.
+ * Column names, including `__proto__`, are own enumerable data properties.
  */
 export type NativeQueryRows = CustomType<
   Record<string, SQLiteValue>[],
