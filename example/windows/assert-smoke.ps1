@@ -23,11 +23,12 @@ do {
             [System.Windows.Automation.AutomationElement]::ProcessIdProperty,
             [int]$process.Id
         )
-        $targetCondition = [System.Windows.Automation.AndCondition]::new($condition, $processCondition)
-        $result = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
-            [System.Windows.Automation.TreeScope]::Descendants, $targetCondition
+        $windows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+            [System.Windows.Automation.TreeScope]::Children, $processCondition
         )
-        if ($result) {
+        foreach ($window in $windows) {
+            $result = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if (!$result) { continue }
             $nextStatus = $result.Current.Name
             if ($nextStatus -ne $status) { Write-Output "Smoke status: $nextStatus" }
             $status = $nextStatus
@@ -46,11 +47,17 @@ foreach ($process in @(Get-Process -Name NitroSQLiteWindowsSmoke -ErrorAction Si
     $processCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$process.Id
     )
-    $elements = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
-        [System.Windows.Automation.TreeScope]::Descendants, $processCondition
+    $windows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [System.Windows.Automation.TreeScope]::Children, $processCondition
     )
-    $elements | ForEach-Object {
-        Write-Output "id=$($_.Current.AutomationId), name=$($_.Current.Name), control=$($_.Current.ControlType.ProgrammaticName)"
+    foreach ($window in $windows) {
+        $elements = $window.FindAll(
+            [System.Windows.Automation.TreeScope]::Subtree,
+            [System.Windows.Automation.Condition]::TrueCondition
+        )
+        $elements | ForEach-Object {
+            Write-Output "id=$($_.Current.AutomationId), name=$($_.Current.Name), control=$($_.Current.ControlType.ProgrammaticName)"
+        }
     }
 }
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $startedAt } -ErrorAction SilentlyContinue |
