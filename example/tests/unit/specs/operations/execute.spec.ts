@@ -442,6 +442,24 @@ export default function registerExecuteUnitTests() {
         expectColumnMetadata(testDb.execute(metadataQuery).metadata)
       })
 
+      it('keeps the first declaration when long column aliases repeat', () => {
+        testDb.execute('DROP TABLE IF EXISTS ColumnMetadata')
+        const setup = testDb.execute(
+          'CREATE TABLE ColumnMetadata (first_value TEXT, second_value INTEGER)',
+        )
+        expect(setup.metadata).toBe(undefined)
+
+        const alias = 'long_duplicate_result_column_alias'
+        const result = testDb.execute(
+          `SELECT first_value AS ${alias}, second_value AS ${alias} FROM ColumnMetadata WHERE 0`,
+        )
+
+        expect(result.results).toEqual([])
+        expect(result.metadata).toEqual({
+          [alias]: { name: alias, type: 3, index: 0 },
+        })
+      })
+
       it('maps declared column types for executeAsync', async () => {
         await testDb.executeAsync('DROP TABLE IF EXISTS ColumnMetadata')
         await testDb.executeAsync(
