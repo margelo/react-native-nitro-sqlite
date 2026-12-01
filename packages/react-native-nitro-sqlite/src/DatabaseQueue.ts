@@ -54,16 +54,16 @@ export function isDatabaseOpen(dbName: DatabaseQueueKey) {
 }
 
 export function throwIfDatabaseIsNotOpen(dbName: DatabaseQueueKey) {
-  if (!isDatabaseOpen(dbName))
-    throw new NitroSQLiteError(
-      `Database ${String(dbName)} is not open. There is no connection to the database.`,
-    )
+  getDatabaseQueue(dbName)
 }
 
 export function getDatabaseQueue(dbName: DatabaseQueueKey) {
-  throwIfDatabaseIsNotOpen(dbName)
+  const queue = databaseQueues.get(dbName)
+  if (queue === undefined)
+    throw new NitroSQLiteError(
+      `Database ${String(dbName)} is not open. There is no connection to the database.`,
+    )
 
-  const queue = databaseQueues.get(dbName)!
   return queue
 }
 
@@ -231,6 +231,6 @@ export function startOperationSync<Result>(
     return callback()
   } finally {
     databaseQueue.inProgress = false
-    startNextOperations(databaseQueue)
+    if (databaseQueue.queue.length > 0) startNextOperations(databaseQueue)
   }
 }
