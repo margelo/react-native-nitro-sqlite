@@ -29,22 +29,29 @@ test('publishing validates all packages and publishers before publishing in depe
     const preflight = result.calls.slice(0, publish)
     assert.ok(preflight.includes(`bun:${name}:run typecheck`))
     assert.ok(preflight.includes(`bun:${name}:run lint`))
+    assert.ok(preflight.includes(`bun:${name}:run prepublishOnly`))
     assert.ok(preflight.includes(`trusted:${name}`))
   }
-  assert.ok(
-    result.calls
-      .slice(0, publish)
-      .includes('bun:react-native-nitro-sqlite:run build'),
-  )
   assert.deepEqual(
     result.calls.filter((line) => line.startsWith('npm:')),
     [
-      'npm:react-native-nitro-sqlite:publish --access public --provenance --tag latest --workspaces=false',
-      'npm:react-native-nitro-sqlite-vec:publish --access public --provenance --tag latest --workspaces=false',
-      'npm:react-native-nitro-sqlite-drizzle:publish --access public --provenance --tag latest --workspaces=false',
-      'npm:react-native-nitro-sqlite-mikro-orm:publish --access public --provenance --tag latest --workspaces=false',
-      'npm:react-native-nitro-sqlite-typeorm:publish --access public --provenance --tag latest --workspaces=false',
+      'npm:react-native-nitro-sqlite:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
+      'npm:react-native-nitro-sqlite-vec:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
+      'npm:react-native-nitro-sqlite-drizzle:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
+      'npm:react-native-nitro-sqlite-mikro-orm:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
+      'npm:react-native-nitro-sqlite-typeorm:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
     ],
+  )
+})
+
+test('a failed TypeORM prepublish build prevents every npm upload', () => {
+  const name = 'react-native-nitro-sqlite-typeorm'
+  const result = runPublication({ PUBLISH_TEST_FAIL_BUILD: name })
+  assert.notEqual(result.status, 0)
+  assert.ok(result.calls.includes(`bun:${name}:run prepublishOnly`))
+  assert.equal(
+    result.calls.some((line) => line.startsWith('npm:')),
+    false,
   )
 })
 
@@ -207,6 +214,9 @@ function runPublication(extraEnv: Record<string, string> = {}) {
           'if [ "' +
             command +
             '" = "bun" ] && [ "$(basename "$PWD")" = "$PUBLISH_TEST_FAIL_VALIDATION" ] && [ "$*" = "run typecheck" ]; then exit 1; fi',
+          'if [ "' +
+            command +
+            '" = "bun" ] && [ "$(basename "$PWD")" = "$PUBLISH_TEST_FAIL_BUILD" ] && [ "$*" = "run prepublishOnly" ]; then exit 1; fi',
           'if [ "' +
             command +
             '" = "npm" ] && [ "$(basename "$PWD")" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_STAGED" ]; then echo "npm error 409 Conflict - Cannot publish over previously staged version \\"1.0.0\\"." >&2; exit 1; fi',
