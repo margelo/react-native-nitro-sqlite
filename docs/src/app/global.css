@@ -35,6 +35,21 @@
   --color-fd-primary: #5ee9b5;
 }
 
+/* Reserve the tallest installation panel so switching libraries keeps Usage in place. */
+.orm-install-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.orm-install-panels > [role='tabpanel'] {
+  grid-area: 1 / 1;
+}
+
+.orm-install-panels > [role='tabpanel'][data-state='inactive'] {
+  display: block;
+  visibility: hidden;
+}
+
 .margelo-callout {
   margin-top: 1.5rem;
   padding: 1rem;

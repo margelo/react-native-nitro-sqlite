@@ -47,7 +47,9 @@ export function OrmTabs({
           </TabsTrigger>
         ))}
       </TabsList>
-      {children}
+      {section === 'install' ? (
+        <div className="orm-install-panels">{children}</div>
+      ) : children}
     </Tabs>
   )
 }
