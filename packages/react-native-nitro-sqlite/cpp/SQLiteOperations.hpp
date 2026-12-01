@@ -25,8 +25,10 @@ class SQLitePreparedStatement {
 public:
   ~SQLitePreparedStatement();
 
-  /** Reset and execute with new bindings. Throws after finalization or connection closure. */
-  NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params);
+  /** Reset and execute with new bindings. The execution mode selects storage for large results.
+   * Throws after finalization or connection closure.
+   */
+  NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode);
   /** Reset and execute with new bindings, returning rows as arrays of column values. */
   NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryParams>& params);
   /** Release the native statement. Repeated calls are safe. */
@@ -64,11 +66,12 @@ void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& al
 /** Execute one statement. With @p onRows, full batches of rows go to it as they are read and the
  * returned result holds only the rows after the last batch. Its rowBatchCount reports how many
  * batches were sent; JavaScript delivery may still be pending when this function returns.
+ * @param mode Select storage for large results based on the thread executing the query.
  * @param requireTransaction Check that SQLite is not in autocommit mode under the execution lock.
  */
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
-                                const std::optional<SQLiteQueryParams>& params, const SQLiteRowBatchHandler& onRows = nullptr,
-                                bool requireTransaction = false);
+                                const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode,
+                                const SQLiteRowBatchHandler& onRows = nullptr, bool requireTransaction = false);
 
 /** Execute one statement, returning rows as arrays of column values.
  * @param requireTransaction Reject under the execution lock if SQLite has ended the transaction.
