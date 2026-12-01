@@ -82,6 +82,10 @@ export function validateReleaseVersions(version: string): void {
       ['version', 'devDependencies.react-native-nitro-sqlite'],
     ],
     [
+      'packages/react-native-nitro-sqlite-typeorm/package.json',
+      ['version', 'devDependencies.react-native-nitro-sqlite'],
+    ],
+    [
       'example/package.json',
       [
         'version',
@@ -89,7 +93,12 @@ export function validateReleaseVersions(version: string): void {
         'dependencies.react-native-nitro-sqlite-vec',
         'dependencies.react-native-nitro-sqlite-drizzle',
         'dependencies.react-native-nitro-sqlite-mikro-orm',
+        'dependencies.react-native-nitro-sqlite-typeorm',
       ],
+    ],
+    [
+      'example/macos/package.json',
+      ['dependencies.react-native-nitro-sqlite-typeorm'],
     ],
   ] satisfies [string, string[]][]) {
     const manifest: unknown = JSON.parse(readFileSync(path, 'utf8'))
