@@ -74,6 +74,8 @@ jobs:
     if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.tag != '') }}
     permissions:
       contents: read
+      # CI's push-only failure report requests it. It never runs here, because release runs are full.
+      pull-requests: write
     uses: ./.github/workflows/ci.yml
     with:
       full: true
