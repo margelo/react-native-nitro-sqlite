@@ -13,7 +13,7 @@
 #include <variant>
 #include <optional>
 #include <vector>
-#include <NitroModules/Promise.hpp>
+#include "SQLiteAsyncResult.hpp"
 #include <RNNitroSQLite/NativeRawQueryResult.hpp>
 
 

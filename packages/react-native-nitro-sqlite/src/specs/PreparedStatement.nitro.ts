@@ -1,5 +1,6 @@
 import { Android, iOS, type HybridObject } from 'react-native-nitro-modules'
 import type { SQLiteQueryParams } from '../types'
+import type { AsyncQueryResult, AsyncRawQueryResult } from './AsyncResult'
 import type {
   NativeQueryResult,
   NativeRawQueryResult,
@@ -38,7 +39,7 @@ export declare class PreparedStatement extends HybridObject {
    * @param params Values bound to positional placeholders.
    * @returns A promise of the native query result.
    */
-  executeAsync(params?: SQLiteQueryParams): Promise<NativeQueryResult>
+  executeAsync(params?: SQLiteQueryParams): AsyncQueryResult
   /** Execute on the calling thread like `execute`, returning rows as arrays of column values.
    * @param params Values bound to positional placeholders.
    * @returns Column names, rows as value arrays, affected row count, and insert ID.
@@ -48,7 +49,7 @@ export declare class PreparedStatement extends HybridObject {
    * @param params Values bound to positional placeholders.
    * @returns A promise of the native raw query result.
    */
-  executeRawAsync(params?: SQLiteQueryParams): Promise<NativeRawQueryResult>
+  executeRawAsync(params?: SQLiteQueryParams): AsyncRawQueryResult
   /** Release the native statement. Repeated calls are safe. */
   finalize(): void
 }

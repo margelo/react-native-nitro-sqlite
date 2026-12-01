@@ -3,6 +3,7 @@
 #ifdef SQLITE_ENABLE_SEE
 #define SQLITE_HAS_CODEC 1
 #endif
+#include "SQLiteCompletionQueue.hpp"
 #include "SQLiteStatementCache.hpp"
 #include "sqlite/sqlite3.h"
 #include <atomic>
@@ -81,6 +82,8 @@ struct SQLiteConnection final {
   const std::string name;
   const std::filesystem::path physicalPath;
   const bool readOnly;
+  /** Shared by async calls and callbacks. Pending dispatcher jobs can outlive the connection. */
+  const std::shared_ptr<SQLiteCompletionQueue> completionQueue = std::make_shared<SQLiteCompletionQueue>();
   sqlite3* database;
   std::recursive_mutex mutex;
   /** Reusable statements for repeated SQL. Guarded by mutex and cleared on close. */

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../SQLiteCompletionQueue.hpp"
 #include "../SQLiteLogs.hpp"
 #include "../SQLiteQueryResults.hpp"
 #include <NitroModules/Callback.hpp>
@@ -24,8 +25,9 @@ using RowBatchHandler = Callback<void(double, SQLiteQueryResults)>;
  */
 class RowBatchSender final : public std::enable_shared_from_this<RowBatchSender> {
 public:
-  RowBatchSender(RowBatchHandler handler, double rowBatchId, std::chrono::steady_clock::time_point submittedAt)
-      : _handler(std::move(handler)), _rowBatchId(rowBatchId), _lastYield(submittedAt) {}
+  RowBatchSender(RowBatchHandler handler, double rowBatchId, std::chrono::steady_clock::time_point submittedAt,
+                 std::shared_ptr<SQLiteCompletionQueue> completionQueue)
+      : _handler(std::move(handler)), _rowBatchId(rowBatchId), _completionQueue(std::move(completionQueue)), _lastYield(submittedAt) {}
 
   void send(SQLiteQueryResults rows) {
     std::unique_lock lock(_mutex);
@@ -51,7 +53,7 @@ private:
   void post(SQLiteQueryResults rows, std::unique_lock<std::mutex> lock) {
     std::optional<Promise<void>> handled;
     try {
-      handled.emplace(_handler.callAsync(_rowBatchId, std::move(rows)));
+      handled.emplace(_completionQueue->postUnbatched([&] { return _handler.callAsync(_rowBatchId, std::move(rows)); }));
     } catch (const std::exception& error) {
       // The JS runtime is gone, so nothing can receive the rest of the rows.
       LOGE("Could not hand rows to JavaScript: %s", error.what());
@@ -101,6 +103,7 @@ private:
 
   RowBatchHandler _handler;
   double _rowBatchId;
+  std::shared_ptr<SQLiteCompletionQueue> _completionQueue;
   std::mutex _mutex;
   std::queue<SQLiteQueryResults> _waitingBatches;
   bool _isBatchInFlight = false;

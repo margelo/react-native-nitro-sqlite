@@ -1,7 +1,7 @@
 #pragma once
 
+#include "../SQLiteAsyncResult.hpp"
 #include "../SQLiteDatabaseConnections.hpp"
-#include <NitroModules/Promise.hpp>
 #include <exception>
 #include <memory>
 #include <optional>
@@ -13,7 +13,7 @@ namespace margelo::nitro::rnnitrosqlite {
  * Calls on one connection run in submission order, one at a time.
  */
 template <typename Result, typename Operation>
-Promise<Result> enqueueConnectionOperation(const SQLiteConnectionPtr& connection, Operation&& operation) {
+SQLiteAsyncResult<Result> enqueueConnectionOperation(const SQLiteConnectionPtr& connection, Operation&& operation) {
   auto promise = Promise<Result>::pending();
   try {
     connection->enqueueAsync([promise, operation = std::forward<Operation>(operation)]() mutable {
@@ -39,7 +39,7 @@ Promise<Result> enqueueConnectionOperation(const SQLiteConnectionPtr& connection
   } catch (...) {
     promise.reject(std::current_exception());
   }
-  return promise;
+  return {std::move(promise), connection->completionQueue};
 }
 
 } // namespace margelo::nitro::rnnitrosqlite

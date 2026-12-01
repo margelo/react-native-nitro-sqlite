@@ -353,29 +353,55 @@ export default function registerDatabaseQueueUnitTests() {
       }
     })
 
-    it('continues the native FIFO after a query fails', async () => {
+    it('settles mixed native results in call order around committed changes', async () => {
       const dbName = 'native-fifo-recovery'
       dropDatabaseIfExists(dbName)
       NitroSQLite.native.open(dbName)
 
       try {
-        const failed = NitroSQLite.native.executeAsync(
-          dbName,
-          'SELECT * FROM MissingTable',
-        )
-        const next = NitroSQLite.native.executeAsync(
-          dbName,
-          'SELECT 42 AS value',
-        )
+        const events: string[] = []
+        NitroSQLite.native.execute(dbName, 'CREATE TABLE Test (id INTEGER)')
+        NitroSQLite.native.setChangeHandler(dbName, () => {
+          events.push('change')
+        })
+        const before = NitroSQLite.native
+          .executeRawAsync(dbName, 'SELECT 1')
+          .then((result) => {
+            events.push('before')
+            return result
+          })
+        const failed = NitroSQLite.native
+          .executeAsync(dbName, 'SELECT * FROM MissingTable')
+          .catch((error: unknown) => {
+            events.push('failed')
+            return error
+          })
+        const write = NitroSQLite.native
+          .executeBatchAsync(dbName, [
+            { query: 'INSERT INTO Test VALUES (42)' },
+          ])
+          .then((result) => {
+            events.push('write')
+            return result
+          })
+        const next = NitroSQLite.native
+          .executeAsync(dbName, 'SELECT id FROM Test')
+          .then((result) => {
+            events.push('next')
+            return result
+          })
 
-        let queryError: unknown
-        try {
-          await failed
-        } catch (error) {
-          queryError = error
-        }
-        expect(queryError).toBeInstanceOf(Error)
-        expect((await next).results).toEqual([{ value: 42 }])
+        const [first, error, written, last] = await Promise.all([
+          before,
+          failed,
+          write,
+          next,
+        ] as const)
+        expect(first.rows).toEqual([[1]])
+        expect(error).toBeInstanceOf(Error)
+        expect(written.rowsAffected).toBe(1)
+        expect(last.results).toEqual([{ id: 42 }])
+        expect(events).toEqual(['before', 'failed', 'change', 'write', 'next'])
       } finally {
         NitroSQLite.native.close(dbName)
         dropDatabaseIfExists(dbName)
