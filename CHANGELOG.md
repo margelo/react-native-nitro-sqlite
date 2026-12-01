@@ -1,5 +1,52 @@
 # Changelog
 
+## [11.0.0-nitro-v1.2](https://github.com/margelo/react-native-nitro-sqlite/compare/v11.0.0-nitro-v1.1...v11.0.0-nitro-v1.2) (2026-12-01)
+
+
+### 💨 Performance Improvements
+
+* avoid allocating default sync queue options ([c73b543](https://github.com/margelo/react-native-nitro-sqlite/commit/c73b5437694ba11764dc254d9e9bb3facd70f27c))
+* cache query result property names per runtime ([2cce824](https://github.com/margelo/react-native-nitro-sqlite/commit/2cce8246ca9197356316f4a682849a35191562ee))
+* construct query column metadata in place ([77f9f09](https://github.com/margelo/react-native-nitro-sqlite/commit/77f9f0982fbe64e1361749847985805627e56bba))
+* convert large synchronous results from compact native blocks ([6f4028f](https://github.com/margelo/react-native-nitro-sqlite/commit/6f4028f9840a42c34cc91020eedcaafe80863405))
+* convert result metadata with one runtime data lookup ([1f7d9b8](https://github.com/margelo/react-native-nitro-sqlite/commit/1f7d9b8117909bc979c24ed7b115565ae23d008a))
+* convert small query results without parsing JSON ([2dd4322](https://github.com/margelo/react-native-nitro-sqlite/commit/2dd43222c748aea6fac2b66c154a992b4071e6f0))
+* defer RowBatchSender until the first full batch ([0e17b9e](https://github.com/margelo/react-native-nitro-sqlite/commit/0e17b9ee8844a595ed6ff3e39786b7843856ba00))
+* forward async connection operations by rvalue reference ([5f2e27a](https://github.com/margelo/react-native-nitro-sqlite/commit/5f2e27ac53c892a2b9127492bbdc32b5305b46dd))
+* integrate compact synchronous query results ([721d8a6](https://github.com/margelo/react-native-nitro-sqlite/commit/721d8a637b931a840ab62781a53d6698d8d8ceea))
+* integrate first row probe reuse ([9d613d6](https://github.com/margelo/react-native-nitro-sqlite/commit/9d613d6cb45960a4c09ea47e862e7e847a4afa68))
+* integrate in-place statement cache hits ([29f486b](https://github.com/margelo/react-native-nitro-sqlite/commit/29f486b0188c076cd4b4ac6812d5fc020339b786))
+* integrate moved raw async parameters ([ffb5f05](https://github.com/margelo/react-native-nitro-sqlite/commit/ffb5f0541fdc285ddede66ecfc0361f557c939ae))
+* integrate moved result column names ([d1ad503](https://github.com/margelo/react-native-nitro-sqlite/commit/d1ad503c34051fb8e809f9c392f3d8b3b1c194b4))
+* integrate optional sync queue options ([1e30c8b](https://github.com/margelo/react-native-nitro-sqlite/commit/1e30c8b2d3b4cd060c1d971f5a8b06e97e1c4645))
+* integrate runtime-owned result keys ([183e966](https://github.com/margelo/react-native-nitro-sqlite/commit/183e966fa9e34e5da5bc300f77b85d99dfe88d82))
+* **ios:** format fractional numbers with std::to_chars on iOS 16.3+ ([1de5a87](https://github.com/margelo/react-native-nitro-sqlite/commit/1de5a87dcfc57f018ebd8a185221bbcab1005a5a))
+* move column names into the final native result ([ed68ac0](https://github.com/margelo/react-native-nitro-sqlite/commit/ed68ac0173b6142c6ae2ababec064e3f2f3725b4))
+* move copied parameters into background operations ([fbeaa87](https://github.com/margelo/react-native-nitro-sqlite/commit/fbeaa879ef4893895a0e99396044df089457cb11))
+* move parameters into raw async operations ([ddb5d20](https://github.com/margelo/react-native-nitro-sqlite/commit/ddb5d20fde1ed1fe11a23177e726025e6161522d))
+* port the Nitro V1 result-encoding optimizations to the release lane ([#561](https://github.com/margelo/react-native-nitro-sqlite/issues/561)) ([8ddd52c](https://github.com/margelo/react-native-nitro-sqlite/commit/8ddd52c0cfa94671ac9603968d0fd2cabf3bc9fa))
+* reuse statement cache entries on hits ([706ac5f](https://github.com/margelo/react-native-nitro-sqlite/commit/706ac5ff3a056c92378cc46a39575d483bf8a964))
+* reuse statement cache entries on hits ([#562](https://github.com/margelo/react-native-nitro-sqlite/issues/562)) ([07e9fd2](https://github.com/margelo/react-native-nitro-sqlite/commit/07e9fd2b52bfc9a027c43d6555f04b756c4141f2))
+* reuse the inherited name probe as the first result row ([f7946de](https://github.com/margelo/react-native-nitro-sqlite/commit/f7946de7883fc4afec1ef52723a268e34614e5b3))
+* write whole-number REAL values as JSON integers ([ced7ecf](https://github.com/margelo/react-native-nitro-sqlite/commit/ced7ecf9427c655e650e577a23dcacf3f06f70c1))
+
+
+### 🐛 Bug Fixes
+
+* integrate own properties for inherited column names ([3097e24](https://github.com/margelo/react-native-nitro-sqlite/commit/3097e249512bb49126fa505d7284d7b72b804082))
+* keep inherited column names as own properties in direct rows ([8fca441](https://github.com/margelo/react-native-nitro-sqlite/commit/8fca4410b8f97895f201e1f7f942a99fcb99eeb5))
+* **mock:** keep __proto__ and other inherited column names as own row properties ([9d0a598](https://github.com/margelo/react-native-nitro-sqlite/commit/9d0a5984deab291c3c4d73f176f687094838e879))
+
+
+### 🔄 Code Refactoring
+
+* move hand-written result headers out of Nitrogen's include path ([c70d6bf](https://github.com/margelo/react-native-nitro-sqlite/commit/c70d6bf65a3ea80a6de6c9b365c508bfbf2c0f69))
+
+
+### 🏗️ Project configuration and build flow
+
+* integrate the Nitro V1.2 release candidate ([f607140](https://github.com/margelo/react-native-nitro-sqlite/commit/f60714048defad724c8c9640b7dcf17aef7d03cd))
+
 ## [11.0.0-nitro-v1.1](https://github.com/margelo/react-native-nitro-sqlite/compare/v11.0.0-nitro-v1.0...v11.0.0-nitro-v1.1) (2026-11-30)
 
 
