@@ -8,7 +8,7 @@ import type { NativeQueryResult } from '@nitro-sqlite/specs/NativeQueryResult'
 
 const QUERY_RESULT_SIZES = [60, 1_000, 10_000]
 // Asynchronous reads hand rows to JavaScript in batches of 256; cover the batch edges.
-const ASYNC_BATCH_EDGE_SIZES = [255, 256, 257, 512, 513]
+const ASYNC_BATCH_EDGE_SIZES = [0, 1, 255, 256, 257, 512, 513]
 const metadataQuery = `
   SELECT
     boolean_value,
@@ -68,6 +68,8 @@ function expectQueryResultRows(
   }
 
   expect(result.rows.item(size)).toBe(undefined)
+  if (size === 0) return
+
   expect(result.rows.item(0)?.id).toBe(1)
   expect(result.rows.item(size - 1)?.id).toBe(size)
   expect(result.rows.item(0)?.nullable).toBe(null)

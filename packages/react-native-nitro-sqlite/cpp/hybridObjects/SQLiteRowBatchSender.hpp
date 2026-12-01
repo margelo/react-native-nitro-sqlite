@@ -24,7 +24,8 @@ using RowBatchHandler = Callback<void(double, SQLiteQueryResults)>;
  */
 class RowBatchSender final : public std::enable_shared_from_this<RowBatchSender> {
 public:
-  RowBatchSender(RowBatchHandler handler, double rowBatchId) : _handler(std::move(handler)), _rowBatchId(rowBatchId) {}
+  RowBatchSender(RowBatchHandler handler, double rowBatchId, std::chrono::steady_clock::time_point submittedAt)
+      : _handler(std::move(handler)), _rowBatchId(rowBatchId), _lastYield(submittedAt) {}
 
   void send(SQLiteQueryResults rows) {
     std::unique_lock lock(_mutex);
@@ -105,7 +106,7 @@ private:
   bool _isBatchInFlight = false;
   bool _isCancelled = false;
   // Only the thread that handles the batch in flight touches this.
-  std::chrono::steady_clock::time_point _lastYield = std::chrono::steady_clock::now();
+  std::chrono::steady_clock::time_point _lastYield;
 };
 
 } // namespace margelo::nitro::rnnitrosqlite
