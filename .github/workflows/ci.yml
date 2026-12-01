@@ -51,6 +51,7 @@ jobs:
       android: ${{ steps.select.outputs.android }}
       android_configuration: ${{ steps.select.outputs.android_configuration }}
       ios: ${{ steps.select.outputs.ios }}
+      ios_linkage: ${{ steps.select.outputs.ios_linkage }}
       macos: ${{ steps.select.outputs.macos }}
       ios_pods: ${{ steps.pods.outputs.ios_pods }}
       macos_pods: ${{ steps.pods.outputs.macos_pods }}
@@ -231,6 +232,7 @@ jobs:
     uses: ./.github/workflows/test-harness-ios.yml
     with:
       full: ${{ inputs.full || github.event_name == 'schedule' }}
+      linkage: ${{ needs.checks.outputs.ios_linkage == 'true' }}
 
   macos:
     name: macOS
