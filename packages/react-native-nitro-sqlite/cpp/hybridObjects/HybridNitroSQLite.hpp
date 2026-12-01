@@ -14,7 +14,11 @@ namespace margelo::nitro::rnnitrosqlite {
  */
 class HybridNitroSQLite : public HybridNitroSQLiteSpec {
 public:
+#ifdef __ANDROID__
+  HybridNitroSQLite();
+#else
   HybridNitroSQLite() : HybridObject(TAG) {}
+#endif
 
 public:
   static std::string docPath;
@@ -24,6 +28,14 @@ public:
   static std::string migrationDocPath;
 
 private:
+#ifdef __ANDROID__
+  void loadHybridMethods() override;
+  /** Android's app-private files directory. Its presence tells a JS update the native root has initialized the paths. */
+  std::string getDatabaseDirectory() {
+    return docPath;
+  }
+#endif
+
   DatabaseConnections _connections;
   // Set and read on the JavaScript thread; queries copy the pointer for their worker.
   std::shared_ptr<const std::function<void(double, SQLiteQueryResults)>> _rowBatchHandler;
