@@ -3,6 +3,9 @@ name: Build and test iOS
 on:
   workflow_call:
     inputs:
+      ref:
+        type: string
+        default: ''
       full:
         type: boolean
         default: false
@@ -34,6 +37,8 @@ jobs:
       CHECK_LOCKFILE: ${{ inputs.lockfile && matrix.config.name == 'static_frameworks' && matrix.config.xcode == '26.5' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@v8
         with:
           name: ci-lockfiles

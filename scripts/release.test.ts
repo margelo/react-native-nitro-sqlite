@@ -517,3 +517,74 @@ function setVersion(version: string): void {
   const metadata = JSON.parse(readFileSync('package.json', 'utf8'))
   writeFileSync('package.json', JSON.stringify({ ...metadata, version }))
 }
+
+test('a release is tagged only after the full checks pass on its merge commit', () => {
+  const workflow = readRepositoryFile('.github/workflows/release.yml')
+  const preflight = workflowJob(workflow, 'preflight')
+  assert.match(preflight, /needs: \[release-please, merge\]/)
+  assert.match(preflight, /full: true/)
+  assert.match(
+    preflight,
+    /ref: \$\{\{ needs\.merge\.outputs\.sha \|\| needs\.release-please\.outputs\.sha \|\| inputs\.release_tag \}\}/,
+  )
+  const tag = workflowJob(workflow, 'tag')
+  assert.match(tag, /needs: \[preflight, release-please, merge\]/)
+  assert.match(tag, /needs\.preflight\.result == 'success'/)
+  assert.match(
+    tag,
+    /RELEASE_SHA: \$\{\{ needs\.merge\.outputs\.sha \|\| needs\.release-please\.outputs\.sha \}\}/,
+  )
+  const publish = workflowJob(workflow, 'publish')
+  assert.match(publish, /needs: \[preflight, tag\]/)
+  assert.match(publish, /needs\.preflight\.result == 'success'/)
+  assert.match(
+    publish,
+    /RELEASE_TAG: \$\{\{ needs\.tag\.outputs\.tag \|\| inputs\.release_tag \}\}/,
+  )
+  assert.match(workflowJob(workflow, 'prepare'), /needs: release-please\n/)
+})
+
+test('only the post-check tag job creates releases', () => {
+  for (const script of ['release-on-push.ts', 'merge-release.ts']) {
+    assert.doesNotMatch(
+      readRepositoryFile(`scripts/${script}`),
+      /createReleases/,
+      script,
+    )
+  }
+  assert.match(readRepositoryFile('scripts/tag-release.ts'), /createReleases/)
+})
+
+test('release checks build the requested commit on every platform', () => {
+  const ci = readRepositoryFile('.github/workflows/ci.yml')
+  for (const job of ['checks', 'expo-plugin', 'android', 'ios', 'macos']) {
+    assert.match(
+      workflowJob(ci, job),
+      /ref: \$\{\{ inputs\.ref \}\}/,
+      `ci.yml ${job}`,
+    )
+  }
+  for (const file of [
+    'test-harness-android.yml',
+    'test-harness-ios.yml',
+    'test-macos.yml',
+  ]) {
+    assert.match(
+      readRepositoryFile(`.github/workflows/${file}`),
+      /actions\/checkout@v\d+\n\s+with:\n\s+ref: \$\{\{ inputs\.ref \}\}/,
+      file,
+    )
+  }
+})
+
+function readRepositoryFile(path: string): string {
+  return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+}
+
+function workflowJob(workflow: string, name: string): string {
+  const job = workflow.match(
+    new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|$)`),
+  )?.[1]
+  assert.ok(job, `missing job ${name}`)
+  return job
+}

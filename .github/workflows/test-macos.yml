@@ -3,6 +3,9 @@ name: Build and test macOS
 on:
   workflow_call:
     inputs:
+      ref:
+        type: string
+        default: ''
       lockfile:
         type: boolean
         default: false
@@ -20,6 +23,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@v8
         with:
           name: ci-lockfiles

@@ -3,6 +3,9 @@ name: Build and test Android
 on:
   workflow_call:
     inputs:
+      ref:
+        type: string
+        default: ''
       full:
         type: boolean
         default: false
@@ -31,6 +34,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@v8
         with:
           name: ci-lockfiles
