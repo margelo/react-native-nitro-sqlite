@@ -1908,7 +1908,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNNitroSQLite (10.4.0):
+  - RNNitroSQLite (10.5.0):
     - hermes-engine
     - NitroModules
     - RCTRequired
@@ -1932,7 +1932,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNNitroSqliteVec (10.4.0):
+  - RNNitroSqliteVec (10.5.0):
     - RNNitroSQLite
   - RNScreens (4.30.0):
     - hermes-engine
@@ -2366,8 +2366,8 @@ SPEC CHECKSUMS:
   ReactCommon: b63ce798b898ed77c6cfdeb80b18080161f52ed5
   ReactNativeDependencies: a5164c3ebbe90d992022b5d9cbabbf770a6d7d05
   RNCClipboard: 27d5e530990704ebda46ddd789fb816fbca618f6
-  RNNitroSQLite: 7a58356c234754262dcac983afdd989634102ea2
-  RNNitroSqliteVec: 2becd25133c87e7d981d7618520b8ac0e1ad138a
+  RNNitroSQLite: c89f5add444de1e64548cdb6baa4e41a40645c0f
+  RNNitroSqliteVec: ed1c55104b7922ae9a838020b4c966e5ed78011e
   RNScreens: 96c6d636ee9b2b4c3f062db05eecc59217e7f7df
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
