@@ -71,7 +71,7 @@ jobs:
           CI_FULL: ${{ inputs.full || github.event_name == 'schedule' }}
       - name: Test CI routing
         run: |
-          node --test scripts/ci.test.ts
+          node --test scripts/ci.test.ts scripts/cancel-closed-pr-runs.test.cjs
           ruby scripts/ci-pod-lockfiles.test.rb
       - uses: oven-sh/setup-bun@v2
         if: steps.select.outputs.dependencies == 'true'
