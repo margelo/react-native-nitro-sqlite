@@ -34,8 +34,12 @@ The example assumes the tables and files already exist. SQLite can create the at
 
 Nitro SQLite binds the filename and schema alias as parameters, including Unicode characters and apostrophes. Aliases can contain spaces or quotes. Quote a schema name as an SQL identifier when using it in a query. Query values still belong in `?` parameters.
 
+Pass literal filenames. If older code doubled apostrophes to work around SQL interpolation, remove that escaping: `café's.sqlite` names a different file from `café''s.sqlite`.
+
 For compatibility, a complete alias enclosed in double quotes, single quotes, backticks, or square brackets is interpreted as the existing quoted name. For example, `db.attach('archive.sqlite', '"sales archive"')` and `db.attach('archive.sqlite', 'sales archive')` both attach the schema `sales archive`. Either form works with `detach()` too. Doubled quote characters inside a quoted name are decoded. Square brackets have no escape syntax.
 
 A full pair of quotes is ambiguous with a literal name that includes those quote characters. Legacy quoting takes precedence. To name a schema `"archive"` including its quote characters, pass the SQL-quoted alias `'"""archive"""'` to both `attach()` and `detach()`. Other raw aliases are preserved, including incomplete quoting. Aliases are never executed as SQL.
+
+Surrounding SQL whitespace is ignored for a single bare identifier too: `' archive '` resolves to `archive`. To retain that whitespace as part of the name, use the quoted alias `'" archive "'`. Names with internal spaces remain literal raw names.
 
 Only pass database names and locations you control. Path segments such as `..` are not validated. See [database lifecycle](/docs/guides/database-lifecycle) for the location convention and the generated [`Connection` reference](/api/react-native-nitro-sqlite/interfaces/Connection) for signatures.

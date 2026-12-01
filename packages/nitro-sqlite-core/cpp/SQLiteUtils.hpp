@@ -3,6 +3,10 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
+#ifndef _WIN32
+#include <cerrno>
+#include <sys/stat.h>
+#endif
 
 namespace margelo::nitro::nitrosqlite {
 
@@ -25,8 +29,18 @@ inline std::string pathToUtf8(const std::filesystem::path& path) {
 }
 
 inline std::string getWritableDatabasePath(const std::string& dbName, const std::string& directory) {
+#ifdef _WIN32
   std::error_code error;
   std::filesystem::create_directories(pathFromUtf8(directory), error);
+#else
+  // Keep the existing POSIX creation mode without changing the process-wide umask.
+  std::filesystem::path current;
+  for (const auto& component : pathFromUtf8(directory)) {
+    current /= component;
+    if (::mkdir(current.c_str(), 0755) != 0 && errno != EEXIST)
+      break;
+  }
+#endif
   // Let SQLite report an open error if it can't access the directory.
   return directory + "/" + dbName;
 }

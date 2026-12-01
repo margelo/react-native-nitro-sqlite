@@ -6,6 +6,9 @@
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 using namespace margelo::nitro::rnnitrosqlite;
 namespace fs = std::filesystem;
@@ -15,6 +18,28 @@ int main() {
       fs::temp_directory_path() / ("nitro-paths-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   DatabaseConnections connections;
   try {
+#ifndef _WIN32
+    for (mode_t mask : {mode_t(0), mode_t(0077)}) {
+      const auto directory = root / std::to_string(mask) / "nested";
+      const auto previous = umask(mask);
+      try {
+        getWritableDatabasePath("permissions.sqlite", pathToUtf8(directory));
+      } catch (...) {
+        umask(previous);
+        throw;
+      }
+      umask(previous);
+      for (const auto& created : {directory.parent_path(), directory}) {
+        const auto permissions = fs::status(created).permissions() & fs::perms::all;
+        if (permissions != static_cast<fs::perms>(0755 & ~mask))
+          throw std::runtime_error("created database directories must preserve the 0755 permission ceiling and umask");
+      }
+      fs::permissions(directory, fs::perms::owner_all);
+      getWritableDatabasePath("permissions.sqlite", pathToUtf8(directory));
+      if ((fs::status(directory).permissions() & fs::perms::all) != fs::perms::owner_all)
+        throw std::runtime_error("opening an existing directory must preserve its permissions");
+    }
+#endif
     const auto directory = root / pathFromUtf8("数据's files");
     const auto docPath = pathToUtf8(directory);
     const std::string attachedName = "café's.sqlite";
@@ -33,6 +58,11 @@ int main() {
     };
     const AliasCase aliases[] = {
         {"archive", "archive", "archive"},
+        {" \tarchive\r\n\f", "archive", "archive"},
+        {" \t数据_2$\r\n\f", "数据_2$", "数据_2$"},
+        {" x ", "x", "x"},
+        {R"(" archive ")", " archive ", R"(" archive ")"},
+        {" sales archive ", " sales archive ", " sales archive "},
         {"sales archive", "sales archive", R"("sales archive")"},
         {R"("sales archive")", "sales archive", "sales archive"},
         {R"("sales ""archive""")", "sales \"archive\"", R"("sales ""archive""")"},
@@ -58,6 +88,13 @@ int main() {
       if (!remaining.rows.data->rows.empty())
         throw std::runtime_error("detach left the alias attached");
     }
+    sqliteAttachDb(main, docPath, attachedName, "archive");
+    sqliteAttachDb(main, docPath, attachedName, " \tarchive\v");
+    sqliteDetachDb(main, " \tarchive\v");
+    const auto bareAlias = sqliteExecuteRaw(main, "SELECT name FROM pragma_database_list WHERE name = 'archive'", std::nullopt);
+    if (bareAlias.rows.data->rows.size() != 1)
+      throw std::runtime_error("detaching a raw vertical-tab alias must preserve the separate bare alias");
+    sqliteDetachDb(main, "archive");
     sqliteOpenDb(connections, attachedName, docPath, false, std::nullopt);
     const auto attached = connections.get(attachedName);
     auto result = sqliteExecuteRaw(attached, "SELECT value FROM item", std::nullopt);

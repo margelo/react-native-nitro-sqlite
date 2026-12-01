@@ -98,6 +98,7 @@ export declare class NitroSQLite extends HybridObject {
    * @param dbNameToAttach File name of the database to attach, including Unicode characters or apostrophes.
    * @param alias SQL schema name, either raw or a complete SQL-quoted identifier.
    * Complete double, single, backtick, or bracket quoting is decoded for compatibility.
+   * Surrounding SQL whitespace is ignored for a bare identifier; quote it to retain that whitespace.
    * Quote the alias as an SQL identifier when referencing it in a query.
    * @param location Directory relative to the platform database directory.
    */

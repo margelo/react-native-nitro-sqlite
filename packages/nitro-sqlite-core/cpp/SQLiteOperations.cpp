@@ -5,6 +5,7 @@
 #include "SQLiteUtils.hpp"
 #include "sqlite/sqlite3.h"
 #include <NitroModules/ArrayBuffer.hpp>
+#include <algorithm>
 #include <cmath>
 #include <ctime>
 #include <exception>
@@ -36,6 +37,15 @@ namespace {
       return alias;
     const auto last = alias.find_last_not_of(" \t\r\n\f\v");
     const std::string_view token(alias.data() + first, last - first + 1);
+    const auto isIdentifierStart = [](unsigned char character) {
+      return character == '_' || character >= 0x80 || (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
+    };
+    if (alias.find('\v') == std::string::npos && isIdentifierStart(token.front()) &&
+        std::all_of(token.begin() + 1, token.end(), [&](unsigned char character) {
+          return isIdentifierStart(character) || character == '$' || (character >= '0' && character <= '9');
+        })) {
+      return std::string(token);
+    }
     if (token.size() < 2)
       return alias;
     const char opening = token.front();
