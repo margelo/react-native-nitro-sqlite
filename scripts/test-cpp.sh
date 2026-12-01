@@ -3,6 +3,20 @@ set -euo pipefail
 
 node packages/react-native-nitro-sqlite/scripts/prepare-sources.mjs
 
+if [ "$(uname -s)" = "Darwin" ]; then
+  clang++ \
+    -std=c++20 \
+    -Wall \
+    -Wextra \
+    -Werror \
+    -fobjc-arc \
+    -Ipackages/nitro-sqlite-core/cpp \
+    packages/react-native-nitro-sqlite/tests/cpp/platformConfiguration.test.mm \
+    -framework Foundation \
+    -o /tmp/sqlitePlatformConfigurationTests
+  /tmp/sqlitePlatformConfigurationTests
+fi
+
 python3 scripts/generate-sqlite-symbol-prefix.py --check
 sh scripts/test-private-sqlite-symbols.sh
 

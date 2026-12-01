@@ -11,15 +11,20 @@ namespace margelo::nitro::rnnitrosqlite {
  */
 class HybridPlatformContext {
 public:
-  /** Database directory selected by the RNNitroSQLite_AppGroup and RNNitroSQLite_DatabaseLocation Info.plist keys.
-   * @throws std::runtime_error If the app group container doesn't exist or the directory can't be created.
+  /** Database directory selected by the NitroSQLite_AppGroup and NitroSQLite_DatabaseLocation Info.plist keys.
+   * Each key falls back to its RNNitroSQLite_ equivalent only when absent. New keys take precedence
+   * without changing the selected directory's path.
+   * @throws std::runtime_error If the app group container doesn't exist, the directory can't be created,
+   * or a selected Info.plist value is not a string.
    */
   static std::string getDatabaseDirectory();
 
   /** Apple platforms keep SQLite's default temporary directory, so this is always empty. */
   static std::optional<std::string> getTemporaryDirectory();
 
-  /** The Documents directory when RNNitroSQLite_DatabaseLocation moves databases to Application Support. */
+  /** The Documents directory when NitroSQLite_DatabaseLocation, or its legacy RNNitroSQLite_DatabaseLocation fallback,
+   * moves databases to Application Support. Empty when a group container is selected or on macOS.
+   */
   static std::optional<std::string> getLegacyDatabaseDirectory();
 };
 
