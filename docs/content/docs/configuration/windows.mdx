@@ -39,4 +39,4 @@ The Windows project does not read the `nitroSQLite` block in your app's `package
 
 Use a packaged x64 app. Unpackaged apps return an initialization error that explains the packaged-app requirement. ARM64 and Nitro V1 are unsupported.
 
-SQLite warnings and errors appear in Visual Studio's Debug Output through `OutputDebugStringW`, including in Release builds. Attach a debugger to the app process to read them.
+SQLite warnings and errors appear in Visual Studio's Debug Output through `OutputDebugStringW`, including in Release builds. Attach a debugger to the app process to read them. Messages can include database and table names and exception text without redaction. Avoid sensitive data in those identifiers, and review captured diagnostics before sharing them.
