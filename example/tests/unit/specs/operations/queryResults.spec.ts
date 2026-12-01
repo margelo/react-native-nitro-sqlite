@@ -8,6 +8,38 @@ import { TEST_DB_NAME, testDb } from '@tests/db'
 import { expect } from '@tests/unit/common'
 
 export default function registerQueryResultUnitTests() {
+  it('preserves the native result keys and metadata across executions', () => {
+    const statement = NitroSQLite.native.prepare(
+      TEST_DB_NAME,
+      'SELECT ? AS value',
+    )
+    try {
+      for (const value of [1, 2]) {
+        const result = statement.execute([value])
+        expect(Object.keys(result)).toEqual([
+          'rowsAffected',
+          'insertId',
+          'results',
+          'batchedRowCount',
+          'metadata',
+          'rowBatchCount',
+        ])
+        expect(result.results).toEqual([{ value }])
+        expect(result.batchedRowCount).toBe(undefined)
+        expect(result.rowBatchCount).toBe(0)
+        const metadata = result.metadata?.value
+        expect(metadata).toEqual({
+          name: 'value',
+          type: 5, // ColumnType.NULL_VALUE for an expression without a declared type.
+          index: 0,
+        })
+        expect(Object.keys(metadata ?? {})).toEqual(['name', 'type', 'index'])
+      }
+    } finally {
+      statement.finalize()
+    }
+  })
+
   for (const { name, execute } of queryExecutors) {
     for (const { name: shape, rowCount } of resultShapes) {
       describe(`${name}, ${shape}`, () => {
