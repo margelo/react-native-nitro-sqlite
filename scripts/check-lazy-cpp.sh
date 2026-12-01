@@ -14,7 +14,7 @@ for header in Path(sys.argv[2]).resolve().rglob('*.hpp'):
 PY
 
 for source in NitroSQLiteLazyQueryRows.cpp NitroSQLiteOperations.cpp; do
-  clang++ -std=c++20 -fsyntax-only \
+  clang++ -std=c++20 -c -o "$headers/$source.o" \
     -I"$headers" \
     -Inode_modules/react-native/ReactCommon/jsi \
     -Ipackages/react-native-nitro-sqlite/cpp \
