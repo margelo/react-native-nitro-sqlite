@@ -19,6 +19,8 @@ SQLite stores binary values as BLOBs. When you pass a `Buffer` or another typed-
 
 ## Migrations
 
+Start the first generated migration on a fresh database. The quick start creates the `notes` table directly, so Drizzle has no migration record for it and would try to create it again.
+
 Install the development tools for generating and bundling migrations.
 
 ```sh
