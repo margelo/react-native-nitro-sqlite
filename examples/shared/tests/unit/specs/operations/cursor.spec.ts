@@ -118,6 +118,71 @@ export default function registerCursorUnitTests() {
     ).toBe(0)
   })
 
+  it('reports busy cursor preparation and stepping under an exclusive writer', async () => {
+    testDb.execute('PRAGMA journal_mode = DELETE')
+    testDb.execute('CREATE TABLE cursor_rows (id INTEGER PRIMARY KEY)')
+    testDb.execute('INSERT INTO cursor_rows VALUES (1), (2)')
+    const expectBusy = async (request: Promise<unknown>) => {
+      try {
+        await request
+      } catch (error) {
+        if (!(error instanceof NitroSQLiteError)) throw error
+        expect(error.sqliteCode).toBe(5)
+        return
+      }
+      throw new Error('Expected SQLITE_BUSY')
+    }
+
+    testDb.execute('BEGIN EXCLUSIVE')
+    try {
+      await expectBusy(testDb.openCursor('SELECT id FROM cursor_rows'))
+    } finally {
+      testDb.execute('ROLLBACK')
+    }
+    const cursor = await testDb.openCursor('SELECT id FROM cursor_rows')
+    testDb.execute('BEGIN EXCLUSIVE')
+    try {
+      await expectBusy(cursor.readPage())
+    } finally {
+      testDb.execute('ROLLBACK')
+      await cursor.close()
+    }
+    await expectCursorError(cursor.readPage(), 'closed')
+    const retry = await testDb.openCursor(
+      'SELECT id FROM cursor_rows ORDER BY id',
+    )
+    try {
+      expect((await retry.readPage()).rows).toEqual([{ id: 1 }, { id: 2 }])
+    } finally {
+      await retry.close()
+    }
+  })
+
+  it('releases rollback-journal write contention when a partial cursor closes', async () => {
+    testDb.execute('PRAGMA journal_mode = DELETE')
+    testDb.execute('CREATE TABLE cursor_rows (id INTEGER PRIMARY KEY)')
+    testDb.execute('INSERT INTO cursor_rows VALUES (1), (2)')
+    const cursor = await testDb.openCursor(
+      'SELECT id FROM cursor_rows ORDER BY id',
+      { pageSize: 1 },
+    )
+    try {
+      expect((await cursor.readPage()).rows).toEqual([{ id: 1 }])
+      await expectCursorError(
+        Promise.resolve().then(() =>
+          testDb.execute('INSERT INTO cursor_rows VALUES (3)'),
+        ),
+        'database is locked',
+      )
+    } finally {
+      await cursor.close()
+    }
+    testDb.execute('INSERT INTO cursor_rows VALUES (3)')
+    expect(
+      testDb.execute('SELECT id FROM cursor_rows ORDER BY id').results,
+    ).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }])
+  })
+
   it('closes after a submitted page and prevents later requests', async () => {
     const cursor = await testDb.openCursor('SELECT 1 AS value', { pageSize: 1 })
     try {

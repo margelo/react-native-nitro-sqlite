@@ -219,11 +219,15 @@ export declare class NitroSQLite extends HybridObject {
   prepare(dbName: string, query: string): PreparedStatement
   /** Prepare a cursor on a private read-only connection to the source's main database file.
    * The cursor can outlive its source, and blocks file deletion while open.
+   * Opening waits for earlier async work on the source. Page reads use the reader's worker.
+   * A partial read can make writes fail with SQLITE_BUSY in rollback-journal mode.
+   * The reader has no busy timeout and does not inherit temp tables, attachments, or connection settings.
    * @param dbName Name or ID of an open source connection.
    * @param query One read-only SQL query that returns rows, with optional positional placeholders.
    * @param pageSize Maximum rows per page, from 1 to 4096.
    * @param params Values bound to the placeholders before the first read.
-   * @param encryptionKey The source database's key for a licensed SEE build, if encrypted.
+   * @param encryptionKey Current key for a licensed SEE build, if encrypted. The reader
+   * does not inherit a key from the source or track SQL rekey operations.
    * @returns A cursor that starts reading when its first page is requested.
    * @throws If the source is closed, SQLite is not thread-safe, or the query cannot be prepared or bound.
    */

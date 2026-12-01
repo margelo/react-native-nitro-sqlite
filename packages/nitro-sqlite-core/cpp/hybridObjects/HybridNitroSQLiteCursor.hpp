@@ -16,6 +16,8 @@ public:
   std::shared_ptr<Promise<NitroSQLiteCursorPage>> readPage() override;
   /** Close after any pending page. Repeated calls wait for the same cleanup. */
   std::shared_ptr<Promise<void>> close() override;
+  /** Report the cursor and its reader's sampled native allocations to the JavaScript GC. */
+  size_t getExternalMemorySize() noexcept override;
 
 private:
   std::shared_ptr<SQLiteReadCursor> _cursor;

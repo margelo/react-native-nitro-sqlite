@@ -58,7 +58,6 @@ SQLiteReadCursor::SQLiteReadCursor(const SQLiteConnectionPtr& source, const std:
     close();
     throw;
   }
-
 }
 
 SQLiteReadCursor::~SQLiteReadCursor() {

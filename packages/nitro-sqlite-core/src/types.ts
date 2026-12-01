@@ -82,6 +82,9 @@ export interface Connection {
    * outlive this connection and prevents file deletion while open. Requires a thread-safe build.
    * @param query SQL query that returns rows, with optional positional placeholders.
    * @param options Bound values and maximum rows per page.
+   * Opening waits for earlier async work on the source. Page reads then use a private worker.
+   * In rollback-journal mode, a partial read can make writes fail with SQLITE_BUSY.
+   * A managed connection retains its original SEE key. Reopen with the new key after rekeying.
    * @returns A cursor. Call `close()` in a `finally` block to release a partial read.
    * @throws SQLiteError if the connection is closed, the options are invalid, or SQLite cannot prepare or bind the query.
    */
@@ -215,7 +218,7 @@ export interface QueryCursor<Row extends QueryResultRow = QueryResultRow> {
   /** Read the next page. If a page fills exactly, the next page can be empty with `done: true`.
    * @returns Up to `pageSize` rows, column metadata, and whether SQLite reached the end.
    * @throws SQLiteError if another page is pending, the cursor is closed or exhausted, or SQLite fails.
-   * A query failure closes the cursor.
+   * A query failure closes the cursor. SQLite failures expose `SQLiteError.sqliteCode`.
    */
   readPage(): Promise<QueryCursorPage<Row>>
   /** Wait for any pending read and release the cursor. Safe to call more than once. */

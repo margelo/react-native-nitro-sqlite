@@ -39,6 +39,25 @@ Every page includes `columns` in SQL column order, even if it has no rows. Repea
 
 Use a `finally` block to close the cursor when you stop early or processing throws. Exhaustion and SQLite errors also release the connection. If a page is pending, `close()` waits for the request to finish before releasing the connection. Closing again is safe. Garbage collection can release an abandoned cursor, but its timing is unpredictable.
 
-The cursor uses a private, read-only connection to the main database file. It requires a [thread-safe SQLite build](/docs/configuration#thread-safety). You can read while a write transaction is open, and the cursor sees committed data as of its first read. Temporary tables, attachments, and connection-local settings on the source connection are unavailable. Use one read-only SQL query that returns rows. SQLite pragmas and transaction control statements are rejected.
+The cursor uses a private, read-only connection to the main database file. It requires a [thread-safe SQLite build](/docs/configuration#thread-safety). Opening is queued behind earlier asynchronous operations on the source connection. Once open, page reads use the cursor's own worker. In WAL mode, you can read while a write transaction is open, and the cursor sees committed data as of its first read. In rollback-journal mode, an exclusive or pending writer lock prevents a new reader from opening or reading. Temporary tables, attachments, and connection-local settings on the source connection are unavailable. Use one read-only SQL query that returns rows. SQLite pragmas and transaction control statements are rejected.
 
-Closing the source connection leaves the cursor open. To delete the database, close its cursors first. In WAL mode, writes can continue while a cursor holds its snapshot, but the snapshot can prevent a checkpoint from truncating the WAL file. With rollback journaling, a reader can delay a writer's commit. Keep readers short when the database is also receiving writes. See [Isolation and concurrency](/docs/concepts/isolation-and-concurrency).
+Closing the source connection leaves the cursor open. To delete the database, close its cursors first. In WAL mode, writes can continue while a cursor holds its snapshot, but the snapshot can prevent a checkpoint from truncating the WAL file. With rollback journaling, a partial cursor holds a read lock. By default, conflicting writes and commits fail immediately with `SQLITE_BUSY` until the cursor closes or finishes. A writer's `busy_timeout` only waits for a bounded time and can still fail. It does not release the cursor's lock. Keep readers short when the database is also receiving writes. See [Isolation and concurrency](/docs/concepts/isolation-and-concurrency).
+
+## Handle lock contention
+
+Cursor preparation and page errors expose SQLite's result code through
+`NitroSQLiteError.sqliteCode`. Primary code 5 is `SQLITE_BUSY` and 6 is
+`SQLITE_LOCKED`. Read the primary code with `error.sqliteCode & 0xff` after
+checking that the code is defined. The reader has no busy timeout and does not
+inherit the source's timeout. Release the conflicting lock before retrying.
+A failed page closes its cursor, so retry by opening a new cursor.
+
+## Use encrypted databases
+
+With a licensed SEE build, the managed cursor reuses the `encryptionKey` supplied
+to `open()`. That managed connection retains the key in JavaScript for later
+cursor creation. Raw native callers must supply the current key themselves.
+The key is not copied from the source handle, and an arbitrary `PRAGMA rekey`
+does not update the managed connection's saved key. Close cursors before changing
+the key, then close and reopen the source with the new key before opening more
+cursors. See [Encryption](/docs/guides/encryption).

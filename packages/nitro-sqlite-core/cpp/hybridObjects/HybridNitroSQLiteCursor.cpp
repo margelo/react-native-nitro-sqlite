@@ -44,4 +44,8 @@ std::shared_ptr<Promise<void>> HybridNitroSQLiteCursor::close() {
   return _closePromise;
 }
 
+size_t HybridNitroSQLiteCursor::getExternalMemorySize() noexcept {
+  return sizeof(*this) + _cursor->getExternalMemorySize();
+}
+
 } // namespace margelo::nitro::nitrosqlite
