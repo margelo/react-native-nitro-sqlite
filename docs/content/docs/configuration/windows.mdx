@@ -10,7 +10,7 @@ Use a packaged WinAppSDK x64 app with the React Native Windows 0.85 C++ template
 Install Nitro SQLite and pin Nitro Modules to exactly **0.37.2**. The Windows build rejects every other Nitro Modules version, including newer versions. The broader peer dependency range applies to the other platforms:
 
 ```sh
-npm install react-native-nitro-sqlite react-native-nitro-modules@0.37.2
+npm install --save-exact react-native-nitro-sqlite react-native-nitro-modules@0.37.2
 ```
 
 Add this dependency override to your app's `react-native.config.js`. Nitro SQLite's Windows project builds the Nitro runtime and registers the `NitroModules` provider.

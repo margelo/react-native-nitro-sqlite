@@ -6,15 +6,31 @@ $condition = [System.Windows.Automation.PropertyCondition]::new(
     [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
     'nitro-sqlite-smoke-status'
 )
-$timeout = (Get-Date).AddMinutes(2)
+$startedAt = Get-Date
+$timeout = $startedAt.AddMinutes(2)
+$lastObservation = ''
 $status = 'The app window did not expose a smoke test result.'
 do {
-    $process = Get-Process -Name NitroSQLiteWindowsSmoke -ErrorAction SilentlyContinue
-    if ($process -and $process.MainWindowHandle -ne 0) {
-        $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
-        $result = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    $processes = @(Get-Process -Name NitroSQLiteWindowsSmoke -ErrorAction SilentlyContinue)
+    $observation = ($processes | ForEach-Object { "pid=$($_.Id), window=$($_.MainWindowHandle), title=$($_.MainWindowTitle)" }) -join '; '
+    if (!$observation) { $observation = 'No NitroSQLiteWindowsSmoke process is running.' }
+    if ($observation -ne $lastObservation) {
+        Write-Output $observation
+        $lastObservation = $observation
+    }
+    foreach ($process in $processes) {
+        $processCondition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty,
+            [int]$process.Id
+        )
+        $targetCondition = [System.Windows.Automation.AndCondition]::new($condition, $processCondition)
+        $result = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst(
+            [System.Windows.Automation.TreeScope]::Descendants, $targetCondition
+        )
         if ($result) {
-            $status = $result.Current.Name
+            $nextStatus = $result.Current.Name
+            if ($nextStatus -ne $status) { Write-Output "Smoke status: $nextStatus" }
+            $status = $nextStatus
             if ($status -eq 'PASS') {
                 Write-Output 'Nitro SQLite Windows smoke test passed.'
                 exit 0
@@ -25,4 +41,19 @@ do {
     Start-Sleep -Seconds 1
 } while ((Get-Date) -lt $timeout)
 
+Write-Output 'Accessibility diagnostics for the smoke process:'
+foreach ($process in @(Get-Process -Name NitroSQLiteWindowsSmoke -ErrorAction SilentlyContinue)) {
+    $processCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$process.Id
+    )
+    $elements = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants, $processCondition
+    )
+    $elements | ForEach-Object {
+        Write-Output "id=$($_.Current.AutomationId), name=$($_.Current.Name), control=$($_.Current.ControlType.ProgrammaticName)"
+    }
+}
+Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $startedAt } -ErrorAction SilentlyContinue |
+    Where-Object { $_.Message -match 'NitroSQLiteWindowsSmoke' } |
+    Select-Object -First 10 TimeCreated, ProviderName, Message | Format-List | Out-String | Write-Output
 throw "Nitro SQLite Windows smoke test timed out. Last status: $status"

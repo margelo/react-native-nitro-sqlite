@@ -2,8 +2,13 @@ import React, { useEffect, useState } from 'react'
 import { AppRegistry, Text, View } from 'react-native'
 import { name } from './app.json'
 
-async function verifySQLite() {
-  const { NitroSQLite, open } = require('react-native-nitro-sqlite')
+async function verifySQLite(onProgress) {
+  onProgress('RUNNING: initializing Nitro SQLite')
+  const {
+    NitroSQLite,
+    NitroSQLiteError,
+    open,
+  } = require('react-native-nitro-sqlite')
   const options = {
     name: `smoke-café-${Date.now()}.sqlite`,
     location: '测试',
@@ -25,6 +30,7 @@ async function verifySQLite() {
       ) INSERT INTO notes SELECT ?, zeroblob(0) FROM sequence`,
       [body],
     )
+    onProgress('RUNNING: reading 300 rows')
     const { rows } = await db.executeAsync(
       'SELECT rowid, body, payload FROM notes ORDER BY rowid',
     )
@@ -61,6 +67,7 @@ async function verifySQLite() {
     }
     if (raw.rows.length !== 300) throw new Error('The raw query lost rows')
 
+    onProgress('RUNNING: prepared statements')
     const prepared = db.prepare(
       'SELECT body, payload FROM notes WHERE rowid = ?',
     )
@@ -80,6 +87,7 @@ async function verifySQLite() {
       prepared.finalize()
     }
 
+    onProgress('RUNNING: committed change listener')
     let resolveChanges
     const committedChanges = new Promise((resolve) => {
       resolveChanges = resolve
@@ -116,7 +124,8 @@ async function verifySQLite() {
       clearTimeout(timeout)
       subscription.remove()
     }
-    const rollback = new Error('rollback smoke transaction')
+    onProgress('RUNNING: transaction rollback')
+    const rollback = new NitroSQLiteError('rollback smoke transaction')
     try {
       await db.transaction(async (tx) => {
         await tx.executeAsync('INSERT INTO notes VALUES (?, zeroblob(0))', [
@@ -135,6 +144,7 @@ async function verifySQLite() {
       throw new Error('Transaction rollback changed the saved rows')
     }
 
+    onProgress('RUNNING: SQLite defaults')
     let rejectedDoubleQuotedString = false
     try {
       db.execute('SELECT "not_a_column"')
@@ -155,6 +165,7 @@ async function verifySQLite() {
     db.close()
   }
 
+  onProgress('RUNNING: read-only WAL reopen')
   const readOnly = open({
     ...options,
     connection: 'independent',
@@ -181,7 +192,7 @@ function App() {
   useEffect(() => {
     async function run() {
       try {
-        await verifySQLite()
+        await verifySQLite(setStatus)
         setStatus('PASS')
       } catch (error) {
         setStatus(`FAIL: ${String(error)}`)
