@@ -8,6 +8,38 @@ import { TEST_DB_NAME, testDb } from '@tests/db'
 import { expect } from '@tests/unit/common'
 
 export default function registerQueryResultUnitTests() {
+  it('preserves the native result keys and metadata across executions', () => {
+    const statement = NitroSQLite.native.prepare(
+      TEST_DB_NAME,
+      'SELECT ? AS value',
+    )
+    try {
+      for (const value of [1, 2]) {
+        const result = statement.execute([value])
+        expect(Object.keys(result)).toEqual([
+          'rowsAffected',
+          'insertId',
+          'results',
+          'batchedRowCount',
+          'metadata',
+          'rowBatchCount',
+        ])
+        expect(result.results).toEqual([{ value }])
+        expect(result.batchedRowCount).toBe(undefined)
+        expect(result.rowBatchCount).toBe(0)
+        const metadata = result.metadata?.value
+        expect(metadata).toEqual({
+          name: 'value',
+          type: 5, // ColumnType.NULL_VALUE for an expression without a declared type.
+          index: 0,
+        })
+        expect(Object.keys(metadata ?? {})).toEqual(['name', 'type', 'index'])
+      }
+    } finally {
+      statement.finalize()
+    }
+  })
+
   for (const { name, execute } of queryExecutors) {
     for (const { name: shape, rowCount } of resultShapes) {
       describe(`${name}, ${shape}`, () => {
@@ -117,16 +149,39 @@ export default function registerQueryResultUnitTests() {
           }
         })
 
-        it('returns __proto__ as an own column property', async () => {
+        it('returns inherited property names as own column properties', async () => {
           const { results } = await execute(
-            selectRows('NULL AS "__proto__"', rowCount),
+            selectRows(
+              `1 AS id, 'c' AS constructor, 't' AS toString, x'01' AS "__proto__"`,
+              rowCount,
+            ),
           )
           expect(results).toHaveLength(rowCount)
           for (const row of results) {
             expect(Object.getPrototypeOf(row)).toBe(Object.prototype)
-            expect(
-              Object.getOwnPropertyDescriptor(row, '__proto__')?.value,
-            ).toBe(null)
+            expect(Object.keys(row)).toEqual([
+              'id',
+              'constructor',
+              'toString',
+              '__proto__',
+            ])
+            expect(Object.getOwnPropertyDescriptor(row, 'constructor')).toEqual(
+              {
+                value: 'c',
+                writable: true,
+                enumerable: true,
+                configurable: true,
+              },
+            )
+            expect(row.toString).toBe('t')
+            const payload = Object.getOwnPropertyDescriptor(
+              row,
+              '__proto__',
+            )?.value
+            if (!(payload instanceof ArrayBuffer)) {
+              throw new Error('Expected __proto__ to hold the binary column')
+            }
+            expect(Array.from(new Uint8Array(payload))).toEqual([1])
           }
         })
 
@@ -162,6 +217,50 @@ export default function registerQueryResultUnitTests() {
     }
   })
 
+  for (const rowCount of [255, 256, 257, 512]) {
+    it(`keeps row order, identities, and column types across ${rowCount} synchronous rows`, () => {
+      const { results, rowBatchCount } = testDb.execute(
+        `${selectRows(
+          `n AS id, x'01' AS duplicate, 7 AS duplicate,
+          NULL AS "__proto__", x'0102' AS "__proto__",
+          CASE WHEN n > 256 THEN x'0042' ELSE CAST(x'610062' AS TEXT) END AS mixed,
+          -0.0 AS negative_zero, 1 AS "2", 2 AS "1", 5 AS "constructor"`,
+          rowCount,
+        )} ORDER BY id`,
+      )
+
+      expect(rowBatchCount).toBe(0)
+      expect(results).toHaveLength(rowCount)
+      expect(new Set(results).size).toBe(rowCount)
+      for (const [index, row] of results.entries()) {
+        expect(row.id).toBe(index + 1)
+        expect(row.duplicate).toBe(7)
+        expect(Object.getPrototypeOf(row)).toBe(Object.prototype)
+        expect(Object.keys(row)).toEqual([
+          '1',
+          '2',
+          'id',
+          'duplicate',
+          '__proto__',
+          'mixed',
+          'negative_zero',
+          'constructor',
+        ])
+        const descriptor = Object.getOwnPropertyDescriptor(row, '__proto__')
+        expect(descriptor?.configurable).toBe(true)
+        expect(descriptor?.enumerable).toBe(true)
+        expect(descriptor?.writable).toBe(true)
+        expect(readBlobBytes(descriptor?.value)).toEqual([1, 2])
+        expect(Object.is(row.negative_zero, -0)).toBe(true)
+        expect(Object.getOwnPropertyDescriptor(row, 'constructor')?.value).toBe(
+          5,
+        )
+        if (index >= 256) expect(readBlobBytes(row.mixed)).toEqual([0, 66])
+        else expect(row.mixed).toBe('a\0b')
+      }
+    })
+  }
+
   it('restores binary and infinite values across asynchronous batch boundaries', async () => {
     const result = await testDb.executeAsync(`
       WITH RECURSIVE counter(id) AS (
@@ -190,7 +289,14 @@ export default function registerQueryResultUnitTests() {
   })
 }
 
-// The native side converts results with few cells directly and encodes larger ones as JSON, so cover both.
+function readBlobBytes(value: unknown): number[] {
+  if (!(value instanceof ArrayBuffer)) {
+    throw new Error('Expected a binary result')
+  }
+  return Array.from(new Uint8Array(value))
+}
+
+// Larger results use compact storage for sync calls and JSON for async calls.
 const resultShapes = [
   { name: 'one row', rowCount: 1 },
   { name: 'many rows', rowCount: 40 },

@@ -268,7 +268,7 @@ void SQLiteConnection::requireActiveTransaction() const {
   }
 }
 
-void SQLiteConnection::enqueueAsync(std::function<void()> operation) {
+void SQLiteConnection::enqueueAsync(std::function<void()>&& operation) {
   std::lock_guard lock(asyncWorkerMutex);
   if (!asyncWorker) {
     asyncWorker = std::make_unique<SerialWorker>(name);

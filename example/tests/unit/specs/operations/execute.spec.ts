@@ -8,7 +8,7 @@ import type { NativeQueryResult } from '@nitro-sqlite/specs/NativeQueryResult'
 
 const QUERY_RESULT_SIZES = [60, 1_000, 10_000]
 // Asynchronous reads hand rows to JavaScript in batches of 256; cover the batch edges.
-const ASYNC_BATCH_EDGE_SIZES = [255, 256, 257, 512, 513]
+const ASYNC_BATCH_EDGE_SIZES = [0, 1, 255, 256, 257, 512, 513]
 const metadataQuery = `
   SELECT
     boolean_value,
@@ -68,6 +68,8 @@ function expectQueryResultRows(
   }
 
   expect(result.rows.item(size)).toBe(undefined)
+  if (size === 0) return
+
   expect(result.rows.item(0)?.id).toBe(1)
   expect(result.rows.item(size - 1)?.id).toBe(size)
   expect(result.rows.item(0)?.nullable).toBe(null)
@@ -438,6 +440,24 @@ export default function registerExecuteUnitTests() {
         )
 
         expectColumnMetadata(testDb.execute(metadataQuery).metadata)
+      })
+
+      it('keeps the first declaration when long column aliases repeat', () => {
+        testDb.execute('DROP TABLE IF EXISTS ColumnMetadata')
+        const setup = testDb.execute(
+          'CREATE TABLE ColumnMetadata (first_value TEXT, second_value INTEGER)',
+        )
+        expect(setup.metadata).toBe(undefined)
+
+        const alias = 'long_duplicate_result_column_alias'
+        const result = testDb.execute(
+          `SELECT first_value AS ${alias}, second_value AS ${alias} FROM ColumnMetadata WHERE 0`,
+        )
+
+        expect(result.results).toEqual([])
+        expect(result.metadata).toEqual({
+          [alias]: { name: alias, type: 3, index: 0 },
+        })
       })
 
       it('maps declared column types for executeAsync', async () => {

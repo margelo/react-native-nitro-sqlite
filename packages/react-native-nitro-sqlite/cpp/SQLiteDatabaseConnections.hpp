@@ -63,7 +63,7 @@ struct SQLiteConnection final {
   /** Close the native handle. References to this connection may remain alive. */
   void close() noexcept;
   /** Submit an operation to this connection's native FIFO worker. */
-  void enqueueAsync(std::function<void()> operation);
+  void enqueueAsync(std::function<void()>&& operation);
   /** Send committed row changes to @p handler, or stop recording them with std::nullopt.
    * A replacement handler receives only changes recorded after its registration. Does not wait
    * for the connection's running operation.

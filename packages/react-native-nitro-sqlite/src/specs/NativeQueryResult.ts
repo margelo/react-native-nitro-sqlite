@@ -39,6 +39,13 @@ export interface NativeQueryResult {
   readonly rowBatchCount?: number
 }
 
+/** Native query result as marshalled by the library's C++ converter. */
+export type NativeQueryResultBinding = CustomType<
+  NativeQueryResult,
+  'margelo::nitro::rnnitrosqlite::NativeQueryResult',
+  { include: 'results/NativeQueryResult.hpp' }
+>
+
 /** Result rows as arrays of column values, in column order. */
 export type NativeRawQueryRows = SQLiteValue[][]
 

@@ -1,9 +1,9 @@
 #pragma once
 
+#include "results/ColumnType.hpp"
+#include "results/QueryColumnMetadata.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/Null.hpp>
-#include <RNNitroSQLite/ColumnType.hpp>
-#include <RNNitroSQLite/QueryColumnMetadata.hpp>
 #include <optional>
 #include <string>
 #include <unordered_map>
