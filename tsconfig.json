@@ -7,6 +7,9 @@
     { "path": "./packages/integrations/react-native/kysely" },
     { "path": "./packages/integrations/react-native/mikro-orm" },
     { "path": "./packages/integrations/react-native/typeorm" },
+    { "path": "./packages/integrations/nitro-ui/kysely" },
+    { "path": "./packages/integrations/nitro-ui/mikro-orm" },
+    { "path": "./packages/integrations/nitro-ui/typeorm" },
     { "path": "./packages/react-native-nitro-sqlite/plugin/tsconfig.build.json" },
     { "path": "./examples/react-native" }
   ]

@@ -6,6 +6,7 @@
   "workspaces": [
     "packages/*",
     "packages/integrations/react-native/*",
+    "packages/integrations/nitro-ui/*",
     "examples/react-native",
     "examples/react-native/macos",
     "examples/react-native/expo",

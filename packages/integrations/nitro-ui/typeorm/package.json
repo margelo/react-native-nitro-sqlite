@@ -1,0 +1,51 @@
+{
+  "name": "nitro-sqlite-typeorm",
+  "version": "11.0.0",
+  "description": "TypeORM adapter for nitro-sqlite.",
+  "source": "./src/index.ts",
+  "main": "./src/index.ts",
+  "module": "./src/index.ts",
+  "types": "./src/index.ts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "!**/__tests__",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "prepack": "tsc --noEmit",
+    "prepublishOnly": "tsc --noEmit",
+    "pack": "bun pm pack",
+    "test": "bun test tests/package.test.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/margelo/nitro-sqlite.git",
+    "directory": "packages/integrations/nitro-ui/typeorm"
+  },
+  "author": "Christoph Pader",
+  "license": "MIT",
+  "homepage": "https://sqlite.margelo.com/docs/integrations/orms/typeorm",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "peerDependencies": {
+    "nitro-sqlite": ">=11.0.0-0",
+    "typeorm": "^1.1.2"
+  },
+  "devDependencies": {
+    "nitro-sqlite": "workspace:*",
+    "typeorm": "1.1.2",
+    "typescript": "^6.0.3"
+  }
+}

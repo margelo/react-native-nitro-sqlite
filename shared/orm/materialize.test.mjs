@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { materializeOrmSources } from './materialize-sources.mjs'
 
 for (const [platform, host] of [
+  ['nitro-ui', 'nitro-sqlite'],
   ['react-native', 'react-native-nitro-sqlite'],
 ]) {
   for (const orm of ['kysely', 'mikro-orm']) {

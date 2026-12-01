@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "experimentalDecorators": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "types": []
+  },
+  "include": ["src"],
+  "exclude": ["src/__tests__", "src/__mocks__"]
+}
