@@ -5,7 +5,7 @@ const {
   findClosedPr,
 } = require('./cancel-closed-pr-runs.cjs')
 
-const repo = { owner: 'margelo', repo: 'react-native-nitro-sqlite' }
+const repo = { owner: 'margelo', repo: 'nitro-sqlite' }
 const headRepo = { id: 623876293, owner: { login: 'margelo' } }
 const head = {
   ref: 'perf/v1-result-key-cache',
@@ -33,7 +33,7 @@ const run = {
   pull_requests: [],
   referenced_workflows: [
     {
-      path: 'margelo/react-native-nitro-sqlite/.github/workflows/test-harness-ios.yml@640d377795ed55662e316e5bd6e90abb7179fdd1',
+      path: 'margelo/nitro-sqlite/.github/workflows/test-harness-ios.yml@640d377795ed55662e316e5bd6e90abb7179fdd1',
       ref: 'refs/pull/576/merge',
     },
   ],

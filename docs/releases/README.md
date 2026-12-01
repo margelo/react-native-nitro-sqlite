@@ -34,7 +34,7 @@ Start a channel by releasing its branch with an exact version, such as `11.0.0-n
 
 Configure a `RELEASE_PLEASE_TOKEN` repository secret with a fine-grained personal access token that can write repository contents, pull requests, and issues. Include workflows write access for release branches whose workflows differ from the default branch. The token must be allowed to create and merge release PRs subject to the repository's normal rules. A token separate from the workflow's built-in token makes automated commits trigger the usual CI checks.
 
-During migration, the existing `RELEASE_IT_GITHUB_TOKEN` secret is accepted as a fallback with the same permissions. No npm publishing token is needed. Both npm packages retain their trusted publisher for `margelo/react-native-nitro-sqlite`, workflow `release.yml`, with no environment.
+During migration, the existing `RELEASE_IT_GITHUB_TOKEN` secret is accepted as a fallback with the same permissions. No npm publishing token is needed. Every npm package uses a trusted publisher for `margelo/nitro-sqlite`, workflow `release.yml`, with no environment.
 
 ## Recovering a failed release
 

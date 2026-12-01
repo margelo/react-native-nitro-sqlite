@@ -213,7 +213,7 @@ for (const page of pages) {
     )
     assert.match(
       content,
-      /\*\*Source files:\*\* \[(?:TypeScript|JavaScript|C\+\+|C|Kotlin|Swift)\]\(https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^)]+\)/,
+      /\*\*Source files:\*\* \[(?:TypeScript|JavaScript|C\+\+|C|Kotlin|Swift)\]\(https:\/\/github\.com\/margelo\/nitro-sqlite\/blob\/[^)]+\)/,
       `Missing language-labeled source link: ${page}`,
     )
     assert.match(
@@ -228,7 +228,7 @@ for (const page of pages) {
     : `/api/${page.slice(0, -4)}`
   for (const [, href] of content.matchAll(/\]\(([^)\s]+)\)/g)) {
     const sourcePath = href.match(
-      /^https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^/]+\/(packages\/[^#]+)#L\d+$/,
+      /^https:\/\/github\.com\/margelo\/nitro-sqlite\/blob\/[^/]+\/(packages\/[^#]+)#L\d+$/,
     )?.[1]
     if (sourcePath?.startsWith('packages/react-native-nitro-sqlite-typeorm/')) {
       assert.ok(

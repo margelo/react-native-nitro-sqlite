@@ -22,7 +22,7 @@ Pod::Spec.new do |s|
   s.name         = "RNNitroSqliteVec"
   s.version      = package["version"]
   s.summary      = package["description"]
-  s.homepage     = "https://github.com/margelo/react-native-nitro-sqlite"
+  s.homepage     = "https://github.com/margelo/nitro-sqlite"
   s.license      = "MIT"
   s.authors      = "Margelo"
   s.platforms    = {
@@ -30,7 +30,7 @@ Pod::Spec.new do |s|
     :visionos => "1.0",
     :osx => "10.15", # matches RNNitroSQLite
   }
-  s.source       = { :git => "https://github.com/margelo/react-native-nitro-sqlite.git", :tag => "#{s.version}" }
+  s.source       = { :git => "https://github.com/margelo/nitro-sqlite.git", :tag => "#{s.version}" }
 
   if nitro_sqlite_vec
     s.source_files = "cpp/**/*.{c,cpp,h,hpp}"
