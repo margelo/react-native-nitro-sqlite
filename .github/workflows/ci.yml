@@ -126,6 +126,7 @@ jobs:
           bun --cwd packages/react-native-nitro-sqlite lint
           bun --cwd packages/react-native-nitro-sqlite-vec lint
           bun --cwd packages/react-native-nitro-sqlite-drizzle lint
+          bun --cwd packages/react-native-nitro-sqlite-kysely lint
           bun --cwd packages/react-native-nitro-sqlite-mikro-orm lint
           git diff --exit-code HEAD -- . ':(exclude)bun.lock'
       - name: Test JavaScript wrappers and example runners

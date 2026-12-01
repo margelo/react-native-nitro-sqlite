@@ -88,6 +88,7 @@
         "react-native-nitro-modules": "*",
         "react-native-nitro-sqlite": "10.4.0",
         "react-native-nitro-sqlite-drizzle": "10.4.0",
+        "react-native-nitro-sqlite-kysely": "10.4.0",
         "react-native-nitro-sqlite-mikro-orm": "10.4.0",
         "react-native-nitro-sqlite-vec": "10.4.0",
         "react-native-quick-base64": "^3.0.1",
@@ -228,11 +229,27 @@
         "react-native-nitro-sqlite": ">=10.3.0",
       },
     },
+    "packages/react-native-nitro-sqlite-kysely": {
+      "name": "react-native-nitro-sqlite-kysely",
+      "version": "10.4.0",
+      "dependencies": {
+        "kysely-generic-sqlite": "^2.0.1",
+      },
+      "devDependencies": {
+        "kysely": "0.29.9",
+        "react-native-nitro-sqlite": "10.4.0",
+      },
+      "peerDependencies": {
+        "kysely": "^0.29.9",
+        "react-native-nitro-sqlite": ">=10.4.0",
+      },
+    },
     "packages/react-native-nitro-sqlite-mikro-orm": {
       "name": "react-native-nitro-sqlite-mikro-orm",
       "version": "10.4.0",
       "dependencies": {
         "kysely-generic-sqlite": "^2.0.1",
+        "react-native-nitro-sqlite-kysely": "10.4.0",
       },
       "devDependencies": {
         "@mikro-orm/sql": "7.2.13",
@@ -2849,6 +2866,8 @@
     "react-native-nitro-sqlite-example": ["react-native-nitro-sqlite-example@workspace:example"],
 
     "react-native-nitro-sqlite-expo-example": ["react-native-nitro-sqlite-expo-example@workspace:example/expo"],
+
+    "react-native-nitro-sqlite-kysely": ["react-native-nitro-sqlite-kysely@workspace:packages/react-native-nitro-sqlite-kysely"],
 
     "react-native-nitro-sqlite-macos-example": ["react-native-nitro-sqlite-macos-example@workspace:example/macos"],
 
