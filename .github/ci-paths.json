@@ -61,6 +61,11 @@
     ".github/actions/**",
     ".github/ci-paths.json",
     "scripts/ci*",
+    "package.json",
+    "bun.lock",
+    "packages/react-native-nitro-sqlite/package.json",
+    "packages/react-native-nitro-sqlite/cpp/NativeQueryResult.cpp",
+    "packages/react-native-nitro-sqlite/cpp/results/**",
     "packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseMigration.*",
     "packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseConnections.*",
     "packages/react-native-nitro-sqlite/cpp/SQLiteExecuteBatch.*",
@@ -75,7 +80,9 @@
     "packages/react-native-nitro-sqlite/tests/cpp/**",
     "scripts/generate-sqlite-symbol-prefix.py",
     "scripts/test-private-sqlite-symbols.sh",
-    "scripts/test-cpp.sh"
+    "scripts/test-cpp.sh",
+    "scripts/test-cpp-hermes.sh",
+    "scripts/setup-hermes-host.mjs"
   ],
   "docs": [
     ".github/workflows/**",

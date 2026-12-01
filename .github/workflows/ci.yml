@@ -54,6 +54,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
+      cpp_tests: ${{ steps.select.outputs.cpp_tests }}
       expo_plugin: ${{ steps.select.outputs.expo_plugin }}
       android: ${{ steps.select.outputs.android }}
       android_configuration: ${{ steps.select.outputs.android_configuration }}
@@ -75,7 +76,7 @@ jobs:
           CI_FULL: ${{ inputs.full || github.event_name == 'schedule' }}
       - name: Test CI routing
         run: |
-          node --test scripts/ci.test.ts scripts/cancel-closed-pr-runs.test.cjs
+          node --test scripts/ci.test.ts scripts/ci-hermes.test.mjs scripts/cancel-closed-pr-runs.test.cjs
           ruby scripts/ci-pod-lockfiles.test.rb
       - uses: oven-sh/setup-bun@v2
         if: steps.select.outputs.dependencies == 'true'
@@ -165,6 +166,28 @@ jobs:
         run: |
           bun docs typecheck
           bun docs build
+
+  hermes:
+    name: Hermes conversion tests
+    needs: checks
+    if: needs.checks.outputs.cpp_tests == 'true'
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.1
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Prepare pinned host Hermes
+        run: node scripts/setup-hermes-host.mjs "$RUNNER_TEMP/hermes-host"
+      - name: Run both Hermes conversion executables
+        run: bash scripts/test-cpp-hermes.sh
 
   expo-plugin:
     name: Expo SDK ${{ matrix.sdk }} prebuild

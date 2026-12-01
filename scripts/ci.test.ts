@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -68,6 +74,18 @@ test('shared native sources retain lifecycle and platform coverage', () => {
     'ios',
     'macos',
   ])
+})
+
+test('native result conversion sources select the C++ tests', () => {
+  for (const file of [
+    'packages/react-native-nitro-sqlite/cpp/NativeQueryResult.cpp',
+    'packages/react-native-nitro-sqlite/cpp/results/NativeQueryResult.hpp',
+    'packages/react-native-nitro-sqlite/cpp/results/QueryColumnMetadata.hpp',
+    'packages/react-native-nitro-sqlite/cpp/results/ColumnType.hpp',
+  ]) {
+    assert.ok(existsSync(join(root, file)), file)
+    assert.equal(selectChecks([file], false).cpp_tests, true, file)
+  }
 })
 
 test('generated platform bindings do not trigger the other mobile platform', () => {
