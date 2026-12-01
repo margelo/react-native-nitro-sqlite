@@ -1,7 +1,7 @@
+#include "results/QueryColumnMetadata.hpp"
 #include <NitroModules/JSIHelpers.hpp>
 #include <NitroModules/PropNameIDCache.hpp>
 #include <NitroModules/detail/RuntimeData.hpp>
-#include <RNNitroSQLite/QueryColumnMetadata.hpp>
 #include <string>
 
 namespace margelo::nitro {

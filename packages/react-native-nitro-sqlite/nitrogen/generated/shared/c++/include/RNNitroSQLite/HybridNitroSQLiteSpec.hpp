@@ -11,7 +11,7 @@
 #include <NitroModules/HybridClass.hpp>
 #include <string>
 #include <optional>
-#include "RNNitroSQLite/NativeQueryResult.hpp"
+#include "results/NativeQueryResult.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/Null.hpp>
 #include <variant>
