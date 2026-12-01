@@ -1,6 +1,6 @@
 {
   "name": "react-native-nitro-sqlite-typeorm",
-  "version": "10.4.0",
+  "version": "10.5.0",
   "description": "TypeORM adapter for react-native-nitro-sqlite.",
   "main": "./lib/module/index",
   "module": "./lib/module/index",
@@ -43,7 +43,7 @@
     "typeorm": "^1.1.2"
   },
   "devDependencies": {
-    "react-native-nitro-sqlite": "10.4.0",
+    "react-native-nitro-sqlite": "10.5.0",
     "react-native-builder-bob": "^0.44.1",
     "typeorm": "1.1.2"
   },
