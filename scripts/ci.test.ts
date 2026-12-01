@@ -94,6 +94,11 @@ test('TypeORM adapter changes retain type, docs, and native integration coverage
   assert.equal(checks.macos, true)
 })
 
+test('editing the packed TypeORM consumer test runs the JavaScript checks', () => {
+  const checks = selectChecks(['scripts/typeorm-package.test.mjs'], false)
+  assert.equal(checks.typescript, true)
+})
+
 test('JavaScript unit tests do not rebuild native apps', () => {
   const checks = selectChecks(
     ['packages/react-native-nitro-sqlite/src/__tests__/transaction.test.ts'],
