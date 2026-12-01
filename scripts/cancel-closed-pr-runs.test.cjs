@@ -155,7 +155,6 @@ function fixture({
         return history
       }
       assert.equal(method, actions.listWorkflowRunsForRepo)
-      assert.equal(params.event, 'pull_request')
       assert.equal(params.branch, event === 'schedule' ? undefined : head.ref)
       statuses.push(params.status)
       return runs.filter((r) => r.status === params.status)
@@ -164,8 +163,12 @@ function fixture({
   const context = {
     repo,
     eventName: event,
-    payload:
-      event === 'schedule' ? {} : { action: 'closed', pull_request: merged },
+    payload: {
+      repository: { default_branch: 'main' },
+      ...(event === 'schedule'
+        ? {}
+        : { action: 'closed', pull_request: merged }),
+    },
   }
   return {
     requests,
@@ -210,6 +213,30 @@ test('excludes release workflows and independent runs, even on the same head', a
   )
   for (const candidate of runs) {
     const sweep = fixture({ runs: [candidate] })
+    await sweep.execute()
+    assert.deepEqual(sweep.requests, [])
+  }
+})
+
+test('cancels manually dispatched PR CI only with a unique, explicit PR association', async () => {
+  const dispatched = {
+    ...run,
+    event: 'workflow_dispatch',
+    pull_requests: [{ number: merged.number }],
+    referenced_workflows: [],
+  }
+  for (const event of ['pull_request_target', 'schedule']) {
+    const sweep = fixture({ event, runs: [dispatched] })
+    await sweep.execute()
+    assert.deepEqual(sweep.requests, [['cancel', run.id]])
+  }
+  for (const candidate of [
+    { ...dispatched, pull_requests: [] },
+    { ...dispatched, pull_requests: [{ number: 123 }] },
+    { ...dispatched, head_branch: 'main' },
+    { ...dispatched, path: '.github/workflows/release.yml' },
+  ]) {
+    const sweep = fixture({ runs: [candidate], event: 'schedule' })
     await sweep.execute()
     assert.deepEqual(sweep.requests, [])
   }

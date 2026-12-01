@@ -15,6 +15,7 @@ const releaseWorkflows = new Set([
 async function cancelClosedPrRuns({ github, context, core, wait = delay }) {
   const { actions, pulls } = github.rest
   const repo = context.repo
+  const defaultBranch = context.payload.repository.default_branch
   const closed =
     context.eventName === 'pull_request_target'
       ? context.payload.pull_request
@@ -30,7 +31,6 @@ async function cancelClosedPrRuns({ github, context, core, wait = delay }) {
   for (const status of activeStatuses) {
     const page = await github.paginate(actions.listWorkflowRunsForRepo, {
       ...repo,
-      event: 'pull_request',
       status,
       per_page: 100,
       ...(closed && { branch: closed.head.ref }),
@@ -41,7 +41,12 @@ async function cancelClosedPrRuns({ github, context, core, wait = delay }) {
   const histories = new Map()
   const requested = []
   for (const run of runs.values()) {
-    if (!isPrBuild(run) || !run.head_repository || !run.head_branch) continue
+    if (
+      !isPrBuild(run, defaultBranch) ||
+      !run.head_repository ||
+      !run.head_branch
+    )
+      continue
     if (
       closed &&
       (run.head_branch !== closed.head.ref ||
@@ -93,7 +98,7 @@ async function cancelClosedPrRuns({ github, context, core, wait = delay }) {
   for (const { params, stillClosed, attempt } of requested) {
     const { data: run } = await actions.getWorkflowRun(params)
     if (
-      isPrBuild(run) &&
+      isPrBuild(run, defaultBranch) &&
       run.run_attempt === attempt &&
       (await stillClosed())
     ) {
@@ -102,7 +107,10 @@ async function cancelClosedPrRuns({ github, context, core, wait = delay }) {
         actions.forceCancelWorkflowRun,
         params,
       )
-      if (!accepted && isPrBuild((await actions.getWorkflowRun(params)).data)) {
+      if (
+        !accepted &&
+        isPrBuild((await actions.getWorkflowRun(params)).data, defaultBranch)
+      ) {
         core.setFailed(
           `GitHub declined force-cancellation for active run ${run.id}`,
         )
@@ -111,11 +119,16 @@ async function cancelClosedPrRuns({ github, context, core, wait = delay }) {
   }
 }
 
-function isPrBuild(run) {
+function isPrBuild(run, defaultBranch) {
+  if (!activeStatuses.includes(run.status) || releaseWorkflows.has(run.path)) {
+    return false
+  }
+  if (run.event === 'pull_request') return true
   return (
-    run.event === 'pull_request' &&
-    activeStatuses.includes(run.status) &&
-    !releaseWorkflows.has(run.path)
+    run.event === 'workflow_dispatch' &&
+    run.path === '.github/workflows/ci.yml' &&
+    run.head_branch !== defaultBranch &&
+    run.pull_requests?.length === 1
   )
 }
 
