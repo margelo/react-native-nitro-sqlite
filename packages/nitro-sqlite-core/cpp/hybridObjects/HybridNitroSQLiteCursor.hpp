@@ -2,7 +2,7 @@
 
 #include "../SQLiteReadCursor.hpp"
 #include "HybridNitroSQLiteCursorSpec.hpp"
-#include <NitroModules/BorrowingReference.hpp>
+#include <NitroModules/JSIConverter.hpp>
 #include <mutex>
 #include <unordered_map>
 

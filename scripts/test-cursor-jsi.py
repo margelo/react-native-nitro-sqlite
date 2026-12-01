@@ -3,6 +3,7 @@
 
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,8 +22,15 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="nitro-cursor-jsi-") as temporary:
         build = pathlib.Path(temporary)
-        headers = build / "NitroModules"
+        headers = build / "headers"
         headers.mkdir()
+        public_headers = build / "NitroModules"
+        public_headers.mkdir()
+        podspec = (nitro / "NitroModules.podspec").read_text()
+        public_list = podspec.split("s.public_header_files = [", 1)[1].split("]", 1)[0]
+        for pattern in re.findall(r'"([^"\n]+)"', public_list):
+            for header in nitro.glob(pattern):
+                (public_headers / header.name).symlink_to(header.resolve())
         for tree in (nitro / "cpp/core", nitro / "apple/core"):
             for header in tree.rglob("*.hpp"):
                 target = headers / header.name

@@ -2,8 +2,6 @@
 #include "../SQLiteException.hpp"
 #include "../SQLiteOperations.hpp"
 #include "SQLiteConnectionOperation.hpp"
-#include <NitroModules/JSICache.hpp>
-#include <NitroModules/JSIConverter.hpp>
 
 namespace margelo::nitro::nitrosqlite {
 
