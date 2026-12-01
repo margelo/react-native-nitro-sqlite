@@ -155,8 +155,10 @@ async function findClosedPr(run, history, repo, hasEarlierCommit) {
   const numbers = new Set((run.pull_requests ?? []).map((item) => item.number))
   if (run.event === 'workflow_dispatch') {
     // Older manual runs have no durable PR label. Require GitHub to identify their PR.
-    const declared = /^CI for PR #([1-9]\d*)$/.exec(run.display_title ?? '')
-    if (declared) numbers.add(Number(declared[1]))
+    if (run.display_title?.startsWith('CI for PR #')) {
+      if (run.display_title !== `CI for PR #${pr.number}`) return
+      numbers.add(pr.number)
+    }
     if (!numbers.size) return
   }
   const prefix = `${repo.owner}/${repo.repo}/.github/workflows/`.toLowerCase()

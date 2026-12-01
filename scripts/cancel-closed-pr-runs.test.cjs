@@ -330,6 +330,7 @@ test('manual CI keeps its declared PR after GitHub drops the association', async
   }
   for (const overrides of [
     { display_title: 'CI for PR #575' },
+    { display_title: 'CI for PR #abc', pull_requests: [{ number: 576 }] },
     { display_title: 'CI (manual)', pull_requests: [{ number: 576 }] },
     { pull_requests: [{ number: 575 }] },
   ]) {
