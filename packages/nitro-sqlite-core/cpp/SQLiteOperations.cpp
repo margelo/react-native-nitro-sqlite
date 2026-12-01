@@ -27,6 +27,33 @@ namespace margelo::nitro::nitrosqlite {
 static constexpr double kInt64MinAsDouble = static_cast<double>(std::numeric_limits<int64_t>::min());
 static constexpr double kInt64UpperBoundAsDouble = -kInt64MinAsDouble;
 
+namespace {
+
+  std::string normalizeDatabaseAlias(const std::string& alias) {
+    if (alias.size() < 2)
+      return alias;
+    const char opening = alias.front();
+    const char closing = opening == '[' ? ']' : opening;
+    const bool isQuoted = opening == '"' || opening == '\'' || opening == '`' || opening == '[';
+    if (!isQuoted || alias.back() != closing)
+      return alias;
+
+    std::string name;
+    name.reserve(alias.size() - 2);
+    for (size_t index = 1; index < alias.size() - 1; index++) {
+      if (alias[index] == closing) {
+        // Only a complete quoted token is legacy syntax. Other input remains a raw name.
+        if (opening == '[' || index + 1 == alias.size() - 1 || alias[index + 1] != closing)
+          return alias;
+        index++;
+      }
+      name.push_back(alias[index]);
+    }
+    return name;
+  }
+
+} // namespace
+
 void sqliteOpenDb(DatabaseConnections& connections, const std::string& dbName, const std::string& docPath, bool readOnly,
                   const std::optional<std::string>& encryptionKey) {
 #ifdef NITRO_SQLITE_VEC
@@ -53,7 +80,7 @@ void sqliteAttachDb(const SQLiteConnectionPtr& connection, const std::string& do
                     const std::string& alias) {
   std::string dbPath = getWritableDatabasePath(databaseToAttach, docPath);
   try {
-    sqliteExecuteCommand(connection, "ATTACH DATABASE ? AS ?", SQLiteQueryParams{dbPath, alias});
+    sqliteExecuteCommand(connection, "ATTACH DATABASE ? AS ?", SQLiteQueryParams{dbPath, normalizeDatabaseAlias(alias)});
   } catch (SQLiteException& e) {
     throw SQLiteException(SQLiteExceptionType::UnableToAttachToDatabase,
                                connection->name + " was unable to attach another database: " + std::string(e.what()));
@@ -62,7 +89,7 @@ void sqliteAttachDb(const SQLiteConnectionPtr& connection, const std::string& do
 
 void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& alias) {
   try {
-    sqliteExecuteCommand(connection, "DETACH DATABASE ?", SQLiteQueryParams{alias});
+    sqliteExecuteCommand(connection, "DETACH DATABASE ?", SQLiteQueryParams{normalizeDatabaseAlias(alias)});
   } catch (SQLiteException& e) {
     throw SQLiteException(SQLiteExceptionType::UnableToAttachToDatabase,
                                connection->name + " was unable to detach database: " + std::string(e.what()));

@@ -248,6 +248,18 @@ test('UTF-8 path helpers select native C++ regressions', () => {
   assert.equal(checks.cpp_tests, true)
 })
 
+test('host C++ dependency headers and Nitro patches select regressions', () => {
+  for (const file of [
+    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteLogs.hpp',
+    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteTypes.hpp',
+    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteQueryResults.hpp',
+    'packages/react-native-nitro-sqlite/nitrogen/generated/shared/c++/NitroSQLiteQueryResult.hpp',
+    'patches/react-native-nitro-modules+0.37.2.patch',
+  ]) {
+    assert.equal(selectChecks([file], false).cpp_tests, true, file)
+  }
+})
+
 test('generated platform bindings do not trigger the other mobile platform', () => {
   const checks = selectChecks(
     [

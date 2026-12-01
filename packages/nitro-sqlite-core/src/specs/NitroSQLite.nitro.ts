@@ -96,7 +96,8 @@ export declare class NitroSQLite extends HybridObject {
   /** Attach a database file to an open main database under an SQL schema alias.
    * @param mainDbName Name of the open main database.
    * @param dbNameToAttach File name of the database to attach, including Unicode characters or apostrophes.
-   * @param alias SQL schema name for the attached database. Spaces and quotes are preserved.
+   * @param alias SQL schema name, either raw or a complete SQL-quoted identifier.
+   * Complete double, single, backtick, or bracket quoting is decoded for compatibility.
    * Quote the alias as an SQL identifier when referencing it in a query.
    * @param location Directory relative to the platform database directory.
    */
@@ -109,7 +110,7 @@ export declare class NitroSQLite extends HybridObject {
   ): void
   /** Detach an attached database by its alias.
    * @param mainDbName Name of the open main database.
-   * @param alias SQL schema name used when attaching.
+   * @param alias Raw or SQL-quoted schema name used when attaching.
    */
   detach(mainDbName: string, alias: string): void
   /** Execute one SQL statement synchronously on the calling thread.

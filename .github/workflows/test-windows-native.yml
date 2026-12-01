@@ -10,6 +10,7 @@ on:
       - 'packages/react-native-nitro-sqlite/tests/cpp/**'
       - 'packages/react-native-nitro-sqlite/nitrogen/generated/shared/**'
       - 'scripts/prepare-cpp-test-headers.cjs'
+      - 'patches/react-native-nitro-modules*'
       - 'package.json'
       - 'bun.lock'
   workflow_dispatch:

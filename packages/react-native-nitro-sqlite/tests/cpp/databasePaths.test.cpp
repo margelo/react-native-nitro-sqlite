@@ -26,6 +26,36 @@ int main() {
     sqliteDetachDb(main, "my \"quoted\" alias");
     if (!fs::exists(directory / pathFromUtf8(attachedName)))
       throw std::runtime_error("attachment used the wrong UTF-8 filename");
+    struct AliasCase {
+      const char* attachAlias;
+      const char* schema;
+      const char* detachAlias;
+    };
+    const AliasCase aliases[] = {
+        {"archive", "archive", "archive"},
+        {"sales archive", "sales archive", R"("sales archive")"},
+        {R"("sales archive")", "sales archive", "sales archive"},
+        {R"("sales ""archive""")", "sales \"archive\"", R"("sales ""archive""")"},
+        {"'sales ''archive'''", "sales 'archive'", "'sales ''archive'''"},
+        {"`sales ``archive```", "sales `archive`", "`sales ``archive```"},
+        {"[sales archive]", "sales archive", "[sales archive]"},
+        {R"("""archive""")", R"("archive")", R"("""archive""")"},
+        {R"("raw"quote")", R"("raw"quote")", R"("raw"quote")"},
+        {"raw; SELECT 1", "raw; SELECT 1", "raw; SELECT 1"},
+    };
+    for (const auto& test : aliases) {
+      sqliteAttachDb(main, docPath, attachedName, test.attachAlias);
+      const auto schema =
+          sqliteExecuteRaw(main, "SELECT name FROM pragma_database_list WHERE name = ?", SQLiteQueryParams{std::string(test.schema)});
+      if (schema.rows.data->rows.size() != 1) {
+        throw std::runtime_error(std::string("attachment changed alias compatibility: ") + test.attachAlias);
+      }
+      sqliteDetachDb(main, test.detachAlias);
+      const auto remaining =
+          sqliteExecuteRaw(main, "SELECT name FROM pragma_database_list WHERE name = ?", SQLiteQueryParams{std::string(test.schema)});
+      if (!remaining.rows.data->rows.empty())
+        throw std::runtime_error("detach left the alias attached");
+    }
     sqliteOpenDb(connections, attachedName, docPath, false, std::nullopt);
     const auto attached = connections.get(attachedName);
     auto result = sqliteExecuteRaw(attached, "SELECT value FROM item", std::nullopt);
