@@ -202,6 +202,43 @@ describe('DatabaseQueue', () => {
     await expect(pending).resolves.toBe(42)
   })
 
+  it('drains reentrant work in order after a synchronous operation throws', async () => {
+    openDatabaseQueue(dbName)
+    const releaseStatement = deferred<void>()
+    const order: string[] = []
+    const pending: Promise<unknown>[] = []
+
+    expect(() =>
+      startOperationSync(dbName, () => {
+        pending.push(
+          queueStatementAsync(dbName, () => {
+            order.push('statement')
+            return releaseStatement.promise
+          }),
+          queueOperationAsync(dbName, async () => {
+            order.push('exclusive')
+          }),
+          queueStatementAsync(dbName, async () => {
+            order.push('after')
+          }),
+        )
+        expect(order).toEqual([])
+        throw new Error('sync failure')
+      }),
+    ).toThrow('sync failure')
+
+    expect(order).toEqual(['statement'])
+    expect(() => startOperationSync(dbName, () => 1)).toThrow('busy')
+    releaseStatement.resolve()
+    await Promise.all(pending)
+    expect(order).toEqual(['statement', 'exclusive', 'after'])
+    expect(startOperationSync(dbName, () => 42)).toBe(42)
+    closeDatabaseQueue(dbName)
+    expect(() => getDatabaseQueue(dbName)).toThrow('not open')
+    openDatabaseQueue(dbName)
+    expect(startOperationSync(dbName, () => 7)).toBe(7)
+  })
+
   it('keeps queues for different databases independent', async () => {
     openDatabaseQueue(dbName)
     openDatabaseQueue('other')
