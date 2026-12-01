@@ -1,0 +1,21 @@
+name: Label native changes
+
+on:
+  # Runs from the base branch with its labeler config, so fork PRs can be labelled without running their code.
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  label:
+    name: Label native changes
+    # The Release workflow tests release commits on every platform.
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@v7
