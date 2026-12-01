@@ -16,6 +16,7 @@ export async function readBenchmarkLaunch(): Promise<BenchmarkLaunch | null> {
   if (Platform.OS !== 'android') return null
 
   try {
+    // Only the link that started the app counts. See CONTRIBUTING.md for the cold-start command.
     const url = await Linking.getInitialURL()
     const match = url?.match(/^nitrosqlitebench:\/\/run\?([^#]+)$/)
     if (!match) return null
