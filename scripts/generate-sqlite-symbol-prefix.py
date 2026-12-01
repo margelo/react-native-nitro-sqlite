@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SQLITE = ROOT / "packages/react-native-nitro-sqlite/cpp/sqlite"
+SQLITE = ROOT / "packages/nitro-sqlite-core/cpp/sqlite"
 HEADER = SQLITE / "sqlite3.h"
 OUTPUT = SQLITE / "sqlite3-symbol-prefix.h"
 METADATA_SYMBOLS = {

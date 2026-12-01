@@ -22,7 +22,7 @@
   "homepage": "https://sqlite.margelo.com",
   "scripts": {
     "postinstall": "patch-package",
-    "typecheck": "tsc --build",
+    "typecheck": "node scripts/prepare-workspace-sources.mjs && tsc --build",
     "lint": "bun sqlite lint && bun example lint",
     "lint-cpp": "./scripts/clang-format.sh",
     "prettier": "prettier --write .",
@@ -33,7 +33,9 @@
     "sqlite": "bun --cwd packages/react-native-nitro-sqlite",
     "example": "bun --cwd example",
     "docs": "bun --cwd docs",
-    "typecheck:release": "tsc -p tsconfig.release.json"
+    "typecheck:release": "tsc -p tsconfig.release.json",
+    "prepare": "node scripts/prepare-workspace-sources.mjs",
+    "test:materialize": "node --test scripts/materialize-sqlite-sources.test.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
