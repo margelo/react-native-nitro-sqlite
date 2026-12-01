@@ -21,6 +21,8 @@ private:
                          const std::vector<jsi::PropNameID>* names = nullptr);
 
   SQLiteNativeQueryResults _data;
+  const size_t _rowCount;
+  size_t _remainingRows;
   size_t _retainedBytes;
 };
 

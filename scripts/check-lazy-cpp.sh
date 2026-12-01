@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# CocoaPods and CMake flatten Nitro's public headers into NitroModules/.
+headers=$(mktemp -d)
+trap 'rm -rf "$headers"' EXIT
+python3 - "$headers" "${NITRO_CPP_DIR:-node_modules/react-native-nitro-modules/cpp}" <<'PY'
+from pathlib import Path
+import sys
+output = Path(sys.argv[1]) / 'NitroModules'
+output.mkdir()
+for header in Path(sys.argv[2]).resolve().rglob('*.hpp'):
+    (output / header.name).symlink_to(header)
+PY
+
+for source in NitroSQLiteLazyQueryRows.cpp NitroSQLiteOperations.cpp; do
+  clang++ -std=c++20 -fsyntax-only \
+    -I"$headers" \
+    -Inode_modules/react-native/ReactCommon/jsi \
+    -Ipackages/react-native-nitro-sqlite/cpp \
+    -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
+    -Ipackages/react-native-nitro-sqlite/nitrogen/generated/shared/c++ \
+    "packages/react-native-nitro-sqlite/cpp/$source"
+done

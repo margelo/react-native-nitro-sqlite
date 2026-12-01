@@ -2,7 +2,11 @@ import type { CustomType } from 'nitro-core'
 import type { QueryResultRow } from '../types'
 import type { QueryColumnMetadata } from './NativeQueryResult'
 
-/** Rows of a completed query, converted to JavaScript on demand. */
+/** Rows of a completed query, converted to JavaScript on demand.
+ * Only `length`, `item()` and `toArray()` are available. Numeric indexing,
+ * iteration and `_array` are unsupported. JSON serialization includes `length`
+ * but no row values. Serialize `toArray()` to include the rows.
+ */
 export interface LazyQueryRows<Row extends QueryResultRow = QueryResultRow> {
   /** Number of rows in the completed result. Reading it does not convert rows. */
   readonly length: number
@@ -14,6 +18,8 @@ export interface LazyQueryRows<Row extends QueryResultRow = QueryResultRow> {
 
   /** Return all rows in SQL result order in a new array.
    * Each element is the same object that `item` returns for that index.
+   * Conversion runs synchronously and may throw.
+   * @returns A new array containing every cached row.
    */
   toArray(): Row[]
 }
@@ -28,6 +34,8 @@ export type SQLiteLazyQueryRows = CustomType<
 /** Native result of a completed statement with on-demand conversion.
  * The rows can outlive the statement and connection. Unconverted rows occupy
  * native memory while the rows object or one of its accessors is reachable.
+ * Conversion releases each native row, and converting every row releases the
+ * remaining positional storage. Otherwise GC determines when storage is released.
  */
 export interface NativeLazyQueryResult {
   /** SQLite's latest row change count. For a read-only query it may reflect an earlier write. */

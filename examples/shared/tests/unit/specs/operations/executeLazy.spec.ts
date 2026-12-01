@@ -48,6 +48,77 @@ export default function registerExecuteLazyUnitTests() {
     }
   })
 
+  it('ignores inherited caches and setters on its row accessors', () => {
+    const keys = ['cache', 'item', 'toArray', 'length']
+    const inherited = { cache: { 0: { value: 'inherited' } } }
+    let setterCalls = 0
+    try {
+      for (const key of keys) {
+        // eslint-disable-next-line no-extend-native -- Exercise inherited cache values and swallowed assignments.
+        Object.defineProperty(Object.prototype, key, {
+          configurable: true,
+          get() {
+            return key === 'cache' ? inherited.cache : undefined
+          },
+          set() {
+            setterCalls++
+          },
+        })
+      }
+      const { rows } = NitroSQLite.native.executeLazy(
+        TEST_DB_NAME,
+        'SELECT 42 AS value UNION ALL SELECT 7',
+      )
+      const first = rows.item(0)
+      const all = rows.toArray()
+      expect(first).toEqual({ value: 42 })
+      expect(rows.item(0)).toBe(first)
+      expect(all[0]).toBe(first)
+      expect(rows.item(1)).toBe(all[1])
+      expect(rows.length).toBe(2)
+      expect(rows.toArray()).toEqual(all)
+      expect(setterCalls).toBe(0)
+    } finally {
+      for (const key of keys) Reflect.deleteProperty(Object.prototype, key)
+    }
+  })
+
+  it('restores a row after conversion throws and handles nested row conversion', () => {
+    const key = 'nitroSQLiteLazyReentrantValue'
+    const { rows } = NitroSQLite.native.executeLazy(
+      TEST_DB_NAME,
+      `SELECT 1 AS ${key} UNION ALL SELECT 2`,
+    )
+    let shouldThrow = true
+    // eslint-disable-next-line no-extend-native -- Exercise conversion failure and nested access to the same result.
+    Object.defineProperty(Object.prototype, key, {
+      configurable: true,
+      set(this: object, value: unknown) {
+        if (shouldThrow) throw new Error('row conversion failed')
+        if (value === 1) expect(rows.item(1)).toEqual({ [key]: 2 })
+        Object.defineProperty(this, key, { value, enumerable: true })
+      },
+    })
+    try {
+      let conversionError: unknown
+      try {
+        rows.item(0)
+      } catch (error) {
+        conversionError = error
+      }
+      expect(conversionError instanceof Error && conversionError.message).toBe(
+        'row conversion failed',
+      )
+      shouldThrow = false
+      const first = rows.item(0)
+      expect(rows.toArray()).toEqual([{ [key]: 1 }, { [key]: 2 }])
+      expect(rows.item(0)).toBe(first)
+      expect(rows.length).toBe(2)
+    } finally {
+      Reflect.deleteProperty(Object.prototype, key)
+    }
+  })
+
   it('matches native eager values and metadata, including duplicate aliases and BLOBs', async () => {
     const query = `
       SELECT id, 'old' AS label, ? AS label, 1.5 AS "café", NULL AS nullable,

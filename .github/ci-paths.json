@@ -138,7 +138,9 @@
     "packages/nitro-sqlite/package.json",
     "packages/nitro-sqlite/nitro.json",
     "packages/nitro-sqlite/platform/cpp/**",
-    "packages/nitro-sqlite/src/specs/**"
+    "packages/nitro-sqlite/src/specs/**",
+    "packages/nitro-sqlite-core/cpp/SQLiteLazyQueryRows.*",
+    "scripts/check-lazy-cpp.sh"
   ],
   "docs": [
     ".github/workflows/**",

@@ -23,10 +23,20 @@ namespace {
       if (const auto* text = std::get_if<std::string>(&*value)) {
         bytes += stringAllocationSize(*text);
       } else if (const auto* blob = std::get_if<std::shared_ptr<ArrayBuffer>>(&*value)) {
-        bytes += (*blob)->getExternalMemorySize();
+        bytes += (*blob)->size();
       }
     }
     return bytes;
+  }
+
+  void defineOwnProperty(jsi::Runtime& runtime, const jsi::Object& target, const char* name, jsi::Value value) {
+    auto object = runtime.global().getPropertyAsObject(runtime, "Object");
+    auto descriptor = object.getPropertyAsFunction(runtime, "create").call(runtime, jsi::Value::null()).asObject(runtime);
+    descriptor.setProperty(runtime, "value", std::move(value));
+    descriptor.setProperty(runtime, "enumerable", true);
+    descriptor.setProperty(runtime, "writable", true);
+    descriptor.setProperty(runtime, "configurable", true);
+    object.getPropertyAsFunction(runtime, "defineProperty").call(runtime, target, jsi::String::createFromAscii(runtime, name), descriptor);
   }
 
   jsi::Value bindAccessor(jsi::Runtime& runtime, const jsi::Object& owner, const char* name, unsigned int arity,
@@ -38,9 +48,9 @@ namespace {
 } // namespace
 
 SQLiteLazyQueryRows::SQLiteLazyQueryRows(std::vector<std::string> columnNames, std::vector<SQLiteQueryResultRow> rows)
-    : HybridObject("SQLiteLazyQueryRows"), _data{std::move(columnNames), std::move(rows)},
-      _retainedBytes(sizeof(*this) + _data.columnNames.capacity() * sizeof(std::string) +
-                     _data.rows.capacity() * sizeof(SQLiteQueryResultRow)) {
+    : HybridObject("SQLiteLazyQueryRows"), _data{std::move(columnNames), std::move(rows)}, _rowCount(_data.rows.size()),
+      _remainingRows(_rowCount), _retainedBytes(sizeof(*this) + _data.columnNames.capacity() * sizeof(std::string) +
+                                                _data.rows.capacity() * sizeof(SQLiteQueryResultRow)) {
   for (const auto& name : _data.columnNames) {
     _retainedBytes += stringAllocationSize(name);
   }
@@ -51,28 +61,34 @@ SQLiteLazyQueryRows::SQLiteLazyQueryRows(std::vector<std::string> columnNames, s
 
 jsi::Object SQLiteLazyQueryRows::toRows(jsi::Runtime& runtime) {
   auto owner = toObject(runtime).asObject(runtime);
-  if (!owner.hasProperty(runtime, "cache")) {
-    auto object = runtime.global().getPropertyAsObject(runtime, "Object");
+  auto object = runtime.global().getPropertyAsObject(runtime, "Object");
+  auto hasOwnProperty = object.getPropertyAsObject(runtime, "prototype").getPropertyAsFunction(runtime, "hasOwnProperty");
+  if (!hasOwnProperty.callWithThis(runtime, owner, jsi::String::createFromAscii(runtime, "cache")).getBool()) {
     auto cache = object.getPropertyAsFunction(runtime, "create").call(runtime, jsi::Value::null());
-    owner.setProperty(runtime, "cache", std::move(cache));
+    defineOwnProperty(runtime, owner, "cache", std::move(cache));
   }
 
   // The bound functions keep the owner and its cache on the JS heap. Native code holds
   // no strong JS references, so even a cached row that references its result can be collected.
   jsi::Object result(runtime);
-  result.setProperty(runtime, "length", static_cast<double>(_data.rows.size()));
-  result.setProperty(
-      runtime, "item",
+  defineOwnProperty(runtime, result, "length", jsi::Value(static_cast<double>(_rowCount)));
+  defineOwnProperty(
+      runtime, result, "item",
       bindAccessor(runtime, owner, "item", 1, [](jsi::Runtime& rt, const jsi::Value& receiver, const jsi::Value* args, size_t count) {
         auto state = receiver.asObject(rt);
-        return dynamic_cast<SQLiteLazyQueryRows&>(*state.getNativeState(rt)).item(rt, state, args, count);
+        auto rows = std::dynamic_pointer_cast<SQLiteLazyQueryRows>(state.getNativeState(rt));
+        if (!rows)
+          throw jsi::JSError(rt, "Invalid SQLite lazy rows owner");
+        return rows->item(rt, state, args, count);
       }));
-  result.setProperty(
-      runtime, "toArray",
-      bindAccessor(runtime, owner, "toArray", 0, [](jsi::Runtime& rt, const jsi::Value& receiver, const jsi::Value*, size_t) {
-        auto state = receiver.asObject(rt);
-        return dynamic_cast<SQLiteLazyQueryRows&>(*state.getNativeState(rt)).toArray(rt, state);
-      }));
+  defineOwnProperty(runtime, result, "toArray",
+                    bindAccessor(runtime, owner, "toArray", 0, [](jsi::Runtime& rt, const jsi::Value& receiver, const jsi::Value*, size_t) {
+                      auto state = receiver.asObject(rt);
+                      auto rows = std::dynamic_pointer_cast<SQLiteLazyQueryRows>(state.getNativeState(rt));
+                      if (!rows)
+                        throw jsi::JSError(rt, "Invalid SQLite lazy rows owner");
+                      return rows->toArray(rt, state);
+                    }));
   return result;
 }
 
@@ -84,7 +100,7 @@ jsi::Value SQLiteLazyQueryRows::item(jsi::Runtime& runtime, const jsi::Object& o
   if (count == 0 || !args[0].isNumber())
     return jsi::Value::undefined();
   const double index = args[0].getNumber();
-  if (!(index >= 0 && index < _data.rows.size() && std::trunc(index) == index)) {
+  if (!(index >= 0 && index < _rowCount && std::trunc(index) == index)) {
     return jsi::Value::undefined();
   }
 
@@ -94,8 +110,8 @@ jsi::Value SQLiteLazyQueryRows::item(jsi::Runtime& runtime, const jsi::Object& o
 jsi::Array SQLiteLazyQueryRows::toArray(jsi::Runtime& runtime, const jsi::Object& owner) {
   const auto cache = owner.getPropertyAsObject(runtime, "cache");
   const auto names = makeQueryColumnNames(runtime, _data.columnNames);
-  jsi::Array array(runtime, _data.rows.size());
-  for (size_t index = 0; index < _data.rows.size(); index++) {
+  jsi::Array array(runtime, _rowCount);
+  for (size_t index = 0; index < _rowCount; index++) {
     array.setValueAtIndex(runtime, index, materialize(runtime, owner, cache, index, &names));
   }
   return array;
@@ -131,6 +147,11 @@ jsi::Value SQLiteLazyQueryRows::materialize(jsi::Runtime& runtime, const jsi::Ob
   // Nitro now accounts for any BLOB buffers on their JS ArrayBuffers.
   _retainedBytes -= rowAllocationSize(nativeRow);
   SQLiteQueryResultRow{}.swap(nativeRow);
+  if (--_remainingRows == 0) {
+    _retainedBytes = sizeof(*this);
+    std::vector<SQLiteQueryResultRow>{}.swap(_data.rows);
+    std::vector<std::string>{}.swap(_data.columnNames);
+  }
   owner.setExternalMemoryPressure(runtime, _retainedBytes);
   return row;
 }

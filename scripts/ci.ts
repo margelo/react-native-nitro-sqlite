@@ -83,6 +83,7 @@ function main(): void {
     throw new Error('GITHUB_OUTPUT is required')
   }
   const dependencies =
+    checks.cpp_tests ||
     checks.typescript ||
     checks.expo_plugin ||
     checks.docs ||

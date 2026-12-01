@@ -450,3 +450,13 @@ function enabled(checks: ReturnType<typeof selectChecks>): string[] {
     .filter(([, selected]) => selected)
     .map(([name]) => name)
 }
+
+test('lazy conversion changes always select host C++ checks', () => {
+  for (const file of [
+    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteLazyQueryRows.cpp',
+    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteQueryResults.hpp',
+    'scripts/check-lazy-cpp.sh',
+  ]) {
+    assert.equal(selectChecks([file], false).cpp_tests, true, file)
+  }
+})
