@@ -10,7 +10,7 @@ See [Configuration](/docs/configuration) for shared `package.json` settings.
 
 ## Database location
 
-Databases use the app's internal `filesDir`. See [file locations](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases) for the `location` option and prepopulated databases.
+Databases use the app's internal `filesDir`. Nitro SQLite opens existing databases in place after an app upgrade. SQLite writes temporary files to the app's cache directory. See [file locations](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases) for the `location` option and prepopulated databases.
 
 ## Commit I/O
 

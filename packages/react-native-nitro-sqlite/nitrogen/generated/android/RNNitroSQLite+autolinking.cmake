@@ -34,10 +34,9 @@ target_sources(
   ../nitrogen/generated/android/RNNitroSQLiteOnLoad.cpp
   # Shared Nitrogen C++ sources
   ../nitrogen/generated/shared/c++/HybridNitroSQLiteSpec.cpp
-  ../nitrogen/generated/shared/c++/HybridNitroSQLiteOnLoadSpec.cpp
   ../nitrogen/generated/shared/c++/HybridNitroSQLitePreparedStatementSpec.cpp
   # Android-specific Nitrogen C++ sources
-  ../nitrogen/generated/android/c++/JHybridNitroSQLiteOnLoadSpec.cpp
+  
 )
 
 # From node_modules/react-native/ReactAndroid/cmake-utils/folly-flags.cmake
