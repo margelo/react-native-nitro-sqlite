@@ -33,6 +33,13 @@ test('Expo example changes select the prebuild check without rebuilding native a
   assert.equal(checks.ios, false)
 })
 
+test('release configuration changes only select release automation checks', () => {
+  assert.deepEqual(
+    enabled(selectChecks(['release-please-config.json'], false)),
+    ['release'],
+  )
+})
+
 test('platform changes only select their platform', () => {
   assert.deepEqual(
     enabled(selectChecks(['example/android/app/build.gradle'], false)),
