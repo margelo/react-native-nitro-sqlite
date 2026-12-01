@@ -29,6 +29,118 @@ int liveStatements(sqlite3* db) {
   return count;
 }
 
+void testReuse(sqlite3* db) {
+  SQLiteStatementCache::Checkout checkout;
+  SQLiteStatementCache cache;
+  const std::string sql = "SELECT ?";
+  expect(cache.take(sql, checkout) == nullptr, "an empty cache misses");
+
+  sqlite3_stmt* statement = prepare(db, sql);
+  sqlite3_bind_int(statement, 1, 7);
+  expect(sqlite3_step(statement) == SQLITE_ROW && sqlite3_column_int(statement, 0) == 7, "first execution uses its binding");
+  sqlite3_reset(statement);
+  sqlite3_clear_bindings(statement);
+  cache.put(sql, statement, checkout);
+
+  expect(cache.take(sql, checkout) == statement, "a cache hit reuses the same statement");
+  expect(sqlite3_step(statement) == SQLITE_ROW && sqlite3_column_type(statement, 0) == SQLITE_NULL, "reuse sees cleared bindings");
+  sqlite3_reset(statement);
+  cache.put(sql, statement, checkout);
+  expect(liveStatements(db) == 1, "returning a cache hit keeps one statement");
+}
+
+void testOverlappingCheckouts(sqlite3* db) {
+  SQLiteStatementCache::Checkout outer;
+  SQLiteStatementCache::Checkout inner;
+  SQLiteStatementCache cache;
+  const std::string sql = "SELECT 1";
+  sqlite3_stmt* first = prepare(db, sql);
+  cache.put(sql, first, outer);
+  expect(cache.take(sql, outer) == first, "the outer execution borrows the cached statement");
+  expect(cache.take(sql, inner) == nullptr, "a reentrant execution must prepare its own statement");
+  sqlite3_stmt* second = prepare(db, sql);
+  cache.put(sql, second, inner);
+  cache.put(sql, first, outer);
+  expect(liveStatements(db) == 1, "returning the outer statement finalizes it");
+  expect(cache.take(sql, inner) == second, "the first statement returned for the same SQL wins");
+  cache.put(sql, second, inner);
+
+  expect(cache.take(sql, outer) == second, "borrow the winner again");
+  sqlite3_stmt* replacement = prepare(db, sql);
+  cache.put(sql, replacement, inner);
+  for (size_t i = 0; i < SQLiteStatementCache::kCapacity; i++) {
+    const std::string otherSql = "SELECT " + std::to_string(i + 2);
+    cache.put(otherSql, prepare(db, otherSql), inner);
+  }
+  expect(cache.take(sql, inner) == nullptr, "the returned reentrant statement can be evicted");
+  cache.put(sql, second, outer);
+  expect(cache.take(sql, outer) == second, "the outer statement can return after its replacement was evicted");
+  cache.put(sql, second, outer);
+}
+
+void testEviction(sqlite3* db) {
+  SQLiteStatementCache::Checkout checkout;
+  SQLiteStatementCache::Checkout inner;
+  SQLiteStatementCache cache;
+  for (size_t i = 0; i < SQLiteStatementCache::kCapacity; i++) {
+    const std::string sql = "SELECT " + std::to_string(i);
+    cache.put(sql, prepare(db, sql), checkout);
+  }
+  sqlite3_stmt* oldest = cache.take("SELECT 0", checkout);
+  expect(oldest != nullptr, "the oldest statement is still cached at capacity");
+  cache.put("SELECT 0", oldest, checkout);
+  const std::string newestSql = "SELECT " + std::to_string(SQLiteStatementCache::kCapacity);
+  cache.put(newestSql, prepare(db, newestSql), checkout);
+  expect(liveStatements(db) == static_cast<int>(SQLiteStatementCache::kCapacity), "the idle cache stays within capacity");
+  expect(cache.take("SELECT 1", checkout) == nullptr, "the least recently used statement is evicted");
+
+  expect(cache.take("SELECT 0", checkout) == oldest, "returning a hit makes it most recently used");
+  cache.put("SELECT -1", prepare(db, "SELECT -1"), inner);
+  expect(liveStatements(db) == static_cast<int>(SQLiteStatementCache::kCapacity) + 1,
+         "a checked-out statement does not count toward capacity");
+  cache.put("SELECT 0", oldest, checkout);
+  expect(liveStatements(db) == static_cast<int>(SQLiteStatementCache::kCapacity), "returning to a full cache evicts an idle statement");
+  expect(cache.take("SELECT 2", checkout) == nullptr, "returning to a full cache evicts the oldest idle statement");
+}
+
+void testReuseAfterError(sqlite3* db) {
+  expect(sqlite3_exec(db, "CREATE TABLE cache_error (id INTEGER PRIMARY KEY); INSERT INTO cache_error VALUES (1)", nullptr, nullptr,
+                      nullptr) == SQLITE_OK,
+         "set up a constraint violation");
+  SQLiteStatementCache::Checkout checkout;
+  SQLiteStatementCache cache;
+  const std::string sql = "INSERT INTO cache_error VALUES (?)";
+  sqlite3_stmt* statement = prepare(db, sql);
+  cache.put(sql, statement, checkout);
+  expect(cache.take(sql, checkout) == statement, "the failing execution begins with a cache hit");
+  sqlite3_bind_int(statement, 1, 1);
+  expect(sqlite3_step(statement) == SQLITE_CONSTRAINT, "inserting a duplicate key fails");
+  expect(sqlite3_reset(statement) == SQLITE_CONSTRAINT, "reset reports the previous failure");
+  sqlite3_clear_bindings(statement);
+  cache.put(sql, statement, checkout);
+  expect(cache.take(sql, checkout) == statement, "a reset statement is reusable after a failure");
+  sqlite3_bind_int(statement, 1, 2);
+  expect(sqlite3_step(statement) == SQLITE_DONE, "the next execution succeeds");
+  sqlite3_reset(statement);
+  sqlite3_clear_bindings(statement);
+  cache.put(sql, statement, checkout);
+}
+
+void testClear(sqlite3* db) {
+  SQLiteStatementCache::Checkout checkout;
+  SQLiteStatementCache cache;
+  const std::string sql = "SELECT 1";
+  sqlite3_stmt* statement = prepare(db, sql);
+  cache.put(sql, statement, checkout);
+  cache.put("SELECT 2", prepare(db, "SELECT 2"), checkout);
+  expect(cache.take(sql, checkout) == statement, "borrow a statement before clearing");
+  cache.clear();
+  expect(liveStatements(db) == 1 && sqlite3_next_stmt(db, nullptr) == statement, "clear finalizes only idle statements");
+  cache.put(sql, statement, checkout);
+  expect(cache.take(sql, checkout) == statement, "clear invalidates the old checkout position");
+  cache.put(sql, statement, checkout);
+}
+
 } // namespace
 
 int main() {
@@ -48,51 +160,14 @@ int main() {
     if (sqlite3_open(":memory:", &db) != SQLITE_OK) {
       throw std::runtime_error("cannot open an in-memory database");
     }
-    {
-      SQLiteStatementCache cache;
-      expect(cache.take("SELECT 1") == nullptr, "an empty cache has no statements");
-
-      sqlite3_stmt* first = prepare(db, "SELECT 1");
-      cache.put("SELECT 1", first);
-      expect(cache.take("SELECT 1") == first, "a cached statement is returned for the same SQL");
-      expect(cache.take("SELECT 1") == nullptr, "a taken statement leaves the cache");
-
-      // A returned statement runs again with new bindings.
-      sqlite3_stmt* bound = prepare(db, "SELECT ?");
-      sqlite3_bind_int(bound, 1, 7);
-      expect(sqlite3_step(bound) == SQLITE_ROW && sqlite3_column_int(bound, 0) == 7, "first execution");
-      sqlite3_reset(bound);
-      sqlite3_clear_bindings(bound);
-      cache.put("SELECT ?", bound);
-      sqlite3_stmt* reused = cache.take("SELECT ?");
-      sqlite3_bind_int(reused, 1, 9);
-      expect(sqlite3_step(reused) == SQLITE_ROW && sqlite3_column_int(reused, 0) == 9, "reused execution sees new bindings");
-      sqlite3_reset(reused);
-      cache.put("SELECT ?", reused);
-
-      // A second statement for SQL that is already cached is finalized instead of replacing it.
-      cache.put("SELECT 1", first);
-      cache.put("SELECT 1", prepare(db, "SELECT 1"));
-      expect(cache.take("SELECT 1") == first, "the cached statement is kept when a duplicate is returned");
-      cache.put("SELECT 1", first);
-
-      cache.clear();
-      expect(liveStatements(db) == 0, "clear finalizes every cached statement");
-
-      // The least recently used statement is finalized once the cache is full.
-      for (size_t i = 0; i <= SQLiteStatementCache::kCapacity; i++) {
-        const std::string sql = "SELECT " + std::to_string(i);
-        cache.put(sql, prepare(db, sql));
-      }
-      expect(liveStatements(db) == static_cast<int>(SQLiteStatementCache::kCapacity), "the cache never exceeds its capacity");
-      expect(cache.take("SELECT 0") == nullptr, "the least recently used statement is evicted");
-      sqlite3_stmt* newest = cache.take("SELECT " + std::to_string(SQLiteStatementCache::kCapacity));
-      expect(newest != nullptr, "the most recently used statement stays cached");
-      sqlite3_finalize(newest);
-    }
+    testReuse(db);
+    testOverlappingCheckouts(db);
+    testEviction(db);
+    testReuseAfterError(db);
+    testClear(db);
     expect(liveStatements(db) == 0, "destroying the cache finalizes its statements");
-    sqlite3_close(db);
-    std::cout << "[PASS] statement cache classification, reuse, eviction and cleanup\n";
+    expect(sqlite3_close(db) == SQLITE_OK, "the database closes without any live statements");
+    std::cout << "[PASS] statement cache reuse, reentrancy, eviction, error recovery and cleanup\n";
     return 0;
   } catch (const std::exception& error) {
     std::cerr << "[FAIL] " << error.what() << '\n';

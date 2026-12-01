@@ -8,10 +8,14 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 namespace fs = std::filesystem;
 using margelo::nitro::rnnitrosqlite::DatabaseConnections;
+using margelo::nitro::rnnitrosqlite::SQLiteConnection;
+
+static_assert(!std::is_invocable_v<decltype(&SQLiteConnection::enqueueAsync), SQLiteConnection&, std::function<void()>&>);
 
 namespace {
 
@@ -109,6 +113,13 @@ int main() {
     DatabaseConnections newOwner;
     newOwner.open("runtime.sqlite", runtimePath, false);
     const auto newConnection = newOwner.get("runtime.sqlite");
+    auto captureOwners = std::make_shared<std::promise<long>>();
+    auto payload = std::make_shared<int>(42);
+    std::function<void()> operation = [payload = std::move(payload), captureOwners] { captureOwners->set_value(payload.use_count()); };
+    auto owners = captureOwners->get_future();
+    newConnection->enqueueAsync(std::move(operation));
+    expect(owners.wait_for(std::chrono::seconds(5)) == std::future_status::ready, "queued connection operation must run");
+    expect(owners.get() == 1, "queued connection operation must own its capture without copying it");
     const auto newIndependentId = newOwner.openIndependent(runtimePath, false);
     expect(oldIndependentId != newIndependentId, "independent IDs must remain unique across owners");
     expectThrows([&]() { newOwner.get(oldIndependentId); }, "an owner must not resolve another owner's independent ID");

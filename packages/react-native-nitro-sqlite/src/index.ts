@@ -41,6 +41,7 @@ export type { NitroSQLite as NativeSQLite } from './specs/NitroSQLite.nitro'
 export type { PreparedStatement as NativePreparedStatement } from './specs/PreparedStatement.nitro'
 export type {
   NativeQueryResult,
+  NativeQueryResultBinding,
   NativeQueryRows,
   NativeRawQueryResult,
   NativeRawQueryRows,

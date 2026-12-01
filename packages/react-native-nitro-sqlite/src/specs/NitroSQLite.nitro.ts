@@ -7,7 +7,7 @@ import type {
   SQLiteQueryParams,
 } from '../types'
 import type {
-  NativeQueryResult,
+  NativeQueryResultBinding,
   NativeQueryRows,
   NativeRawQueryResult,
 } from './NativeQueryResult'
@@ -126,7 +126,7 @@ export declare class NitroSQLite extends HybridObject {
     query: string,
     params?: SQLiteQueryParams,
     requireTransaction?: boolean,
-  ): NativeQueryResult
+  ): NativeQueryResultBinding
   /** Execute one SQL statement on a background thread.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
@@ -151,7 +151,7 @@ export declare class NitroSQLite extends HybridObject {
     onRows?: (rows: NativeQueryRows) => void,
     rowBatchId?: number,
     requireTransaction?: boolean,
-  ): Promise<NativeQueryResult>
+  ): Promise<NativeQueryResultBinding>
   /** Set the function that receives row batches for `executeAsync` calls made with a `rowBatchId`.
    * The managed API sets it on its first async query and relies on it, so replacing it leaves managed
    * async queries with batched rows waiting for rows that never arrive.

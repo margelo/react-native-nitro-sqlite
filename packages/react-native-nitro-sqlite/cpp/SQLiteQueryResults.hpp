@@ -3,9 +3,11 @@
 #include "SQLiteTypes.hpp"
 #include <NitroModules/AnyJSON.hpp>
 #include <NitroModules/JSIConverter.hpp>
+#include <cstdint>
 #include <functional>
 #include <jsi/jsi.h>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -35,9 +37,23 @@ struct SQLiteNativeQueryResults {
   std::vector<SQLiteQueryResultRow> rows;
 };
 
-using SQLiteQueryResultData = std::variant<SQLiteJSONQueryResults, SQLiteNativeQueryResults>;
+enum class SQLiteResultCell : uint8_t { Null, Number, Text, Blob };
 
-// JSON is encoded on the SQLite thread. BLOBs and non-finite numbers retain their native values.
+struct SQLiteCompactResultBlock {
+  std::vector<SQLiteResultCell> cells;
+  std::vector<double> numbers;
+  std::vector<std::string> strings;
+  std::vector<ArrayBuffer> blobs;
+};
+
+struct SQLiteCompactQueryResults {
+  std::vector<std::string> columnNames;
+  std::vector<SQLiteCompactResultBlock> blocks;
+  size_t rowCount;
+};
+
+using SQLiteQueryResultData = std::variant<SQLiteNativeQueryResults, SQLiteJSONQueryResults, SQLiteCompactQueryResults>;
+
 struct SQLiteQueryResults {
   SQLiteQueryResults();
   explicit SQLiteQueryResults(SQLiteQueryResultData result);
@@ -45,26 +61,46 @@ struct SQLiteQueryResults {
   std::shared_ptr<const SQLiteQueryResultData> data;
 };
 
-/** Encodes SQLite rows as they are read, keeping only values JSON cannot represent in native storage. */
+/** Selects storage based on the thread that executes a named-row query. */
+enum class SQLiteExecutionMode { Synchronous, Asynchronous };
+
+/** Collects SQLite rows in native storage. Larger synchronous results use compact blocks;
+ * asynchronous batches can encode larger results as JSON on the worker.
+ */
 class SQLiteQueryResultBuilder final {
 public:
   /** Capture the statement's column names after SQLite has performed any automatic reprepare. */
-  explicit SQLiteQueryResultBuilder(std::vector<std::string> columnNames);
+  SQLiteQueryResultBuilder(std::vector<std::string> columnNames, SQLiteExecutionMode mode);
   /** Copy the current row before SQLite advances the statement or releases its column buffers. */
   void appendRow(sqlite3_stmt* statement);
   /** Number of rows in the batch that has not yet been handed to JavaScript. */
   size_t size() const {
     return _rowCount;
   }
-  /** Finish this batch and start an empty batch with the same columns. */
-  SQLiteQueryResults takeRows();
+  /** Column names used by this result and its metadata. */
+  const std::vector<std::string>& columnNames() const {
+    return _columnNames;
+  }
+  /** Finish this batch. The last batch can take ownership of the column names. */
+  SQLiteQueryResults takeRows(bool isFinalBatch = false);
 
 private:
-  void appendPatch(size_t columnIndex, SQLiteValue value);
+  bool startJSON();
+  void appendNativeRow(sqlite3_stmt* statement);
+  void appendCompactRow(sqlite3_stmt* statement);
+  void appendJSONRow(sqlite3_stmt* statement);
+  void appendBufferedValue(size_t rowIndex, size_t columnIndex, SQLiteValue value);
+  void appendPatch(size_t rowIndex, size_t columnIndex, SQLiteValue value);
 
   std::vector<std::string> _columnNames;
+  SQLiteExecutionMode _mode;
+  // Quoted column names followed by ':', built when the first batch switches to JSON.
   std::vector<std::string> _keys;
-  SQLiteQueryResultData _data;
+  bool _hasMalformedColumnName = false;
+  std::vector<SQLiteQueryResultRow> _nativeRows;
+  std::vector<SQLiteCompactResultBlock> _compactBlocks;
+  std::optional<SQLiteJSONQueryResults> _json;
+  size_t _jsonCapacity = 0;
   size_t _rowCount = 0;
 };
 

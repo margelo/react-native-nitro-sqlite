@@ -1,5 +1,6 @@
 #include "SQLiteJSON.hpp"
 #include "sqlite/sqlite3.h"
+#include <barrier>
 #include <bit>
 #include <cassert>
 #include <cmath>
@@ -9,6 +10,8 @@
 #include <limits>
 #include <random>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 using namespace margelo::nitro::rnnitrosqlite;
@@ -47,13 +50,26 @@ int main() {
     const double decoded = std::strtod(json.c_str(), &end);
     assert(end == json.c_str() + json.size());
     assert(std::bit_cast<uint64_t>(decoded) == std::bit_cast<uint64_t>(value));
-    // Apple targets use SQLite's formatter instead of floating-point to_chars.
+    // Older Apple systems can fall back to SQLite's formatter.
     if (value != 0) {
       char fallback[32];
       sqlite3_snprintf(sizeof(fallback), fallback, "%!.17g", value);
       assert(std::bit_cast<uint64_t>(std::strtod(fallback, nullptr)) == std::bit_cast<uint64_t>(value));
     }
   };
+  {
+    constexpr int workerCount = 4;
+    std::barrier start(workerCount);
+    std::vector<std::jthread> workers;
+    workers.reserve(workerCount);
+    for (int worker = 0; worker < workerCount; worker++) {
+      workers.emplace_back([&, worker] {
+        start.arrive_and_wait();
+        checkNumber(worker + 0.125);
+      });
+    }
+  }
+
   for (const double value : {0.0, -0.0, 1.0, -1.0, 0.1, std::nextafter(1.0, 2.0), std::numeric_limits<double>::max(),
                              std::numeric_limits<double>::min(), std::numeric_limits<double>::denorm_min()}) {
     checkNumber(value);
@@ -64,6 +80,14 @@ int main() {
     if (std::isfinite(value))
       checkNumber(value);
   }
+  const std::vector<std::pair<double, std::string>> integers = {{0.0, "0"},   {-0.0, "-0"},       {1.0, "1"},
+                                                                {-1.0, "-1"}, {12345.0, "12345"}, {9007199254740991.0, "9007199254740991"}};
+  for (const auto& [value, expected] : integers) {
+    std::string json;
+    assert(appendJSONNumber(json, value));
+    assert(json == expected);
+  }
+
   for (const double value :
        {std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN()}) {
     std::string json = "prefix";
