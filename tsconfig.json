@@ -2,12 +2,12 @@
   "files": [],
   "references": [
     { "path": "./packages/react-native-nitro-sqlite" },
-    { "path": "./packages/react-native-nitro-sqlite-vec" },
-    { "path": "./packages/react-native-nitro-sqlite-drizzle" },
-    { "path": "./packages/react-native-nitro-sqlite-kysely" },
-    { "path": "./packages/react-native-nitro-sqlite-mikro-orm" },
-    { "path": "./packages/react-native-nitro-sqlite-typeorm" },
+    { "path": "./packages/integrations/react-native/vec" },
+    { "path": "./packages/integrations/react-native/drizzle" },
+    { "path": "./packages/integrations/react-native/kysely" },
+    { "path": "./packages/integrations/react-native/mikro-orm" },
+    { "path": "./packages/integrations/react-native/typeorm" },
     { "path": "./packages/react-native-nitro-sqlite/plugin/tsconfig.build.json" },
-    { "path": "./example" }
+    { "path": "./examples/react-native" }
   ]
 }

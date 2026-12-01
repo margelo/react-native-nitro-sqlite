@@ -6,17 +6,9 @@ SQLite stores a database in a file. Closing a connection releases the native han
 
 ## Installation
 
-Install the prerelease in your NitroUI app:
+Install this pre-release adapter from a source checkout or local archive. The [NitroUI installation guide](../../docs/content/docs/nitro-ui/index.mdx) covers packaging the adapter, adding it to your app, and rebuilding for iOS or Android. The [example app](../../examples/nitro-ui/README.md) uses the adapter directly from the checkout.
 
-```sh
-npm install nitro-sqlite@next
-```
-
-The package includes its TypeScript API, native implementation, SQLite C source, generated bindings, and third-party notices. It does not need an unpublished shared package or React Native.
-
-The app must use Nitro Core and Nitrogen `1.0.0-alpha.nightly.137.gd4793c40b8b8`. The React Native package uses a different generation of Nitro, so its generated files cannot be reused here.
-
-Run the app's native preparation after installation, then rebuild its native app. Preparation discovers `nitro.json` from the app dependency, generates bindings, and adds the native module to the app's startup registration. On iOS the app must call `nitroUIRegisterAppModules()` before evaluating JavaScript, as the host's starter does.
+The adapter includes SQLite, its native bindings, and the TypeScript API. Install only the adapter for your host. See [Supported platforms](../../docs/content/docs/supported-platforms.mdx) for React Native installation and usage.
 
 On Android, the configured activity initializer records the application context before JavaScript starts. A custom runtime host must call `com.margelo.nitro.nitrosqlite.SQLiteModule.initialize(applicationContext)` before importing the package. The initializer keeps the application context across Activity recreation.
 

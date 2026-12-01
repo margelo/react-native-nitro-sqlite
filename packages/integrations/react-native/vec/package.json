@@ -1,0 +1,82 @@
+{
+  "name": "react-native-nitro-sqlite-vec",
+  "version": "10.5.0",
+  "description": "Vector search (sqlite-vec) for react-native-nitro-sqlite. Native sqlite-vec is statically linked into the core's single sqlite3 — no second SQLite, no runtime extension loading.",
+  "source": "./src/index",
+  "react-native": "./src/index",
+  "main": "./src/index",
+  "types": "./src/index",
+  "files": [
+    "src",
+    "!**/__tests__",
+    "cpp",
+    "RNNitroSqliteVec.podspec",
+    "Package.swift",
+    "app.plugin.js",
+    "react-native.config.js",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "test": "jest",
+    "typecheck": "tsc --build",
+    "lint": "eslint \"**/*.{js,ts,tsx}\" --fix",
+    "prepublishOnly": "bun typecheck"
+  },
+  "keywords": [
+    "react-native",
+    "sqlite",
+    "sqlite-vec",
+    "vector",
+    "vector-search",
+    "nitro-modules",
+    "ios",
+    "macos",
+    "android"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/margelo/nitro-sqlite.git"
+  },
+  "author": "Christoph Pader",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "peerDependencies": {
+    "react-native-nitro-sqlite": ">=11.0.0-0",
+    "expo": ">=55.0.0"
+  },
+  "devDependencies": {
+    "react-native-nitro-sqlite": "10.5.0",
+    "typescript": "^5.8.3"
+  },
+  "jest": {
+    "preset": "@react-native/jest-preset",
+    "watchman": false,
+    "testMatch": [
+      "<rootDir>/src/__tests__/**/*.test.ts"
+    ],
+    "collectCoverageFrom": [
+      "src/index.ts"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "branches": 100,
+        "functions": 100,
+        "lines": 100,
+        "statements": 100
+      }
+    }
+  },
+  "swiftpmConfig": {
+    "name": "RNNitroSqliteVec"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    }
+  }
+}

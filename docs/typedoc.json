@@ -1,11 +1,11 @@
 {
   "entryPoints": [
     "../packages/react-native-nitro-sqlite",
-    "../packages/react-native-nitro-sqlite-vec",
-    "../packages/react-native-nitro-sqlite-drizzle",
-    "../packages/react-native-nitro-sqlite-kysely",
-    "../packages/react-native-nitro-sqlite-mikro-orm",
-    "../packages/react-native-nitro-sqlite-typeorm",
+    "../packages/integrations/react-native/vec",
+    "../packages/integrations/react-native/drizzle",
+    "../packages/integrations/react-native/kysely",
+    "../packages/integrations/react-native/mikro-orm",
+    "../packages/integrations/react-native/typeorm",
     "./mock-api",
     "./plugin-api"
   ],

@@ -55,11 +55,11 @@ export function selectPodChecks(
         matchesPaths(file, [
           '**/*.podspec',
           '**/react-native.config.js',
-          'example/Gemfile*',
+          'examples/react-native/Gemfile*',
           'patches/**',
-          'example/macos/Podfile*',
-          'example/macos/scripts/*config*.js',
-          'example/macos/scripts/resolve-react-native.js',
+          'examples/react-native/macos/Podfile*',
+          'examples/react-native/macos/scripts/*config*.js',
+          'examples/react-native/macos/scripts/resolve-react-native.js',
         ]),
       ),
   }
@@ -120,10 +120,10 @@ function isNativePackage(name: string, root: string): boolean {
   }
   const directories = [
     '',
-    'example',
-    'example/macos',
+    'examples/react-native',
+    'examples/react-native/macos',
     'packages/react-native-nitro-sqlite',
-    'packages/react-native-nitro-sqlite-vec',
+    'packages/integrations/react-native/vec',
   ]
     .map((workspace) => join(root, workspace, 'node_modules', name))
     .filter((directory) => existsSync(join(directory, 'package.json')))

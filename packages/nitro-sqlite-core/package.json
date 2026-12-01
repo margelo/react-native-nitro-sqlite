@@ -1,6 +1,6 @@
 {
   "name": "nitro-sqlite-core",
-  "version": "10.4.0",
+  "version": "11.0.0",
   "private": true,
   "description": "Shared SQLite implementation and Nitro API sources",
   "license": "MIT",
@@ -9,5 +9,8 @@
     "src",
     "THIRD_PARTY_NOTICES.md",
     "scripts"
-  ]
+  ],
+  "dependencies": {
+    "nitro-core": "1.0.0-alpha.nightly.86.g15e19db42041"
+  }
 }

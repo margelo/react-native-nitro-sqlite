@@ -24,7 +24,7 @@ export async function publishRelease(version: string): Promise<void> {
     throw new Error('Release tag does not match HEAD.')
   execFileSync('bun', ['run', 'check:lockfile'], { stdio: 'inherit' })
   for (const name of releasePackages) {
-    const cwd = `packages/${name}`
+    const cwd = packageDirectory(name)
     execFileSync('bun', ['run', 'typecheck'], { cwd, stdio: 'inherit' })
     execFileSync('bun', ['run', 'lint'], { cwd, stdio: 'inherit' })
     execFileSync('bun', ['run', 'prepublishOnly'], { cwd, stdio: 'inherit' })
@@ -52,7 +52,7 @@ export async function publishRelease(version: string): Promise<void> {
         '--ignore-scripts',
       ],
       {
-        cwd: `packages/${name}`,
+        cwd: packageDirectory(name),
         stdio: ['inherit', 'inherit', 'pipe'],
         encoding: 'utf8',
       },
@@ -66,6 +66,13 @@ export async function publishRelease(version: string): Promise<void> {
   }
   // Verify after publishing every package, so npm's processing delays overlap.
   for (const name of pending) await verifyPublication(name, version, commit)
+}
+
+function packageDirectory(name: string): string {
+  const prefix = 'react-native-nitro-sqlite-'
+  return name.startsWith(prefix)
+    ? `packages/integrations/react-native/${name.slice(prefix.length)}`
+    : `packages/${name}`
 }
 
 if (

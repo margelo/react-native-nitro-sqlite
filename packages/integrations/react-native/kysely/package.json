@@ -1,0 +1,57 @@
+{
+  "name": "react-native-nitro-sqlite-kysely",
+  "version": "10.5.0",
+  "description": "Kysely SQLite dialect for React Native using Nitro SQLite.",
+  "source": "./src/index.ts",
+  "react-native": "./src/index.ts",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "files": [
+    "src",
+    "scripts",
+    "README.md",
+    "LICENSE",
+    "tsconfig.json"
+  ],
+  "scripts": {
+    "materialize": "node scripts/materialize.mjs",
+    "typecheck": "node scripts/materialize.mjs && tsc --build",
+    "prepack": "bun run typecheck",
+    "prepublishOnly": "bun run typecheck",
+    "test": "node scripts/materialize.mjs && node --experimental-strip-types --test tests/*.test.ts",
+    "pack": "bun pm pack",
+    "lint": "eslint \"src/**/*.ts\" --fix"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/margelo/nitro-sqlite.git",
+    "directory": "packages/integrations/react-native/kysely"
+  },
+  "author": "Christoph Pader",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "dependencies": {
+    "kysely-generic-sqlite": "^2.0.1"
+  },
+  "peerDependencies": {
+    "kysely": "^0.29.9",
+    "react-native-nitro-sqlite": ">=11.0.0-0"
+  },
+  "devDependencies": {
+    "kysely": "0.29.9",
+    "react-native-nitro-sqlite": "10.5.0",
+    "better-sqlite3": "^12.11.1",
+    "@types/node": "^25.0.0",
+    "typescript": "^6.0.3"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  }
+}

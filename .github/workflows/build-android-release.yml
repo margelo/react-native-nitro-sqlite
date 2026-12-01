@@ -46,8 +46,8 @@ jobs:
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
-      - name: Run Gradle Build for example/android/
-        working-directory: example/android
+      - name: Run Gradle Build for examples/react-native/android/
+        working-directory: examples/react-native/android
         run: ./gradlew assembleRelease --no-daemon --build-cache
 
       - name: Upload APK to Release
@@ -55,10 +55,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "${{ inputs.tag || github.event.release.tag_name }}" \
-            example/android/app/build/outputs/apk/release/app-release.apk#NitroSQLiteExample-${{ inputs.tag || github.event.release.tag_name }}.apk \
+            examples/react-native/android/app/build/outputs/apk/release/app-release.apk#RNNitroSQLiteExample-${{ inputs.tag || github.event.release.tag_name }}.apk \
             --clobber
 
       # Gradle cache doesn't like daemons
       - name: Stop Gradle Daemon
-        working-directory: example/android
+        working-directory: examples/react-native/android
         run: ./gradlew --stop

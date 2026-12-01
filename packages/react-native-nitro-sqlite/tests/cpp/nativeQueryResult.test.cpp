@@ -8,7 +8,11 @@
 
 using namespace facebook;
 using namespace margelo::nitro;
+#if defined(NITRO_SQLITE_STANDALONE)
+using namespace margelo::nitro::nitrosqlite;
+#else
 using namespace margelo::nitro::rnnitrosqlite;
+#endif
 
 namespace {
 

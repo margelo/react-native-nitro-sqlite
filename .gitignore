@@ -39,7 +39,7 @@ local.properties
 *.iml
 *.hprof
 .cxx/
-example/.cxx/
+examples/react-native/.cxx/
 *.keystore
 !debug.keystore
 .kotlin/
@@ -51,7 +51,7 @@ vendor/
 # Cocoapods
 #
 **/Pods
-example/vendor/bundle
+examples/react-native/vendor/bundle
 
 # Temporary files created by Metro to check the health of the file watcher
 63	.metro-health-check*

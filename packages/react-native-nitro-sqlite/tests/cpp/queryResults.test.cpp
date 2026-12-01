@@ -8,7 +8,7 @@
 
 using namespace facebook;
 using namespace margelo::nitro;
-using namespace margelo::nitro::rnnitrosqlite;
+using namespace margelo::nitro::nitrosqlite;
 
 namespace {
 

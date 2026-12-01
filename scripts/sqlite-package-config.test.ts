@@ -337,7 +337,7 @@ function dumpPackage(
       join(linkedCore, 'Package.swift'),
     )
     copyFileSync(
-      join(packageDirectory, '../react-native-nitro-sqlite-vec/Package.swift'),
+      join(packageDirectory, '../integrations/react-native/vec/Package.swift'),
       join(linkedVec, 'Package.swift'),
     )
     const env = { ...process.env }

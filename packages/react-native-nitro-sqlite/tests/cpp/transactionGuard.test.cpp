@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-using namespace margelo::nitro::rnnitrosqlite;
+using namespace margelo::nitro::nitrosqlite;
 
 void expect(bool condition, const std::string& message) {
   if (!condition)

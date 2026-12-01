@@ -76,7 +76,7 @@ test('rejects reused tags, non-increasing versions and malformed input', () => {
 test('validates internal dependency versions before publication', () => {
   fixture((directory) => {
     validateReleaseVersions('1.0.0')
-    const path = join(directory, 'example/package.json')
+    const path = join(directory, 'examples/react-native/package.json')
     const metadata = JSON.parse(readFileSync(path, 'utf8'))
     metadata.dependencies['react-native-nitro-sqlite-vec'] = '0.9.0'
     writeFileSync(path, JSON.stringify(metadata))
@@ -139,21 +139,21 @@ test('a prerelease lane starts from an exact version and continues with prerelea
 test('TypeORM package, core dependency and example dependencies must match the release version', () => {
   for (const [path, metadata] of [
     [
-      'packages/react-native-nitro-sqlite-typeorm/package.json',
+      'packages/integrations/react-native/typeorm/package.json',
       {
         version: '0.9.0',
         devDependencies: { 'react-native-nitro-sqlite': '1.0.0' },
       },
     ],
     [
-      'packages/react-native-nitro-sqlite-typeorm/package.json',
+      'packages/integrations/react-native/typeorm/package.json',
       {
         version: '1.0.0',
         devDependencies: { 'react-native-nitro-sqlite': '0.9.0' },
       },
     ],
     [
-      'example/package.json',
+      'examples/react-native/package.json',
       {
         version: '1.0.0',
         dependencies: {
@@ -167,7 +167,7 @@ test('TypeORM package, core dependency and example dependencies must match the r
       },
     ],
     [
-      'example/macos/package.json',
+      'examples/react-native/macos/package.json',
       { dependencies: { 'react-native-nitro-sqlite-typeorm': '0.9.0' } },
     ],
   ] satisfies [string, object][]) {
@@ -474,13 +474,13 @@ function fixture(run: (directory: string) => void): void {
     for (const path of [
       'package.json',
       'packages/react-native-nitro-sqlite/package.json',
-      'packages/react-native-nitro-sqlite-vec/package.json',
-      'packages/react-native-nitro-sqlite-drizzle/package.json',
-      'packages/react-native-nitro-sqlite-kysely/package.json',
-      'packages/react-native-nitro-sqlite-mikro-orm/package.json',
-      'packages/react-native-nitro-sqlite-typeorm/package.json',
-      'example/package.json',
-      'example/macos/package.json',
+      'packages/integrations/react-native/vec/package.json',
+      'packages/integrations/react-native/drizzle/package.json',
+      'packages/integrations/react-native/kysely/package.json',
+      'packages/integrations/react-native/mikro-orm/package.json',
+      'packages/integrations/react-native/typeorm/package.json',
+      'examples/react-native/package.json',
+      'examples/react-native/macos/package.json',
     ]) {
       mkdirSync(join(directory, path, '..'), { recursive: true })
       writeFileSync(

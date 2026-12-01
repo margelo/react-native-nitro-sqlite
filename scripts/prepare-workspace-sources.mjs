@@ -1,2 +1,5 @@
 import '../packages/react-native-nitro-sqlite/scripts/prepare-sources.mjs'
 import '../packages/nitro-sqlite/scripts/materialize.mjs'
+import '../packages/integrations/react-native/drizzle/scripts/materialize.mjs'
+import '../packages/integrations/react-native/kysely/scripts/materialize.mjs'
+import '../packages/integrations/react-native/mikro-orm/scripts/materialize.mjs'

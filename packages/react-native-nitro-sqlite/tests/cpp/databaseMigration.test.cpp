@@ -16,7 +16,7 @@
 #include <unistd.h>
 
 namespace fs = std::filesystem;
-using namespace margelo::nitro::rnnitrosqlite;
+using namespace margelo::nitro::nitrosqlite;
 
 namespace {
 
