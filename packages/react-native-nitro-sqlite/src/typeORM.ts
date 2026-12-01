@@ -13,7 +13,10 @@ import type {
 } from './types'
 import * as Operations from './operations/session'
 
-/** Callback-oriented connection returned to TypeORM. */
+/**
+ * Callback-oriented connection returned to TypeORM.
+ * @deprecated Import this type from `react-native-nitro-sqlite-typeorm` instead.
+ */
 export interface TypeOrmNitroSQLiteConnection {
   /** Execute SQL asynchronously and report the result through a callback. */
   executeSql: <RowData extends QueryResultRow = never>(
@@ -40,6 +43,7 @@ export interface TypeOrmNitroSQLiteConnection {
 /** Adapter for TypeORM's React Native driver. Application code should use `open()`.
  * `openDatabase` reports success or failure through callbacks and returns the
  * connection on success, or `null` when opening fails.
+ * @deprecated Import this adapter from `react-native-nitro-sqlite-typeorm` instead.
  */
 export const typeORMDriver = {
   /** Open a database for TypeORM.

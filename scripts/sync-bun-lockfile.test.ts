@@ -20,11 +20,13 @@ test('synchronizes stale workspace versions and dependency references', () => {
 
   try {
     mkdirSync(join(fixture, 'example'))
+    mkdirSync(join(fixture, 'example', 'macos'))
     mkdirSync(join(fixture, 'packages', 'core'), { recursive: true })
     mkdirSync(join(fixture, 'packages', 'vec'))
+    mkdirSync(join(fixture, 'packages', 'typeorm'))
     writeJson('package.json', {
       name: 'workspace',
-      workspaces: ['example', 'packages/*'],
+      workspaces: ['example', 'example/macos', 'packages/*'],
     })
     writeJson('example/package.json', {
       name: 'example',
@@ -40,14 +42,25 @@ test('synchronizes stale workspace versions and dependency references', () => {
       version: '9.8.2',
       devDependencies: { core: '9.8.2' },
     })
+    writeJson('packages/typeorm/package.json', {
+      name: 'react-native-nitro-sqlite-typeorm',
+      version: '9.8.2',
+      devDependencies: { core: '9.8.2' },
+    })
+    writeJson('example/macos/package.json', {
+      name: 'macos-example',
+      dependencies: { 'react-native-nitro-sqlite-typeorm': '9.8.2' },
+    })
     writeFileSync(
       join(fixture, 'bun.lock'),
       `{
   "workspaces": {
     "": { "name": "workspace" },
     "example": { "name": "example", "version": "9.8.1", "dependencies": { "core": "9.8.1", "vec": "9.8.1" } },
+    "example/macos": { "name": "macos-example", "dependencies": { "react-native-nitro-sqlite-typeorm": "9.8.1" } },
     "packages/core": { "name": "core", "version": "9.8.1" },
     "packages/vec": { "name": "vec", "version": "9.8.1", "devDependencies": { "core": "9.8.1" } },
+    "packages/typeorm": { "name": "react-native-nitro-sqlite-typeorm", "version": "9.8.1", "devDependencies": { "core": "9.8.1" } },
   },
 }
 `,
@@ -66,6 +79,13 @@ test('synchronizes stale workspace versions and dependency references', () => {
     })
     assert.equal(
       lockfile.workspaces['packages/vec'].devDependencies.core,
+      '9.8.2',
+    )
+    assert.equal(lockfile.workspaces['packages/typeorm'].version, '9.8.2')
+    assert.equal(
+      lockfile.workspaces['example/macos'].dependencies[
+        'react-native-nitro-sqlite-typeorm'
+      ],
       '9.8.2',
     )
 

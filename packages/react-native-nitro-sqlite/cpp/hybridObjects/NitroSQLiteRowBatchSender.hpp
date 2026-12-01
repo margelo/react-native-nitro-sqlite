@@ -77,9 +77,11 @@ private:
     // React Native's scheduler runs queued tasks until its queue is empty, and iOS delivers frame
     // callbacks to the JS thread outside that queue. Every few milliseconds, the next batch is
     // posted from another thread instead, so the queue can drain and the JS thread takes a frame.
+    // Android delivers frame callbacks as tasks in that queue, so they already run between batches,
+    // and the hop would only cost time (#530 doubled a 100,000-row read on a Galaxy S10e).
     // The same hop avoids recursion when the batch was handled before its listener was attached.
     const auto now = std::chrono::steady_clock::now();
-    const bool shouldYield = isAttachingListeners || now - _lastYield >= kYieldInterval;
+    const bool shouldYield = isAttachingListeners || (kYieldsForFrames && now - _lastYield >= kYieldInterval);
     if (!shouldYield) {
       postNext();
       return;
@@ -102,6 +104,11 @@ private:
     post(std::move(*next));
   }
 
+#ifdef __APPLE__
+  static constexpr bool kYieldsForFrames = true;
+#else
+  static constexpr bool kYieldsForFrames = false;
+#endif
   // Shorter than a frame at 120 Hz, but long enough that few batches pay for the extra hop.
   static constexpr auto kYieldInterval = std::chrono::milliseconds(4);
   static inline thread_local bool isAttachingListeners = false;

@@ -11,7 +11,7 @@ function createExampleBabelConfig(projectRoot, { buffer, crypto } = {}) {
       libraryPackage.source,
     ),
     'stream': 'readable-stream',
-    'react-native-sqlite-storage': libraryPackage.name,
+    'react-native-sqlite-storage': 'react-native-nitro-sqlite-typeorm',
     '^@nitro-sqlite/(.+)': path.join(
       __dirname,
       '../packages/react-native-nitro-sqlite/src/\\1',

@@ -37,9 +37,13 @@
     "packages/react-native-nitro-sqlite-drizzle/**/*.js",
     "packages/react-native-nitro-sqlite-drizzle/tsconfig.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
+    "packages/react-native-nitro-sqlite-kysely/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/**",
     "scripts/**/*.ts",
+    "scripts/typeorm-package.test.mjs",
     "example/jest*.js",
-    "packages/react-native-nitro-sqlite/plugin/**"
+    "packages/react-native-nitro-sqlite/plugin/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ],
   "cpp_format": [
     ".github/workflows/**",
@@ -81,11 +85,16 @@
     "packages/react-native-nitro-sqlite-vec/src/**",
     "packages/react-native-nitro-sqlite-vec/package.json",
     "packages/react-native-nitro-sqlite-drizzle/src/**",
+    "packages/react-native-nitro-sqlite-kysely/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/src/**",
+    "packages/react-native-nitro-sqlite-kysely/package.json",
+    "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "config/tsconfig.json",
     "package.json",
     "bun.lock",
-    "packages/react-native-nitro-sqlite/plugin/src/**"
+    "packages/react-native-nitro-sqlite/plugin/src/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ],
   "android": [
     ".github/workflows/**",
@@ -123,9 +132,15 @@
     "packages/react-native-nitro-sqlite-vec/src/**",
     "!packages/react-native-nitro-sqlite-vec/src/__tests__/**",
     "packages/react-native-nitro-sqlite-drizzle/src/**",
+    "packages/react-native-nitro-sqlite-kysely/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/metro.js",
+    "packages/react-native-nitro-sqlite-kysely/package.json",
+    "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "!packages/react-native-nitro-sqlite-drizzle/src/__tests__/**",
-    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**"
+    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ],
   "ios": [
     ".github/workflows/**",
@@ -166,9 +181,15 @@
     "packages/react-native-nitro-sqlite-vec/src/**",
     "!packages/react-native-nitro-sqlite-vec/src/__tests__/**",
     "packages/react-native-nitro-sqlite-drizzle/src/**",
+    "packages/react-native-nitro-sqlite-kysely/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/metro.js",
+    "packages/react-native-nitro-sqlite-kysely/package.json",
+    "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "!packages/react-native-nitro-sqlite-drizzle/src/__tests__/**",
-    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**"
+    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ],
   "macos": [
     ".github/workflows/**",
@@ -207,8 +228,13 @@
     "!packages/react-native-nitro-sqlite/src/__tests__/**",
     "!packages/react-native-nitro-sqlite-vec/src/__tests__/**",
     "packages/react-native-nitro-sqlite-drizzle/src/**",
+    "packages/react-native-nitro-sqlite-kysely/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/src/**",
+    "packages/react-native-nitro-sqlite-kysely/package.json",
+    "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "!packages/react-native-nitro-sqlite-drizzle/src/__tests__/**",
-    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**"
+    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ]
 }

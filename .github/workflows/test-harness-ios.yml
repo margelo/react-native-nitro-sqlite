@@ -6,6 +6,13 @@ on:
       full:
         type: boolean
         default: false
+      # Runs without frameworks too, for changes that can break only one linkage mode.
+      linkage:
+        type: boolean
+        default: false
+      lockfile:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,12 +24,14 @@ jobs:
     timeout-minutes: 40
     strategy:
       matrix:
-        config: ${{ fromJSON(inputs.full && '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"},{"name":"no_frameworks","frameworks":"","xcode":"26.5"},{"name":"static_frameworks","frameworks":"static","xcode":"26.2"}]' || '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"},{"name":"no_frameworks","frameworks":"","xcode":"26.5"}]') }}
+        config: ${{ fromJSON(inputs.full && '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"},{"name":"no_frameworks","frameworks":"","xcode":"26.5"},{"name":"static_frameworks","frameworks":"static","xcode":"26.2"}]' || inputs.linkage && '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"},{"name":"no_frameworks","frameworks":"","xcode":"26.5"}]' || '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"}]') }}
     env:
       USE_CCACHE: 1
       USE_FRAMEWORKS: ${{ matrix.config.frameworks }}
       IOS_SIMULATOR_NAME: iPhone 17 Pro
       IOS_SIMULATOR_OS: ${{ matrix.config.xcode }}
+      # The Podfile.lock is the same in every matrix entry, so one entry checks it.
+      CHECK_LOCKFILE: ${{ inputs.lockfile && matrix.config.name == 'static_frameworks' && matrix.config.xcode == '26.5' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -60,6 +69,42 @@ jobs:
       - name: Select Xcode ${{ matrix.config.xcode }}
         run: sudo xcode-select -s "/Applications/Xcode_${{ matrix.config.xcode }}.app/Contents/Developer"
 
+      - name: Install Pods
+        working-directory: example
+        run: bun pods
+
+      - name: Attach refreshed native lockfiles
+        if: always() && env.CHECK_LOCKFILE == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-lockfiles-ios
+          path: |
+            example/ios/Podfile.lock
+            example/Gemfile.lock
+          retention-days: 1
+      - name: Require committed native dependency resolutions
+        if: env.CHECK_LOCKFILE == 'true'
+        run: |
+          ruby scripts/ci-pod-lockfiles.rb example/ios/Podfile.lock
+          git diff --exit-code -- example/Gemfile.lock
+
+      - name: Build App
+        working-directory: example/ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ \
+            -derivedDataPath build/DerivedData -UseModernBuildSystem=YES \
+            -workspace NitroSQLiteExample.xcworkspace \
+            -scheme NitroSQLiteExample \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -showBuildTimingSummary \
+            ONLY_ACTIVE_ARCH=YES \
+            build \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+
       - name: Start iOS simulator
         run: |
           set -euo pipefail
@@ -79,27 +124,6 @@ jobs:
             xcrun simctl boot "$simulator_udid"
           fi
 
-      - name: Install Pods
-        working-directory: example
-        run: bun pods
-
-      - name: Build App
-        working-directory: example/ios
-        run: |
-          set -o pipefail
-          xcodebuild \
-            CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ \
-            -derivedDataPath build/DerivedData -UseModernBuildSystem=YES \
-            -workspace NitroSQLiteExample.xcworkspace \
-            -scheme NitroSQLiteExample \
-            -sdk iphonesimulator \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            -showBuildTimingSummary \
-            ONLY_ACTIVE_ARCH=YES \
-            build \
-            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
-
       - name: Wait for iOS simulator
         timeout-minutes: 10
         run: xcrun simctl bootstatus "$IOS_SIMULATOR_UDID" -b
@@ -108,8 +132,19 @@ jobs:
         uses: callstackincubator/react-native-harness@v1.7.0
         env:
           HARNESS_DEBUG: "1"
+          RN_HARNESS_DIAGNOSTICS: "1"
         with:
           app: ios/build/DerivedData/Build/Products/Debug-iphonesimulator/NitroSQLiteExample.app
           runner: ios
           projectRoot: example
           packageManager: bun
+
+      - name: Upload iOS test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: harness-ios-diagnostics-${{ matrix.config.name }}-xcode${{ matrix.config.xcode }}
+          path: example/.harness/diagnostics/**
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
