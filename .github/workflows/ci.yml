@@ -14,6 +14,7 @@ on:
       - 'package.json'
       - 'bun.lock'
       - 'tsconfig.json'
+      - '*release*.json'
       - '.clang-format'
       - '.prettierrc.js'
   pull_request:
@@ -50,6 +51,7 @@ jobs:
       android: ${{ steps.select.outputs.android }}
       android_configuration: ${{ steps.select.outputs.android_configuration }}
       ios: ${{ steps.select.outputs.ios }}
+      ios_linkage: ${{ steps.select.outputs.ios_linkage }}
       macos: ${{ steps.select.outputs.macos }}
       ios_pods: ${{ steps.pods.outputs.ios_pods }}
       macos_pods: ${{ steps.pods.outputs.macos_pods }}
@@ -110,6 +112,7 @@ jobs:
         run: |
           node --test scripts/ci-dependencies.test.ts
           bun run test:release
+          bun run typecheck:release
       - name: Test Harness Metro cache handoff
         if: steps.select.outputs.dependencies == 'true'
         run: node --test scripts/ci-harness-cache.test.ts
@@ -193,24 +196,11 @@ jobs:
           bun --cwd example/expo typecheck
           bun --cwd example/expo prebuild
 
-  lockfiles:
-    name: Native lockfiles
+  android:
+    name: Android
     needs: checks
     # Pushes to main skip native checks, but a push-triggered release calls this workflow with full set and needs them.
     if: >-
-      (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
-      (needs.checks.outputs.ios_pods == 'true' || needs.checks.outputs.macos_pods == 'true')
-    uses: ./.github/workflows/update-lockfiles.yml
-    with:
-      ios: ${{ needs.checks.outputs.ios_pods == 'true' }}
-      macos: ${{ needs.checks.outputs.macos_pods == 'true' }}
-
-  android:
-    name: Android
-    needs: [checks, lockfiles]
-    if: >-
-      !cancelled() && needs.checks.result == 'success' &&
-      (needs.lockfiles.result == 'success' || needs.lockfiles.result == 'skipped') &&
       (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
       needs.checks.outputs.android == 'true'
     uses: ./.github/workflows/test-harness-android.yml
@@ -220,22 +210,22 @@ jobs:
 
   ios:
     name: iOS
-    needs: [checks, lockfiles]
+    needs: checks
     if: >-
-      !cancelled() && needs.checks.result == 'success' &&
-      (needs.lockfiles.result == 'success' || needs.lockfiles.result == 'skipped') &&
       (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
-      needs.checks.outputs.ios == 'true'
+      (needs.checks.outputs.ios == 'true' || needs.checks.outputs.ios_pods == 'true')
     uses: ./.github/workflows/test-harness-ios.yml
     with:
+      lockfile: ${{ needs.checks.outputs.ios_pods == 'true' }}
       full: ${{ inputs.full || github.event_name == 'schedule' }}
+      linkage: ${{ needs.checks.outputs.ios_linkage == 'true' }}
 
   macos:
     name: macOS
-    needs: [checks, lockfiles]
+    needs: checks
     if: >-
-      !cancelled() && needs.checks.result == 'success' &&
-      (needs.lockfiles.result == 'success' || needs.lockfiles.result == 'skipped') &&
       (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
-      needs.checks.outputs.macos == 'true'
+      (needs.checks.outputs.macos == 'true' || needs.checks.outputs.macos_pods == 'true')
     uses: ./.github/workflows/test-macos.yml
+    with:
+      lockfile: ${{ needs.checks.outputs.macos_pods == 'true' }}

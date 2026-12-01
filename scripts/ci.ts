@@ -39,7 +39,25 @@ export function selectChecks(files: string[], full: boolean) {
       'scripts/android-sqlite-flags/**',
     ]),
     ios: selected(patterns.ios),
+    ios_linkage: selected([
+      '.github/workflows/**',
+      'bun.lock',
+      'example/Gemfile*',
+      'example/ios/Podfile',
+      'packages/react-native-nitro-sqlite/ios/**',
+      'packages/react-native-nitro-sqlite/nitrogen/generated/ios/**',
+      'packages/react-native-nitro-sqlite/RNNitroSQLite.podspec',
+      'packages/react-native-nitro-sqlite-vec/RNNitroSqliteVec.podspec',
+      'patches/react-native-nitro-modules*',
+    ]),
     macos: selected(patterns.macos),
+    release: selected([
+      '.github/workflows/**',
+      'scripts/**',
+      '*release*.json',
+      'package.json',
+      'bun.lock',
+    ]),
   }
 }
 
@@ -79,7 +97,8 @@ function main(): void {
     checks.docs ||
     checks.android ||
     checks.ios ||
-    checks.macos
+    checks.macos ||
+    checks.release
   appendFileSync(
     output,
     Object.entries({ ...checks, dependencies })
