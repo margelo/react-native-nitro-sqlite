@@ -5,7 +5,7 @@
 /// Copyright © Marc Rousavy @ Margelo
 ///
 
-package com.margelo.nitro.rnnitrosqlite
+package com.margelo.nitro.nitrosqlite
 
 internal class RNNitroSQLiteOnLoad {
   companion object {

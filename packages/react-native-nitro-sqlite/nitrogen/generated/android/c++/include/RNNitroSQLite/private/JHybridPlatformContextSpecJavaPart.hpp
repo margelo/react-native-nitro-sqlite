@@ -19,7 +19,7 @@ namespace margelo::nitro::rnnitrosqlite {
 
   struct JHybridPlatformContextSpecJavaPart : public jni::JavaClass<JHybridPlatformContextSpecJavaPart, JHybridObject::JavaPart> {
     using HybridType = JHybridPlatformContextSpec;
-    static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/rnnitrosqlite/HybridPlatformContextSpec;";
+    static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/nitrosqlite/HybridPlatformContextSpec;";
     std::shared_ptr<JHybridPlatformContextSpec> getJHybridPlatformContextSpec();
   };
 

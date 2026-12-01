@@ -5,7 +5,7 @@ import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
-import com.margelo.nitro.rnnitrosqlite.RNNitroSQLiteOnLoad
+import com.margelo.nitro.nitrosqlite.RNNitroSQLiteOnLoad
 
 
 class RNNitroSQLitePackage : TurboReactPackage() {

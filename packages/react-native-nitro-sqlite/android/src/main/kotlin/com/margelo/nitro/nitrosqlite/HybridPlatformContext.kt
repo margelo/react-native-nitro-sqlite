@@ -1,4 +1,4 @@
-package com.margelo.nitro.rnnitrosqlite
+package com.margelo.nitro.nitrosqlite
 
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip

@@ -5,13 +5,13 @@
 /// Copyright © Marc Rousavy @ Margelo
 ///
 
-package com.margelo.nitro.rnnitrosqlite
+package com.margelo.nitro.nitrosqlite
 
 import androidx.annotation.Keep
 import com.facebook.jni.HybridData
 import com.facebook.proguard.annotations.DoNotStrip
 import dalvik.annotation.optimization.FastNative
-import com.margelo.nitro.rnnitrosqlite.HybridPlatformContext
+import com.margelo.nitro.nitrosqlite.HybridPlatformContext
 import com.margelo.nitro.core.HybridObject
 
 /**
