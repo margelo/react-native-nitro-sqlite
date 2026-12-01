@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { GitHub, Manifest } from 'release-please'
 import {
   github,
   output,
@@ -72,23 +71,26 @@ for (let attempt = 0; ; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 30_000))
   }
 }
-const [owner, repo] = GITHUB_REPOSITORY.split('/')
-if (!owner || !repo) throw new Error('Invalid repository.')
-const client = await GitHub.create({
-  owner,
-  repo,
-  token: GH_TOKEN,
-  defaultBranch: GITHUB_REF_NAME,
-})
-const manifest = await Manifest.fromManifest(client, GITHUB_REF_NAME)
-const releases = (await manifest.createReleases()).filter(
-  (release) => release?.tagName === `v${RELEASE_VERSION}`,
+// The release checks run on this merge commit, then tag-release.ts tags it.
+const mergeCommit = github(
+  'pr',
+  'view',
+  RELEASE_PR,
+  '--repo',
+  GITHUB_REPOSITORY,
+  '--json',
+  'mergeCommit',
+  '--jq',
+  '.mergeCommit',
 )
-if (releases.length !== 1)
-  throw new Error(
-    'Release Please did not create the expected draft. Retry publication with release_tag if it already exists.',
-  )
+const mergeSha =
+  mergeCommit && typeof mergeCommit === 'object' && 'oid' in mergeCommit
+    ? mergeCommit.oid
+    : undefined
+if (typeof mergeSha !== 'string' || !/^[0-9a-f]{40}$/.test(mergeSha))
+  throw new Error('GitHub did not return the release merge commit.')
 output('tag', `v${RELEASE_VERSION}`)
+output('sha', mergeSha)
 
 function prField(field: string): string {
   if (!RELEASE_PR || !GITHUB_REPOSITORY)

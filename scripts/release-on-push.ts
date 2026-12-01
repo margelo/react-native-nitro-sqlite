@@ -21,12 +21,13 @@ const manifest = () =>
     '.release-please-manifest.json',
   )
 
-// A merged release PR becomes a draft release and tag first, as release-please-action does.
-// Later runs still pick up a merged PR whose run was cancelled, because its label stays pending.
-const [release] = (await (await manifest()).createReleases()).filter(
-  (release) => release !== undefined,
-)
-if (release) output('tag', release.tagName)
+// A merged release PR is tagged only after the release checks pass on its merge commit, in tag-release.ts.
+// Later runs still pick up a merged PR whose run was cancelled or failed, because its label stays pending.
+const [release] = await (await manifest()).buildReleases()
+if (release) {
+  output('release', release.tag.toString())
+  output('sha', release.sha)
+}
 
 // Conventional commits since the last release decide the patch, minor or major bump.
 const [pr] = (await (await manifest()).createPullRequests()).filter(
