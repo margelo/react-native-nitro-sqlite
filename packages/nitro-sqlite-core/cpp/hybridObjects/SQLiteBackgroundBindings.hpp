@@ -9,7 +9,7 @@ inline void copyArrayBufferParamsForBackgroundInPlace(SQLiteQueryBindings& bindi
   auto copyBuffer = [](SQLiteValue& value) {
     if (value) {
       if (auto* buffer = std::get_if<ArrayBuffer>(&*value)) {
-        *buffer = ArrayBuffer::copy(*buffer);
+        *buffer = buffer->size() == 0 ? ArrayBuffer::allocate(0) : ArrayBuffer::copy(*buffer);
       }
     }
   };

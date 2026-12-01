@@ -1,10 +1,9 @@
+import type { BatchQueryCommand, SQLiteQueryBindings } from './SQLiteQueryBindings'
 import { Android, iOS, type HybridObject } from 'nitro-core'
 import type {
-  BatchQueryCommand,
   BatchQueryResult,
   DatabaseChange,
   FileLoadResult,
-  SQLiteQueryBindings,
 } from '../types'
 import type {
   NativeQueryResultBinding,

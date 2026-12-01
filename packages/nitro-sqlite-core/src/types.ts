@@ -162,7 +162,9 @@ export enum ColumnType {
   NULL_VALUE,
 }
 
-/** SQL value. `undefined` binds as SQL NULL; result rows return `null`. */
+/** SQL value. `undefined` binds as SQL NULL; result rows return `null`.
+ * An empty `ArrayBuffer` binds as a zero-length BLOB, distinct from SQL NULL.
+ */
 export type SQLiteValue =
   | boolean
   | number
@@ -195,10 +197,7 @@ export type SQLiteNamedQueryParams = Record<string, SQLiteValue>
  * Bind one statement with either {@link SQLiteQueryParams | a positional array}
  * or {@link SQLiteNamedQueryParams | a record of exact placeholder names}.
  */
-export type SQLiteQueryBindings =
-  | SQLiteQueryParams
-  // Nitrogen recognizes Record directly and treats a record alias as a struct.
-  | Record<string, SQLiteValue>
+export type SQLiteQueryBindings = SQLiteQueryParams | SQLiteNamedQueryParams
 
 /** A row keyed by result column names. */
 export type QueryResultRow = Record<string, SQLiteValue>

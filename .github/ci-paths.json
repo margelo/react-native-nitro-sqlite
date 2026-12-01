@@ -369,7 +369,10 @@
     "packages/nitro-sqlite-drizzle-core/**",
     "packages/integrations/react-native/{drizzle,vec}/scripts/**",
     "packages/nitro-sqlite-core/scripts/**",
-    "packages/nitro-sqlite-core/package.json"
+    "packages/nitro-sqlite-core/package.json",
+    "scripts/test-bindings-jsi.py",
+    "packages/react-native-nitro-sqlite/tests/cpp/namedBindings.test.cpp",
+    "bunfig.toml"
   ],
   "nitro_ui": [
     ".github/workflows/**",

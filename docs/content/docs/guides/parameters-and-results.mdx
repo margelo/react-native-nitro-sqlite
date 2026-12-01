@@ -18,7 +18,7 @@ const result = await db.executeAsync(
 
 A plain `?` has no record key. To supply values for both anonymous and named placeholders in one statement, use a positional array ordered by SQLite parameter index. Unbound placeholders, `null`, and `undefined` all produce SQL NULL. Bindings start fresh on every execution, including when you reuse a prepared statement.
 
-The public `SQLiteValue` type permits `boolean`, `number`, `string`, `ArrayBuffer`, `null`, and `undefined`. Keep table and column names in your SQL. Parameters only bind values. An unknown record key or extra array value throws or rejects with `SqlExecutionError`. Binding errors omit parameter values. These rules apply to synchronous, asynchronous, batch, and prepared statement execution.
+The public `SQLiteValue` type permits `boolean`, `number`, `string`, `ArrayBuffer`, `null`, and `undefined`. An empty `ArrayBuffer` stores a zero-length BLOB, distinct from SQL NULL. Keep table and column names in your SQL. Parameters only bind values. An unknown record key or extra array value throws or rejects with `SqlExecutionError`. Binding errors omit parameter values. These rules apply to synchronous, asynchronous, batch, and prepared statement execution.
 
 Named records require an app built with the matching native library. Older binaries reject record bindings and accept only positional arrays. Rebuild and distribute the native app first, then target over-the-air JavaScript updates that use records only to compatible binaries. Keep positional bindings in updates for older binaries.
 

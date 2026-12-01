@@ -1,5 +1,5 @@
 import { Android, iOS, type HybridObject } from 'nitro-core'
-import type { SQLiteQueryBindings } from '../types'
+import type { SQLiteQueryBindings } from './SQLiteQueryBindings'
 import type {
   NativeQueryResultBinding,
   NativeRawQueryResult,

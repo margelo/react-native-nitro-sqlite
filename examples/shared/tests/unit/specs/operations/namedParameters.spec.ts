@@ -49,16 +49,28 @@ export default function registerNamedParameterUnitTests() {
     ])
   })
 
-  it('uses SQLite token boundaries for BOM, Unicode and padded slot names', () => {
-    for (const [query, name] of [
-      ['SELECT \uFEFF$x', '$x'],
-      ['SELECT :a𐍊', ':a𐍊'],
-      ['SELECT $x(\uFEFF)', '$x(\uFEFF)'],
-      ['SELECT $x(\u00A0)', '$x(\u00A0)'],
-      ['SELECT ?0000012', '?0000012'],
-    ] as const) {
-      expect(testDb.executeRaw(query, { [name]: 7 }).rows).toEqual([[7]])
-    }
+  for (const [query, name] of [
+    ['SELECT \uFEFF$x', '$x'],
+    ['SELECT :a𐍊', ':a𐍊'],
+    ['SELECT $x(\uFEFF)', '$x(\uFEFF)'],
+    ['SELECT $x(\u00A0)', '$x(\u00A0)'],
+    ['SELECT ?0000012', '?0000012'],
+  ] as const) {
+    it(`binds the exact SQLite token ${JSON.stringify(name)}`, async () => {
+      const params = { [name]: 7 }
+      expect(testDb.executeRaw(query, params).rows).toEqual([[7]])
+      expect((await testDb.executeRawAsync(query, params)).rows).toEqual([[7]])
+      const statement = testDb.prepare(query)
+      try {
+        expect(statement.executeRaw(params).rows).toEqual([[7]])
+        expect((await statement.executeRawAsync(params)).rows).toEqual([[7]])
+      } finally {
+        statement.finalize()
+      }
+    })
+  }
+
+  it('preserves SQLite token boundaries around BOM characters', () => {
     expect(testDb.executeRaw('SELECT \uFEFF$x', [7]).rows).toEqual([[7]])
     expect(testDb.executeRaw('SELECT 1 AS a\uFEFF$x', []).rows).toEqual([[1]])
     expect(
@@ -131,7 +143,29 @@ export default function registerNamedParameterUnitTests() {
     ).toEqual([['blob', '010101']])
   })
 
-  it('keeps a flat batch of BLOB values as one positional binding set', () => {
+  it('preserves empty BLOBs separately from NULL in both binding forms', async () => {
+    const query = 'SELECT typeof(:blob), length(:blob), :missing IS NULL'
+    const statement = testDb.prepare(query)
+    try {
+      for (const params of [
+        [new ArrayBuffer(0), null],
+        { ':blob': new ArrayBuffer(0), ':missing': null },
+      ]) {
+        expect(testDb.executeRaw(query, params).rows).toEqual([['blob', 0, 1]])
+        expect((await testDb.executeRawAsync(query, params)).rows).toEqual([
+          ['blob', 0, 1],
+        ])
+        expect(statement.executeRaw(params).rows).toEqual([['blob', 0, 1]])
+        expect((await statement.executeRawAsync(params)).rows).toEqual([
+          ['blob', 0, 1],
+        ])
+      }
+    } finally {
+      statement.finalize()
+    }
+  })
+
+  it('keeps a flat batch of BLOB values as one positional binding set', async () => {
     testDb.execute('CREATE TABLE blob_batch (first BLOB, second BLOB)')
     const result = NitroSQLite.native.executeBatch(TEST_DB_NAME, [
       {
@@ -145,6 +179,24 @@ export default function registerNamedParameterUnitTests() {
         'SELECT typeof(first), hex(first), typeof(second), hex(second) FROM blob_batch',
       ).rows,
     ).toEqual([['blob', '', 'blob', '00FF']])
+    await NitroSQLite.native.executeBatchAsync(TEST_DB_NAME, [
+      {
+        query: 'INSERT INTO blob_batch VALUES (:first, :second)',
+        params: [
+          {
+            ':first': new ArrayBuffer(0),
+            ':second': new Uint8Array([0, 255]).buffer,
+          },
+        ],
+      },
+    ])
+    expect(
+      testDb.executeRaw('SELECT typeof(first), length(first) FROM blob_batch')
+        .rows,
+    ).toEqual([
+      ['blob', 0],
+      ['blob', 0],
+    ])
   })
 
   it('rejects unknown keys without disclosing parameter values', async () => {
