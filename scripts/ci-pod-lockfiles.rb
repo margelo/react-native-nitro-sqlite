@@ -13,7 +13,7 @@ def check_pod_lockfiles(paths)
       next true
     end
 
-    warn "#{path}: dependency resolutions changed. Commit the updated native-lockfiles artifact."
+    warn "#{path}: dependency resolutions changed. Commit the lockfile from this job's native-lockfiles artifact."
     false
   end
 end
