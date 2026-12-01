@@ -43,7 +43,7 @@ export interface NativeQueryResult {
 export type NativeQueryResultBinding = CustomType<
   NativeQueryResult,
   'margelo::nitro::rnnitrosqlite::NativeQueryResult',
-  { include: 'RNNitroSQLite/NativeQueryResult.hpp' }
+  { include: 'results/NativeQueryResult.hpp' }
 >
 
 /** Result rows as arrays of column values, in column order. */

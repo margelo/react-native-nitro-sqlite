@@ -1,8 +1,8 @@
 #pragma once
 
 #include "SQLiteDatabaseConnections.hpp"
+#include "results/NativeQueryResult.hpp"
 #include "sqlite/sqlite3.h"
-#include <RNNitroSQLite/NativeQueryResult.hpp>
 #include <RNNitroSQLite/NativeRawQueryResult.hpp>
 #include <functional>
 #include <memory>

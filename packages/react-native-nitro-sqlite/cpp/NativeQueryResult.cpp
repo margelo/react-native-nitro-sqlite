@@ -1,7 +1,7 @@
+#include "results/NativeQueryResult.hpp"
 #include <NitroModules/JSIHelpers.hpp>
 #include <NitroModules/PropNameIDCache.hpp>
 #include <NitroModules/detail/RuntimeData.hpp>
-#include <RNNitroSQLite/NativeQueryResult.hpp>
 #include <optional>
 
 namespace margelo::nitro {

@@ -9,7 +9,7 @@
 
 #include <NitroModules/HybridObject.hpp>
 #include <NitroModules/HybridClass.hpp>
-#include "RNNitroSQLite/NativeQueryResult.hpp"
+#include "results/NativeQueryResult.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/Null.hpp>
 #include <string>

@@ -1,8 +1,8 @@
 #pragma once
 
+#include "ColumnType.hpp"
 #include <NitroModules/JSIConverter.hpp>
 #include <NitroModules/NitroDefines.hpp>
-#include <RNNitroSQLite/ColumnType.hpp>
 #include <string>
 #include <utility>
 
