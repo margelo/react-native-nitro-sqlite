@@ -7,7 +7,7 @@ SQLite stores tables in a file on the device. MikroORM maps entities to those ta
 
 ## Install the driver
 
-Install the matching versions in [the MikroORM quick start](/docs/integrations#mikro-orm). The example uses MikroORM 7.2.13 and Kysely 0.29.9.
+Install the matching versions in [the MikroORM quick start](/docs/integrations/orms#mikro-orm). The example uses MikroORM 7.2.13 and Kysely 0.29.9.
 
 Use `@mikro-orm/sql` for the shared SQLite platform. The `@mikro-orm/sqlite` package requires the Node.js `better-sqlite3` addon.
 
@@ -128,7 +128,7 @@ Assign the global even if an earlier polyfill installed `Buffer`. Keeping a Buff
 
 ## Store and read an entity
 
-The [MikroORM quick start](/docs/integrations#mikro-orm) defines a `Note` entity and stores and reads it using separate entity manager forks. Use a fork for each independent unit of work. For a long-lived database, create the ORM once and close it after its queries and transactions finish.
+The [MikroORM quick start](/docs/integrations/orms#mikro-orm) defines a `Note` entity and stores and reads it using separate entity manager forks. Use a fork for each independent unit of work. For a long-lived database, create the ORM once and close it after its queries and transactions finish.
 
 A file name in `dbName` selects the database in the app's SQLite directory. Pass Nitro SQLite's `location`, `readOnly`, or `encryptionKey` in `driverOptions`. An `encryptionKey` requires a licensed [SQLite SEE build](/docs/guides/encryption).
 

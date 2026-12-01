@@ -7,7 +7,7 @@ Pass `typeORMDriver` to a TypeORM `DataSource` with `type: 'react-native'` to us
 
 ## Configure module resolution
 
-Install the packages listed in [the TypeORM quick start](/docs/integrations#typeorm). The example uses TypeORM 1.1.2. Its browser build uses static class blocks. Configure the Babel transform and these resolution changes before you initialize the data source.
+Install the packages listed in [the TypeORM quick start](/docs/integrations/orms#typeorm). The example uses TypeORM 1.1.2. Its browser build uses static class blocks. Configure the Babel transform and these resolution changes before you initialize the data source.
 
 1. Expose `./package.json` in TypeORM's `exports` map. The repository keeps this as a persistent package patch:
 
@@ -40,7 +40,7 @@ Merge this plugin into your existing Babel configuration rather than replacing t
 
 ## Create a DataSource
 
-The [TypeORM quick start](/docs/integrations#typeorm) uses `EntitySchema` and `synchronize: true` to create the table in a new example database. For an app with existing data, register bundled migration classes in `migrations`, leave `synchronize` off, and call `await dataSource.runMigrations()` after initialization.
+The [TypeORM quick start](/docs/integrations/orms#typeorm) uses `EntitySchema` and `synchronize: true` to create the table in a new example database. For an app with existing data, register bundled migration classes in `migrations`, leave `synchronize` off, and call `await dataSource.runMigrations()` after initialization.
 
 `database` becomes the connection's `name`. `location` is a directory relative to the [platform database root](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases). Reuse the initialized data source while the app needs the database and call `await dataSource.destroy()` when its queries finish.
 

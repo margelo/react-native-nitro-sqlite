@@ -15,4 +15,4 @@ const db = new Kysely<Database>({
 })
 ```
 
-The first query opens an independent native handle. Await your queries and transactions before closing it with `await db.destroy()`. See the [Kysely quick start](https://sqlite.margelo.com/docs/integrations#kysely) for table creation and queries, and the [Kysely guide](https://sqlite.margelo.com/docs/integrations/kysely) for transactions and migrations.
+The first query opens an independent native handle. Await your queries and transactions before closing it with `await db.destroy()`. See the [Kysely quick start](https://sqlite.margelo.com/docs/integrations/orms#kysely) for table creation and queries, and the [Kysely guide](https://sqlite.margelo.com/docs/integrations/orms/kysely) for transactions and migrations.
