@@ -20,7 +20,7 @@ A plain `?` has no record key. To supply values for both anonymous and named pla
 
 The public `SQLiteValue` type permits `boolean`, `number`, `string`, `ArrayBuffer`, `null`, and `undefined`. Keep table and column names in your SQL. Parameters only bind values. An unknown record key or extra array value throws or rejects with `SqlExecutionError`. Binding errors omit parameter values. These rules apply to synchronous, asynchronous, batch, and prepared statement execution.
 
-Named records require an app built with the matching native library. Rebuild and distribute the native app before using record bindings in an over-the-air JavaScript update.
+Named records require an app built with the matching native library. Older binaries reject record bindings and accept only positional arrays. Rebuild and distribute the native app first, then target over-the-air JavaScript updates that use records only to compatible binaries. Keep positional bindings in updates for older binaries.
 
 ### Update typed wrappers and test doubles
 
