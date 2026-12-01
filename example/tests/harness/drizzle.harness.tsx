@@ -1,6 +1,13 @@
 import '@/initGlobals'
 import React from 'react'
-import { describe, expect, it, render, waitUntil } from 'react-native-harness'
+import {
+  cleanup,
+  describe,
+  expect,
+  it,
+  render,
+  waitUntil,
+} from 'react-native-harness'
 import { open } from 'react-native-nitro-sqlite'
 import { drizzle, useMigrations } from 'react-native-nitro-sqlite-drizzle'
 import migrations from 'react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/drizzle/migrations'
@@ -20,14 +27,20 @@ describe('useMigrations', () => {
       return null
     }
 
-    await render(<Migrations />)
-    await waitUntil(() => state?.success)
+    try {
+      await render(<Migrations />)
+      await waitUntil(() => Boolean(state?.success || state?.error))
+      if (state?.error) throw state.error
 
-    expect(
-      connection.execute("SELECT name FROM sqlite_master WHERE name = 'users'")
-        .results,
-    ).toEqual([{ name: 'users' }])
-    connection.close()
-    connection.delete()
+      expect(
+        connection.execute(
+          "SELECT name FROM sqlite_master WHERE name = 'users'",
+        ).results,
+      ).toEqual([{ name: 'users' }])
+    } finally {
+      cleanup()
+      connection.close()
+      connection.delete()
+    }
   })
 })

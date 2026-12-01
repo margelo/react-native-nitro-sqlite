@@ -15,9 +15,8 @@
 #include <fbjni/fbjni.h>
 #include <NitroModules/HybridObjectRegistry.hpp>
 
-#include "JHybridNitroSQLiteOnLoadSpec.hpp"
 #include "HybridNitroSQLite.hpp"
-#include <NitroModules/DefaultConstructableObject.hpp>
+#include "LegacySQLiteOnLoad.hpp"
 
 namespace margelo::nitro::rnnitrosqlite {
 
@@ -27,21 +26,14 @@ int initialize(JavaVM* vm) {
   });
 }
 
-struct JHybridNitroSQLiteOnLoadSpecImpl: public jni::JavaClass<JHybridNitroSQLiteOnLoadSpecImpl, JHybridNitroSQLiteOnLoadSpec::JavaPart> {
-  static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/rnnitrosqlite/HybridNitroSQLiteOnLoad;";
-  static std::shared_ptr<JHybridNitroSQLiteOnLoadSpec> create() {
-    static const auto constructorFn = javaClassStatic()->getConstructor<JHybridNitroSQLiteOnLoadSpecImpl::javaobject()>();
-    jni::local_ref<JHybridNitroSQLiteOnLoadSpec::JavaPart> javaPart = javaClassStatic()->newObject(constructorFn);
-    return javaPart->getJHybridNitroSQLiteOnLoadSpec();
-  }
-};
+
 
 void registerAllNatives() {
   using namespace margelo::nitro;
   using namespace margelo::nitro::rnnitrosqlite;
 
   // Register native JNI methods
-  margelo::nitro::rnnitrosqlite::JHybridNitroSQLiteOnLoadSpec::CxxPart::registerNatives();
+  
 
   // Register Nitro Hybrid Objects
   HybridObjectRegistry::registerHybridObjectConstructor(
@@ -56,7 +48,10 @@ void registerAllNatives() {
   HybridObjectRegistry::registerHybridObjectConstructor(
     "NitroSQLiteOnLoad",
     []() -> std::shared_ptr<HybridObject> {
-      return JHybridNitroSQLiteOnLoadSpecImpl::create();
+      static_assert(std::is_default_constructible_v<LegacySQLiteOnLoad>,
+                    "The HybridObject \"LegacySQLiteOnLoad\" is not default-constructible! "
+                    "Create a public constructor that takes zero arguments to be able to autolink this HybridObject.");
+      return std::make_shared<LegacySQLiteOnLoad>();
     }
   );
 }

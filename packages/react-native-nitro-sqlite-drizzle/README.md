@@ -28,4 +28,4 @@ const rows = await db.select().from(users)
 
 Every query is asynchronous. Inside `db.transaction()`, run queries through `tx`: a query awaited through `db` waits for the transaction and never completes.
 
-See the [Drizzle ORM guide](https://sqlite.margelo.com/docs/integrations/drizzle) for migrations with Drizzle Kit, `useMigrations`, and transactions.
+See the [Drizzle ORM guide](https://sqlite.margelo.com/docs/integrations/orms/drizzle) for migrations with Drizzle Kit, `useMigrations`, and transactions.

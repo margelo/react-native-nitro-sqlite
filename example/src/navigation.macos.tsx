@@ -9,9 +9,11 @@ import {
   type StackNavigationState,
   StackRouter,
   type StackRouterOptions,
+  type StaticConfig,
   type TypedNavigator,
   useNavigationBuilder,
 } from '@react-navigation/native'
+import { rootScreens } from './rootScreens'
 
 type MacOSStackNavigationOptions = {
   title?: string
@@ -82,21 +84,23 @@ function MacOSStackNavigator(
   )
 }
 
-function createMacOSStackNavigator<
-  ParamList extends ParamListBase,
->(): TypedNavigator<{
-  ParamList: ParamList
+type MacOSStackTypeBag = {
+  ParamList: ParamListBase
   NavigatorID: string | undefined
-  State: StackNavigationState<ParamList>
+  State: StackNavigationState<ParamListBase>
   ScreenOptions: MacOSStackNavigationOptions
   EventMap: EmptyEventMap
-  NavigationList: NavigationListBase<ParamList>
+  NavigationList: NavigationListBase<ParamListBase>
   Navigator: typeof MacOSStackNavigator
-}> {
-  return createNavigatorFactory(MacOSStackNavigator)()
 }
 
-export const RootStack = createMacOSStackNavigator()
+function createMacOSStackNavigator<
+  const Config extends StaticConfig<MacOSStackTypeBag>,
+>(config: Config): TypedNavigator<MacOSStackTypeBag, Config> {
+  return createNavigatorFactory(MacOSStackNavigator)(config)
+}
+
+export const RootStack = createMacOSStackNavigator({ screens: rootScreens })
 
 const styles = StyleSheet.create({
   container: {
