@@ -15,17 +15,33 @@
       ],
       "react-native-nitro-sqlite-mikro-orm": [
         "../packages/integrations/react-native/mikro-orm/src/index.ts"
-      ]
+      ],
+      "nitro-sqlite-typeorm": [
+        "../packages/integrations/nitro-ui/typeorm/src/index.ts"
+      ],
+      "nitro-sqlite-kysely": [
+        "../packages/integrations/nitro-ui/kysely/src/index.ts"
+      ],
+      "nitro-sqlite-mikro-orm": [
+        "../packages/integrations/nitro-ui/mikro-orm/src/index.ts"
+      ],
+      "nitro-sqlite": ["../packages/nitro-sqlite/src/index.ts"]
     }
   },
   "files": [
     "../packages/react-native-nitro-sqlite/src/index.ts",
+    "../packages/nitro-sqlite/src/index.ts",
     "../packages/react-native-nitro-sqlite/src/mock.ts",
     "../packages/integrations/react-native/vec/src/index.ts",
     "../packages/integrations/react-native/drizzle/src/index.ts",
+    "../packages/integrations/nitro-ui/vec/src/index.ts",
+    "../packages/integrations/nitro-ui/drizzle/src/index.ts",
     "../packages/integrations/react-native/typeorm/src/index.ts",
     "../packages/integrations/react-native/kysely/src/index.ts",
     "../packages/integrations/react-native/mikro-orm/src/index.ts",
+    "../packages/integrations/nitro-ui/typeorm/src/index.ts",
+    "../packages/integrations/nitro-ui/kysely/src/index.ts",
+    "../packages/integrations/nitro-ui/mikro-orm/src/index.ts",
     "../packages/react-native-nitro-sqlite/plugin/src/index.ts"
   ]
 }

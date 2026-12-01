@@ -5,7 +5,7 @@ description: Database storage, app groups, and Swift Package Manager build optio
 
 <span id="rtree-support" />
 
-See [Configuration](/docs/configuration) for shared `package.json` settings.
+The database directory and app group settings apply to both React Native and NitroUI. The Swift Package Manager overrides below belong to `react-native-nitro-sqlite`. See [supported platforms](/docs/supported-platforms) for host requirements.
 
 ## Set up Swift Package Manager
 
@@ -53,21 +53,21 @@ The selected group identifier must be a string. A non-string value throws an err
 
 ## Build settings
 
-Swift Package Manager reads the SQLite build settings when it resolves Nitro SQLite's package, and it caches the result. Changed environment variables are picked up automatically, but changes to [`package.json` settings](/docs/configuration) or Expo’s generated `ios/Podfile.properties.json` require a refresh. After changing them, delete `~/Library/Caches/org.swift.swiftpm/manifests` and rebuild.
+For React Native, Swift Package Manager reads the SQLite build settings when it resolves Nitro SQLite's package, and it caches the result. Changed environment variables are picked up automatically, but changes to [`package.json` settings](/docs/configuration) or Expo’s generated `ios/Podfile.properties.json` require a refresh. After changing them, delete `~/Library/Caches/org.swift.swiftpm/manifests` and rebuild.
 
 ## Bundled or system SQLite
 
-To use system SQLite instead of the bundled library, set `NITRO_SQLITE_USE_PHONE_VERSION=1` in the environment of the command that builds the app, for example `NITRO_SQLITE_USE_PHONE_VERSION=1 npx react-native run-ios`. Builds started from the Xcode app do not read your shell environment. The shared build settings cannot change system SQLite's capabilities.
+To use system SQLite in React Native, set `NITRO_SQLITE_USE_PHONE_VERSION=1` in the environment of the command that builds the app, for example `NITRO_SQLITE_USE_PHONE_VERSION=1 npx react-native run-ios`. Builds started from the Xcode app do not read your shell environment. The shared build settings cannot change system SQLite's capabilities.
 
 Apple’s SQLite can enable legacy table renaming. If a migration renames a table referenced by a view or trigger, run `PRAGMA legacy_alter_table = OFF` on that connection before `ALTER TABLE ... RENAME TO`. SQLite will update those references as part of the rename. See [SQLite’s table rename behavior](https://www.sqlite.org/lang_altertable.html#alter_table_rename).
 
 ## Thread safety and performance mode
 
-When set in the environment of the command that builds the app, `NITRO_SQLITE_THREADSAFE` and `NITRO_SQLITE_PERFORMANCE_MODE` override the corresponding [`package.json` settings](/docs/configuration). Both accept `true`, `false`, `1`, or `0`.
+In React Native builds, `NITRO_SQLITE_THREADSAFE` and `NITRO_SQLITE_PERFORMANCE_MODE` override the corresponding [`package.json` settings](/docs/configuration). Set them in the build command's environment. Both accept `true`, `false`, `1`, or `0`.
 
 ## Additional compile flags
 
-Use `iosSqliteFlags` in your app's `package.json` for additional SQLite features or to override individual build defaults. For example, to enable FTS5 full-text search:
+For React Native, use `iosSqliteFlags` in your app's `package.json` for additional SQLite features or to override individual build defaults. For example, to enable FTS5 full-text search:
 
 ```json
 {
@@ -79,11 +79,13 @@ Use `iosSqliteFlags` in your app's `package.json` for additional SQLite features
 
 The value accepts only `-DNAME` and `-DNAME=VALUE` definitions, separated by spaces. Custom definitions take precedence over the defaults from your other `package.json` settings.
 
+NitroUI uses its adapter's own `Package.swift` and does not read these React Native build overrides. See [NitroUI build settings](/docs/configuration#nitro-ui-build-settings).
+
 ## Vector search
 
 Use bundled SQLite for vector search. Apple's system SQLite does not support the automatic extension registration that sqlite-vec uses.
 
-Install `react-native-nitro-sqlite-vec`, then refresh the Swift packages from your app directory:
+In React Native, install `react-native-nitro-sqlite-vec`, then refresh the Swift packages from your app directory:
 
 ```sh
 npx react-native spm

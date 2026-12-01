@@ -1,0 +1,46 @@
+---
+title: Supported platforms
+description: React Native and NitroUI packages, version requirements, and OS coverage.
+---
+
+Nitro SQLite is a Nitro library for React Native and NitroUI. Choose the package for your app. Both packages use the same SQLite engine and TypeScript API.
+
+| Runtime      | Package                     | Installation                                  | Usage                                               |
+| ------------ | --------------------------- | --------------------------------------------- | --------------------------------------------------- |
+| React Native | `react-native-nitro-sqlite` | [Install on React Native](/docs/react-native) | [Run a first query](/docs/react-native/first-query) |
+| NitroUI      | `nitro-sqlite`              | [Install on NitroUI](/docs/nitro-ui)          | [Run a first query](/docs/nitro-ui/first-query)     |
+
+## Operating systems
+
+| OS       | React Native                                                                                      | NitroUI                                                              |
+| -------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| iOS      | Supported. The SQLite package requires iOS 16 or newer.                                           | Supported. The SQLite package requires iOS 16 or newer.              |
+| Android  | Supported. Use the Android minimum required by React Native and your app.                         | Supported. Use the Android minimum required by NitroUI and your app. |
+| macOS    | Use Nitro SQLite 10.x with Nitro Modules 0.37.2. [macOS compatibility](/docs/configuration/macos) | No documented build or example.                                      |
+| visionOS | Use Nitro SQLite 10.x with Nitro Modules 0.37.2.                                                  | No documented build or example.                                      |
+
+The library includes no native adapter for Windows or the web in this release. The [Node test mock](/docs/guides/node-test-mock) uses `better-sqlite3` for tests.
+
+## Runtime requirements
+
+React Native requires version 0.88 or newer with the New Architecture. Its SQLite adapter uses Nitro Modules, Nitro Core, and Nitrogen `1.0.0-alpha.nightly.138.g43e09c161101`.
+
+The NitroUI example uses SDK `0.2.0`. Its adapter uses Nitro Core and Nitrogen `1.0.0-alpha.nightly.137.gd4793c40b8b8`. Each package ships the bindings for its own runtime.
+
+## Shared API and platform-specific configuration
+
+Both adapters expose `open()`, managed connections, sync and async queries, batches, transactions, prepared statements, and errors. The TypeORM driver now has a separate companion package; its SQLite-root export remains available with a deprecation notice. See the [shared API reference](/api) and [SQLite concepts](/docs/concepts/databases-and-connections).
+
+## Optional integrations
+
+| Integration                                       | React Native                          | NitroUI                  |
+| ------------------------------------------------- | ------------------------------------- | ------------------------ |
+| [Drizzle ORM](/docs/integrations/orms/drizzle)    | `react-native-nitro-sqlite-drizzle`   | `nitro-sqlite-drizzle`   |
+| [Vector search](/docs/integrations/vector-search) | `react-native-nitro-sqlite-vec`       | `nitro-sqlite-vec`       |
+| [TypeORM](/docs/integrations/orms/typeorm)        | `react-native-nitro-sqlite-typeorm`   | `nitro-sqlite-typeorm`   |
+| [MikroORM](/docs/integrations/orms/mikro-orm)     | `react-native-nitro-sqlite-mikro-orm` | `nitro-sqlite-mikro-orm` |
+| [Kysely](/docs/integrations/orms/kysely)          | `react-native-nitro-sqlite-kysely`    | `nitro-sqlite-kysely`    |
+
+Each companion works with the SQLite adapter for the same runtime. React Native uses [native build settings](/docs/configuration) to enable vector search. NitroUI apps install the Vec companion and register the extension before opening a database.
+
+The [ORM setup guide](/docs/integrations/orms) explains how to build and install these local companion archives. No public companion release is assumed.

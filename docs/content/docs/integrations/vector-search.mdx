@@ -1,15 +1,41 @@
 ---
 title: Vector search with sqlite-vec
-description: Add vector search with the optional sqlite-vec package and its typed helpers.
+description: Enable sqlite-vec for vector search in React Native or NitroUI.
 ---
 
-Use `createVectorTable()` and `knnSearch()` from `react-native-nitro-sqlite-vec` to store vectors and find nearby matches. Vectors are numeric arrays, often called embeddings. The optional package adds sqlite-vec's `vec0` virtual tables to SQLite for those queries.
+Vectors are numeric arrays, often called embeddings. The sqlite-vec extension adds `vec0` virtual tables to SQLite so you can store vectors and find nearby matches. Its SQL works in either host once the native extension is registered. See [supported platforms](/docs/supported-platforms).
 
-## Enable vector search
+Install the companion for your runtime. Both expose the same functions for creating vector tables and finding neighbors.
 
-Install `react-native-nitro-sqlite-vec` alongside `react-native-nitro-sqlite`. Enable it for each platform you ship using the [iOS](/docs/configuration/ios#vector-search), [macOS](/docs/configuration/macos#apple-build-options), or [Android](/docs/configuration/android#vector-search) configuration page, then rebuild the native app. Expo projects add `react-native-nitro-sqlite-vec` to their app config's plugins instead; see [Expo configuration](/docs/configuration/expo#enable-vector-search). Check availability with `isVecAvailable(db)` before running vector queries. A JavaScript update alone cannot enable the extension.
+<span id="enable-vector-search" />
+
+## Enable vector search in React Native
+
+Install `react-native-nitro-sqlite-vec` alongside `react-native-nitro-sqlite`. Enable it for each platform you ship using the [iOS](/docs/configuration/ios#vector-search) or [Android](/docs/configuration/android#vector-search) configuration page, then rebuild the native app. Check availability with `isVecAvailable(db)` before running vector queries. A JavaScript update alone cannot enable the extension.
+
+Expo projects can enable Vec during prebuild with the [Vec config plugin](/docs/configuration/expo#enable-vector-search). For macOS, use the [10.x setup](/docs/configuration/macos#apple-build-options).
+
+## NitroUI
+
+Install the local `nitro-sqlite-vec` archive alongside the matching `nitro-sqlite` archive. The repository example uses a local file dependency for each package. Prepare and rebuild the native app after adding Vec, just as when [installing the SQLite adapter](/docs/nitro-ui). Vec links to the SQLite engine in the adapter.
+
+Call `registerVectorExtensions()` once at startup, before opening your first connection. Registration applies to connections opened afterward and lasts for the rest of the process.
+
+```ts
+import { open } from 'nitro-sqlite'
+import { registerVectorExtensions, vecVersion } from 'nitro-sqlite-vec'
+
+registerVectorExtensions()
+const db = open({ name: 'vectors.sqlite' })
+console.log(vecVersion(db))
+db.close()
+```
+
+<span id="create-and-search-a-vector-table" />
 
 ## Create and search a vector table
+
+The example below uses React Native imports. On NitroUI, import the same helpers from `nitro-sqlite-vec` and `open` from `nitro-sqlite` after registering the extension.
 
 ```ts
 import { open } from 'react-native-nitro-sqlite'

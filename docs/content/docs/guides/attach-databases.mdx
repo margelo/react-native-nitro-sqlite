@@ -5,6 +5,8 @@ description: Query another database file through a named SQLite schema.
 
 Use `db.attach()` to query another database file through an existing connection. Its alias becomes a SQLite schema name, which distinguishes its tables from those in the main database. Use it when one query needs data from both files.
 
+Examples use `react-native-nitro-sqlite` for React Native. In NitroUI, import from `nitro-sqlite` with the same APIs. See [supported platforms](/docs/supported-platforms).
+
 ## Attach and query a database
 
 In NitroSQLite, call `attach()` on an open connection. The alias becomes the SQLite schema name. Use the same platform root and relative `location` convention as `open()`.

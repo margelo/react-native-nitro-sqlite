@@ -26,19 +26,37 @@ export function DatabaseIllustration() {
 
     const onPointerMove = (event: PointerEvent) => {
       if (mobile.matches || reducedMotion.matches) return
-      const x = Math.max(-1, Math.min(1, event.clientX / window.innerWidth * 2 - 1))
-      const y = Math.max(-1, Math.min(1, event.clientY / window.innerHeight * 2 - 1))
+      const x = Math.max(
+        -1,
+        Math.min(1, (event.clientX / window.innerWidth) * 2 - 1),
+      )
+      const y = Math.max(
+        -1,
+        Math.min(1, (event.clientY / window.innerHeight) * 2 - 1),
+      )
       setPosition(x, y, (y + 1) / 2)
     }
-    const onPointerLeave = () => { if (!mobile.matches) setPosition(0, 0, 0.35) }
+    const onPointerLeave = () => {
+      if (!mobile.matches) setPosition(0, 0, 0.35)
+    }
     const onScroll = () => {
       if (!mobile.matches || reducedMotion.matches) return
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         const bounds = scene.getBoundingClientRect()
-        const progress = Math.max(0, Math.min(1, (window.innerHeight - bounds.top) / (window.innerHeight + bounds.height)))
+        const progress = Math.max(
+          0,
+          Math.min(
+            1,
+            (window.innerHeight - bounds.top) /
+              (window.innerHeight + bounds.height),
+          ),
+        )
         scene.style.setProperty('--scene-x', '0')
-        scene.style.setProperty('--scene-y', ((progress - 0.5) * 1.3).toFixed(3))
+        scene.style.setProperty(
+          '--scene-y',
+          ((progress - 0.5) * 1.3).toFixed(3),
+        )
         scene.style.setProperty('--scene-progress', progress.toFixed(3))
       })
     }
@@ -59,43 +77,84 @@ export function DatabaseIllustration() {
   }, [])
 
   return (
-    <div ref={sceneRef} className={styles.scene} role="img" aria-label="A React Native app queries SQLite through Nitro and receives the matching app data row">
-      <div className={styles.halo} aria-hidden="true" />
-      <div className={styles.visual} aria-hidden="true">
+    <div
+      ref={sceneRef}
+      className={styles.scene}
+      role="img"
+      aria-label="An app queries SQLite through Nitro and receives the matching app data row"
+    >
+      <div
+        className={styles.halo}
+        aria-hidden="true"
+      />
+      <div
+        className={styles.visual}
+        aria-hidden="true"
+      >
         <div className={styles.query}>
-          <span className={styles.queryHeader}><span>React Native app / query</span><span>parameter [42]</span></span>
-          <code><b>SELECT</b> id, message <b>FROM</b> app_data <b>WHERE</b> id = <em>?</em>;</code>
+          <span className={styles.queryHeader}>
+            <span>App / query</span>
+            <span>parameter [42]</span>
+          </span>
+          <code>
+            <b>SELECT</b> id, message <b>FROM</b> app_data <b>WHERE</b> id ={' '}
+            <em>?</em>;
+          </code>
         </div>
 
-        <div className={styles.binding}><span>Nitro binding</span><i /></div>
+        <div className={styles.binding}>
+          <span>Nitro binding</span>
+          <i />
+        </div>
 
         <div className={styles.stack}>
           <span className={styles.storageLabel}>SQLite / app_data</span>
           <div className={`${styles.page} ${styles.pageBack}`}>
             <div className={styles.pageSurface}>
               <span className={styles.pageIndex}>03</span>
-              <span className={styles.rows}><i /><i /><i /><i /></span>
+              <span className={styles.rows}>
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
             </div>
           </div>
           <div className={`${styles.page} ${styles.pageMiddle}`}>
             <div className={styles.pageSurface}>
               <span className={styles.pageIndex}>02</span>
-              <span className={styles.rows}><i /><i /><i /><i /></span>
+              <span className={styles.rows}>
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
             </div>
           </div>
           <div className={`${styles.page} ${styles.pageFront}`}>
             <div className={styles.pageSurface}>
               <span className={styles.pageIndex}>01</span>
-              <span className={styles.rows}><i /><i className={styles.match} /><i /><i /></span>
+              <span className={styles.rows}>
+                <i />
+                <i className={styles.match} />
+                <i />
+                <i />
+              </span>
             </div>
           </div>
         </div>
 
-        <div className={styles.returnPath}><span>Fast results, low overhead</span><i /></div>
+        <div className={styles.returnPath}>
+          <span>Fast results, low overhead</span>
+          <i />
+        </div>
 
         <div className={styles.result}>
-          <span className={styles.resultLabel}>React Native app / returned row</span>
-          <span className={styles.resultValues}><code>42</code><code>&quot;Works on my machine&quot;</code></span>
+          <span className={styles.resultLabel}>App / returned row</span>
+          <span className={styles.resultValues}>
+            <code>42</code>
+            <code>&quot;Works on my machine&quot;</code>
+          </span>
         </div>
       </div>
     </div>

@@ -3,6 +3,8 @@ title: MikroORM
 description: Store and query MikroORM entities in a local Nitro SQLite database.
 ---
 
+import { sourceUrl } from '@/lib/site'
+
 SQLite stores tables in a file on the device. [MikroORM](https://mikro-orm.io) maps entities to those tables, tracks changes to the entities you load, and writes pending changes when you call `flush()`. The Nitro SQLite driver executes those queries asynchronously on a dedicated native connection.
 
 ## Install the driver
@@ -13,7 +15,49 @@ Use `@mikro-orm/sql` for the shared SQLite platform. The `@mikro-orm/sqlite` pac
 
 `@mikro-orm/sql` exposes a single entry point that also includes other SQL dialects. Account for those modules when assessing your app's bundle size.
 
-This setup uses the MIT-licensed `@craftzdog/react-native-buffer` package's root entry point. It supports the `base64url` encoding that MikroORM cursors require. The `buffer@6.0.3` package does not. Quick Crypto is not required for this setup.
+MikroORM cursors encode with `base64url`, so the app's global `Buffer` must support it. React Native and NitroUI use different Buffer setups, described in their sections below.
+
+## Configure NitroUI
+
+The NitroUI example prepares MikroORM as a browser bundle before the SDK bundles the app. Follow the same preparation for another NitroUI app. Install `esbuild@0.28.1` as a development dependency, plus `buffer@6.0.3` and `reflect-metadata` as app dependencies.
+
+1. Copy <a href={sourceUrl('examples/nitro-ui/scripts/prepare-mikro-orm.mjs')}>`prepare-mikro-orm.mjs`</a> and <a href={sourceUrl('examples/nitro-ui/scripts/mikro-environment.mjs')}>`mikro-environment.mjs`</a> from the source checkout into your app's `scripts` directory. Run the preparation script before starting or bundling the app:
+
+   ```sh
+   node scripts/prepare-mikro-orm.mjs
+   ```
+
+   The script creates `.nitro/vendor/mikro-orm.js` and its type declarations. It uses browser conditions for filesystem stubs and keeps SQLite, Nitro Core, and Kysely as app dependencies. Keep `@mikro-orm/sql` and `nitro-sqlite-mikro-orm` in the same browser bundle. Import the ORM and driver from that bundle so they share the same classes.
+
+2. Keep the environment shim used by that preparation script. MikroORM expects `process.env` to be an object and checks environment variable names with `in`. The script redirects MikroORM's environment reads to `mikroOrmEnvironment`, which turns a string into `{ NODE_ENV: value }` and preserves an existing environment object. It does not replace the SDK global.
+
+3. Initialize `Buffer` with `base64url` support before importing ORM code. The repository's <a href={sourceUrl('examples/shared/buffer.ts')}>`buffer.ts`</a> adapts `buffer@6.0.3` for MikroORM cursor encoding. Copy that module into your app, then load it and `reflect-metadata` from your entry initialization:
+
+   ```ts
+   import 'reflect-metadata'
+   import { Buffer } from './buffer'
+
+   Object.assign(globalThis, { Buffer })
+   ```
+
+   Import this initialization before your app's database modules. The example uses <a href={sourceUrl('examples/nitro-ui/src/polyfills.ts')}>`polyfills.ts`</a> for this ordering. A plain `buffer@6.0.3` global without the adapter does not support MikroORM's `base64url` cursor encoding.
+
+4. In a module such as `src/database.ts`, import every MikroORM entry point from the prepared bundle:
+
+   ```ts
+   import {
+     defineEntity,
+     MikroORM,
+     NitroSQLiteDriver,
+     p,
+   } from '../.nitro/vendor/mikro-orm.js'
+   ```
+
+   The example's `scripts/prepare-shared.mjs` redirects its shared tests to this bundle. An app that imports the bundle directly does not need that test-source rewriting step. Pass explicit entity classes or schemas; device builds do not support filesystem entity discovery.
+
+## Configure React Native
+
+The Metro and Babel configuration below applies to React Native. This setup uses the MIT-licensed `@craftzdog/react-native-buffer` package's root entry point. It supports the `base64url` encoding that MikroORM cursors require. The `buffer@6.0.3` package does not. Quick Crypto is not required for this setup.
 
 Quick Base64 is a native dependency. Install pods for a bare iOS app, or create a new development build for an Expo app. Expo Go cannot load this native module. The package's Node.js fallback uses `base64-js`, which Metro also resolves when bundling. Install it explicitly because version 6.1.2 lists it only as a development dependency. This fallback is not a native-free React Native entry point.
 
@@ -21,7 +65,7 @@ Quick Base64 is a native dependency. Install pods for a bare iOS app, or create 
 
 The driver ships two build-time helpers. The Metro resolver selects MikroORM's browser stubs for filesystem access. The Babel plugin handles MikroORM's computed imports and leaves Unicode property escapes for Hermes.
 
-Nitro SQLite requires React Native 0.75 or later. These snippets explicitly enable [Metro package exports](https://metrobundler.dev/docs/package-exports/), which React Native enables by default only from 0.79. Keep exports enabled so the resolver can select MikroORM's browser stubs.
+This adapter requires React Native 0.88 or later. These snippets explicitly enable [Metro package exports](https://metrobundler.dev/docs/package-exports/), which React Native enables by default only from 0.79. Keep exports enabled so the resolver can select MikroORM's browser stubs.
 
 In a bare React Native app, start with your existing Metro configuration, including its resolver customizations. For a new app, use `getDefaultConfig(__dirname)` as below. Capture the existing resolver before wrapping it.
 
@@ -116,7 +160,7 @@ module.exports = {
 
 Keep your app's existing presets and plugins. Restart Metro with a clear cache after changing either file.
 
-Set up the JavaScript `Buffer` implementation before importing your ORM code. For example, add this to an initialization module and import it first from the app entry point.
+Set up the `Buffer` implementation before importing your ORM code. For example, add this to an initialization module and import it first from the app entry point.
 
 ```js
 import { Buffer } from '@craftzdog/react-native-buffer'
@@ -128,7 +172,42 @@ Assign the global even if an earlier polyfill installed `Buffer`. Keeping a Buff
 
 ## Store and read an entity
 
-The [MikroORM quick start](/docs/integrations/orms#mikro-orm) defines a `Note` entity and stores and reads it using separate entity manager forks. Use a fork for each independent unit of work. For a long-lived database, create the ORM once and close it after its queries and transactions finish.
+This example belongs in `src/database.ts` of the NitroUI app prepared above. In React Native, import `defineEntity`, `MikroORM`, and `p` from `@mikro-orm/sql`, and `NitroSQLiteDriver` from `react-native-nitro-sqlite-mikro-orm` after completing the Metro setup.
+
+```ts
+import {
+  defineEntity,
+  MikroORM,
+  NitroSQLiteDriver,
+  p,
+} from '../.nitro/vendor/mikro-orm.js'
+
+const Note = defineEntity({
+  name: 'Note',
+  properties: { id: p.integer().primary(), title: p.string() },
+})
+
+const orm = new MikroORM({
+  driver: NitroSQLiteDriver,
+  dbName: 'notes.sqlite',
+  entities: [Note],
+})
+
+try {
+  await orm.schema.update()
+  const writer = orm.em.fork()
+  const note = writer.create(Note, { title: 'Packing list' })
+  await writer.flush()
+  const saved = await orm.em.fork().findOneOrFail(Note, note.id)
+  console.log(saved.title)
+} finally {
+  await orm.close()
+}
+```
+
+Use versioned migrations for production schema changes. `schema.update()` is shown here for a new example database.
+
+The example above defines a `Note` entity and stores and reads it using separate entity manager forks. Use a fork for each independent unit of work. For a long-lived database, create the ORM once and close it after its queries and transactions finish.
 
 A file name in `dbName` selects the database in the app's SQLite directory. Pass Nitro SQLite's `location`, `readOnly`, or `encryptionKey` in `driverOptions`. An `encryptionKey` requires a licensed [SQLite SEE build](/docs/guides/encryption).
 

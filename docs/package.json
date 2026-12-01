@@ -7,7 +7,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "generate:api": "bun run --cwd .. prepare && typedoc --options typedoc.config.mjs && node scripts/check-api.mjs",
+    "generate:api": "bun run --cwd .. prepare && bun run --cwd ../packages/nitro-sqlite specs && bun run --cwd ../packages/integrations/nitro-ui/vec specs && typedoc --options typedoc.config.mjs && node scripts/check-api.mjs",
     "dev": "bun run generate:api && fumadocs-mdx && next dev --webpack",
     "build": "bun run generate:api && fumadocs-mdx && next build --webpack",
     "start": "next start",

@@ -1,11 +1,19 @@
-# NitroSQLite
+# Nitro SQLite
 
-> SQLite for React Native on iOS and Android, built with Nitro Modules.
+> Nitro SQLite is a Nitro library for React Native and NitroUI. Both packages expose the same TypeScript API for working with SQLite.
 
 ## Documentation
 
-- [Getting started](https://sqlite.margelo.com/docs): Installation, native setup, and a first query.
-- [API reference](https://sqlite.margelo.com/docs/api): Public methods and types.
+- [Supported platforms](/docs/supported-platforms) lists runtime versions and operating systems.
+- [React Native](/docs/react-native) covers installing react-native-nitro-sqlite and running a first query.
+- [NitroUI](/docs/nitro-ui) covers installing nitro-sqlite from the checkout and running a first query.
+- [Shared API reference](/api) documents methods and types.
+- [AI coding agents](/docs/guides/ai-agents) explains what to check in generated SQLite code.
+- [NitroSQLite skill](https://github.com/margelo/react-native-skills/blob/main/skills/react-native-nitro-sqlite/SKILL.md) covers React Native usage and migration.
+
+- [ORMs and query builders](/docs/integrations/orms) lists local companion installation for both hosts.
+- [Kysely](/docs/integrations/orms/kysely) covers typed queries, transaction leases, and migrations.
+- [MikroORM](/docs/integrations/orms/mikro-orm) covers entities, bundler setup, and SQL dumps.
+- [TypeORM](/docs/integrations/orms/typeorm) covers the separate companion and deprecated SQLite-root import.
+- [Expo configuration](/docs/configuration/expo) covers config plugins and native builds.
 - [Migrate from react-native-quick-sqlite](https://sqlite.margelo.com/docs/guides/migrate-from-quick-sqlite): `react-native-quick-sqlite` is deprecated and NitroSQLite is its successor. Covers the package swap, connection API changes, and keeping existing database files.
-- [AI coding agents](https://sqlite.margelo.com/docs/guides/ai-agents): Skill link and checks for generated code.
-- [NitroSQLite skill](https://github.com/margelo/react-native-skills/blob/main/skills/react-native-nitro-sqlite/SKILL.md): Task-specific guidance and references.

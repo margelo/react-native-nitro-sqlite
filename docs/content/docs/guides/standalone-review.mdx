@@ -1,46 +1,10 @@
 ---
 title: NitroUI
-description: Install SQLite in a NitroUI app on iOS and Android.
+description: Find the NitroUI installation and first-query guides.
 ---
 
-SQLite stores persistent data in database files. Opening a database creates a
-connection to a file, and closing that connection leaves the data available for
-the next connection. The native host supplies the app's storage directory before
-the shared SQLite implementation opens any files.
+Nitro SQLite runs on NitroUI through `nitro-sqlite`. The adapter uses the shared SQLite implementation and API without React Native.
 
-The `nitro-sqlite` package uses the same SQLite implementation and
-managed TypeScript API as `react-native-nitro-sqlite`. Its package includes its
-own bindings for Nitro Core and Nitrogen
-`1.0.0-alpha.nightly.137.gd4793c40b8b8`. React Native's generated bindings use a
-different Nitro version and must remain separate.
+Start with [Install on NitroUI](/docs/nitro-ui) for the source checkout and local archive paths. Then [run your first query](/docs/nitro-ui/first-query).
 
-Install the prerelease with `npm install nitro-sqlite@next`. Run the app's
-native preparation and rebuild its native app. The package contains its shared
-source files and requires no unpublished workspace package or React Native.
-
-```ts
-import { open } from 'nitro-sqlite'
-
-const database = open({ name: 'app.sqlite' })
-database.execute('CREATE TABLE IF NOT EXISTS notes (title TEXT NOT NULL)')
-await database.executeAsync('INSERT INTO notes VALUES (?)', ['First note'])
-const notes = database.execute<{ title: string }>('SELECT title FROM notes')
-database.close()
-```
-
-iOS defaults to Documents. `NitroSQLite_DatabaseLocation=ApplicationSupport`
-selects Application Support and migrates databases from Documents on access.
-`NitroSQLite_AppGroup` selects an entitled app group container. Each key falls
-back to its `RNNitroSQLite_*` counterpart when the neutral key is absent. When
-both are present, the neutral key takes precedence. The selected directories
-are unchanged. The app must register its native modules before JavaScript runs.
-
-Android stores databases in `Context.filesDir` and temporary files in
-`Context.cacheDir`. The activity initializer supplies the application context
-before JavaScript starts. A custom runtime host must call
-`com.margelo.nitro.nitrosqlite.SQLiteModule.initialize(applicationContext)`
-itself.
-
-`nitro-sqlite/errors` exports errors without creating the native root.
-Node tests can use `nitro-sqlite/mock` with the optional `better-sqlite3`
-dependency installed.
+The [supported platforms page](/docs/supported-platforms) lists the runtime versions and OS coverage. The [shared API reference](/api) describes the database operations.
