@@ -15,9 +15,9 @@
   },
   "dependencies": {
     "@r4ai/remark-callout": "^0.6.2",
-    "fumadocs-core": "16.9.2",
+    "fumadocs-core": "16.15.8",
     "fumadocs-mdx": "15.0.9",
-    "fumadocs-ui": "16.9.2",
+    "fumadocs-ui": "16.15.8",
     "lucide-react": "1.17.0",
     "next": "16.2.6",
     "react": "19.3.1",

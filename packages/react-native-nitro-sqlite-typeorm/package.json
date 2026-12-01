@@ -33,7 +33,7 @@
   },
   "author": "Christoph Pader",
   "license": "MIT",
-  "homepage": "https://sqlite.margelo.com/docs/integrations/typeorm",
+  "homepage": "https://sqlite.margelo.com/docs/integrations/orms/typeorm",
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
     "access": "public"
