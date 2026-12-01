@@ -106,6 +106,67 @@ export default function registerExecuteUnitTests() {
       )
     })
 
+    it('keeps inherited column names as own properties in sync and batched async rows', async () => {
+      const query = `
+        WITH RECURSIVE numbers(i) AS (
+          SELECT 0 UNION ALL SELECT i + 1 FROM numbers WHERE i < 256
+        )
+        SELECT
+          -1 AS id,
+          -1 AS "__proto__",
+          'ctor' AS constructor,
+          'str' AS toString,
+          i AS id,
+          CASE i % 4
+            WHEN 0 THEN X'0102'
+            WHEN 1 THEN 42
+            WHEN 2 THEN 'text'
+            ELSE NULL
+          END AS "__proto__"
+        FROM numbers
+        ORDER BY i
+      `
+      const expectedValues = [[1, 2], 42, 'text', null]
+
+      for (const { results } of [
+        testDb.execute(query),
+        await testDb.executeAsync(query),
+      ]) {
+        expect(results).toHaveLength(257)
+        expect(new Set(results).size).toBe(257)
+        for (const [index, row] of results.entries()) {
+          expect(Object.getPrototypeOf(row)).toBe(Object.prototype)
+          expect(Object.keys(row)).toEqual([
+            'id',
+            '__proto__',
+            'constructor',
+            'toString',
+          ])
+          expect(row.id).toBe(index)
+          expect(row.constructor).toBe('ctor')
+          expect(row.toString).toBe('str')
+
+          const descriptor = Object.getOwnPropertyDescriptor(row, '__proto__')
+          const value: unknown = descriptor?.value
+          expect(descriptor).toEqual({
+            value,
+            writable: true,
+            enumerable: true,
+            configurable: true,
+          })
+          const expected = expectedValues[index % expectedValues.length]
+          if (Array.isArray(expected)) {
+            if (!(value instanceof ArrayBuffer)) {
+              throw new Error('Expected the BLOB column to be an ArrayBuffer')
+            }
+            expect(Array.from(new Uint8Array(value))).toEqual(expected)
+          } else {
+            expect(value).toBe(expected)
+          }
+        }
+      }
+    })
+
     it('rejects a query that contains more than one statement', async () => {
       const query =
         'CREATE TABLE MultiStatementFirst (id INTEGER); CREATE TABLE MultiStatementSecond (id INTEGER)'

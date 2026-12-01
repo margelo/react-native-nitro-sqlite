@@ -2,9 +2,11 @@
 
 #include "NitroSQLiteTypes.hpp"
 #include <NitroModules/JSIConverter.hpp>
+#include <algorithm>
 #include <functional>
 #include <jsi/jsi.h>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -47,19 +49,47 @@ template <>
 struct JSIConverter<rnnitrosqlite::SQLiteQueryResults> final {
   static jsi::Value toJSI(jsi::Runtime& runtime, const rnnitrosqlite::SQLiteQueryResults& results) {
     const auto& data = *results.data;
+    if (data.rows.empty()) {
+      return jsi::Array(runtime, 0);
+    }
+
     std::vector<jsi::PropNameID> names;
     names.reserve(data.columnNames.size());
     for (const auto& name : data.columnNames) {
       names.emplace_back(jsi::PropNameID::forUtf8(runtime, reinterpret_cast<const uint8_t*>(name.data()), name.size()));
     }
 
+    jsi::Object probe(runtime);
+    const bool hasInheritedName =
+        std::any_of(names.begin(), names.end(), [&](const jsi::PropNameID& name) { return probe.hasProperty(runtime, name); });
+
+    struct RowPrototypeFunctions {
+      jsi::Function create;
+      jsi::Function setPrototypeOf;
+      jsi::Value prototype;
+    };
+    std::optional<RowPrototypeFunctions> rowPrototype;
+    if (hasInheritedName) {
+      // Older JSI versions lack native prototype helpers.
+      const auto object = runtime.global().getPropertyAsObject(runtime, "Object");
+      rowPrototype.emplace(RowPrototypeFunctions{
+          object.getPropertyAsFunction(runtime, "create"),
+          object.getPropertyAsFunction(runtime, "setPrototypeOf"),
+          object.getPropertyAsFunction(runtime, "getPrototypeOf").call(runtime, probe),
+      });
+    }
+
     jsi::Array array(runtime, data.rows.size());
     for (size_t rowIndex = 0; rowIndex < data.rows.size(); rowIndex++) {
-      jsi::Object object(runtime);
+      // Assigning a column such as "__proto__" on an ordinary object could invoke an inherited setter.
+      auto object = rowPrototype ? rowPrototype->create.call(runtime, jsi::Value::null()).getObject(runtime) : jsi::Object(runtime);
       const auto& row = data.rows[rowIndex];
       for (size_t columnIndex = 0; columnIndex < names.size(); columnIndex++) {
         // Repeated aliases overwrite earlier values, as the former row map did.
         object.setProperty(runtime, names[columnIndex], JSIConverter<rnnitrosqlite::SQLiteValue>::toJSI(runtime, row[columnIndex]));
+      }
+      if (rowPrototype) {
+        rowPrototype->setPrototypeOf.call(runtime, object, rowPrototype->prototype);
       }
       array.setValueAtIndex(runtime, rowIndex, std::move(object));
     }

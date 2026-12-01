@@ -1,7 +1,11 @@
 import type { CustomType } from 'react-native-nitro-modules'
 import type { ColumnType, SQLiteValue } from '../types'
 
-/** Result rows keyed by column name. Native rows become JavaScript objects on the JavaScript thread. */
+/**
+ * Native result rows become plain objects on the JavaScript thread.
+ * Column names, including `__proto__`, are own enumerable data properties.
+ * When a name is repeated, its last value wins.
+ */
 export type NitroSQLiteQueryRows = CustomType<
   Record<string, SQLiteValue>[],
   'margelo::nitro::rnnitrosqlite::SQLiteQueryResults',
