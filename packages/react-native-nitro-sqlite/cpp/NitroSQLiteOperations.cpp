@@ -321,10 +321,8 @@ namespace {
       metadata->insert({columnName, std::move(columnMeta)});
     }
 
-    NitroSQLiteQueryResult result;
-    result.rowsAffected = sqlite3_changes(db);
-    result.insertId = static_cast<double>(sqlite3_last_insert_rowid(db));
-    result.results = SQLiteQueryResults(std::move(columnNames), std::move(rows));
+    NitroSQLiteQueryResult result(sqlite3_changes(db), static_cast<double>(sqlite3_last_insert_rowid(db)),
+                                  SQLiteQueryResults(std::move(columnNames), std::move(rows)), std::nullopt, std::nullopt);
     result.metadata = std::move(metadata);
     if (batchedRowCount > 0) {
       result.batchedRowCount = static_cast<double>(batchedRowCount);
