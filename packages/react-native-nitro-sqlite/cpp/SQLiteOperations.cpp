@@ -234,13 +234,14 @@ namespace {
     return names;
   }
 
-  NativeQueryResult executeStatement(sqlite3* db, sqlite3_stmt* statement, const SQLiteRowBatchHandler& onRows = nullptr) {
+  NativeQueryResult executeStatement(sqlite3* db, sqlite3_stmt* statement, SQLiteExecutionMode mode,
+                                     const SQLiteRowBatchHandler& onRows = nullptr) {
     std::optional<SQLiteQueryResultBuilder> rows;
     size_t rowBatchCount = 0;
     consumeStatement(db, statement, [&](sqlite3_stmt* currentStatement) {
       if (!rows) {
         // sqlite3_step() may reprepare a statement after a schema change.
-        rows.emplace(readResultColumnNames(db, currentStatement));
+        rows.emplace(readResultColumnNames(db, currentStatement), mode);
       }
       rows->appendRow(currentStatement);
       if (onRows && rows->size() == kRowBatchSize) {
@@ -249,7 +250,7 @@ namespace {
       }
     });
     if (!rows) {
-      rows.emplace(readResultColumnNames(db, statement));
+      rows.emplace(readResultColumnNames(db, statement), mode);
     }
 
     const auto& columnNames = rows->columnNames();
@@ -315,10 +316,10 @@ namespace {
 } // namespace
 
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
-                                const std::optional<SQLiteQueryParams>& params, const SQLiteRowBatchHandler& onRows,
-                                bool requireTransaction) {
+                                const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode,
+                                const SQLiteRowBatchHandler& onRows, bool requireTransaction) {
   return executeCached(connection, query, params, requireTransaction,
-                       [&](sqlite3* db, sqlite3_stmt* statement) { return executeStatement(db, statement, onRows); });
+                       [&](sqlite3* db, sqlite3_stmt* statement) { return executeStatement(db, statement, mode, onRows); });
 }
 
 NativeRawQueryResult sqliteExecuteRaw(const SQLiteConnectionPtr& connection, const std::string& query,
@@ -415,8 +416,8 @@ auto SQLitePreparedStatement::executeBound(const std::optional<SQLiteQueryParams
   }
 }
 
-NativeQueryResult SQLitePreparedStatement::execute(const std::optional<SQLiteQueryParams>& params) {
-  return executeBound(params, [](sqlite3* database, sqlite3_stmt* statement) { return executeStatement(database, statement); });
+NativeQueryResult SQLitePreparedStatement::execute(const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode) {
+  return executeBound(params, [mode](sqlite3* database, sqlite3_stmt* statement) { return executeStatement(database, statement, mode); });
 }
 
 NativeRawQueryResult SQLitePreparedStatement::executeRaw(const std::optional<SQLiteQueryParams>& params) {
