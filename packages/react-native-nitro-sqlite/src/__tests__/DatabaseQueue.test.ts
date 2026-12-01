@@ -3,6 +3,7 @@ import {
   getDatabaseQueue,
   isDatabaseOpen,
   openDatabaseQueue,
+  queueNotification,
   queueOperationAsync,
   queueStatementAsync,
   startOperationSync,
@@ -57,6 +58,37 @@ describe('DatabaseQueue', () => {
       expect(() => startOperationSync(dbName, () => 1)).toThrow('busy')
       expect(() => closeDatabaseQueue(dbName)).toThrow('busy')
     })
+  })
+
+  it('only lets operations that do not require an empty queue use a notification slot', async () => {
+    openDatabaseQueue(dbName)
+    const prior = deferred<void>()
+    const first = queueStatementAsync(dbName, () => prior.promise)
+    const order: string[] = []
+    const blocked = jest.fn()
+
+    queueNotification(getDatabaseQueue(dbName), () => {
+      startOperationSync(dbName, () => order.push('omitted options'))
+      startOperationSync(dbName, () => order.push('explicit false'), {
+        requiresEmptyQueue: false,
+      })
+      expect(() =>
+        startOperationSync(dbName, blocked, { requiresEmptyQueue: true }),
+      ).toThrow('busy')
+    })
+    const last = queueStatementAsync(dbName, async () =>
+      order.push('later work'),
+    )
+
+    prior.resolve()
+    await Promise.all([first, last])
+    expect(blocked).not.toHaveBeenCalled()
+    expect(order).toEqual(['omitted options', 'explicit false', 'later work'])
+    expect(
+      startOperationSync(dbName, () => 'available', {
+        requiresEmptyQueue: true,
+      }),
+    ).toBe('available')
   })
 
   it('runs async operations in order, including after a rejection', async () => {
