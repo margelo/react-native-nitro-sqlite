@@ -134,7 +134,9 @@ namespace {
       const bool hasValidPrefix = !name.empty() && std::string_view(":@$?").find(name.front()) != std::string_view::npos;
       const int index = hasValidPrefix && name.find('\0') == std::string::npos ? sqlite3_bind_parameter_index(statement, name.c_str()) : 0;
       if (index == 0) {
-        throw SQLiteException::SqlExecution("Unknown SQL parameter name. Use the exact placeholder, including its prefix.");
+        const auto diagnosticName = name.find('\0') == std::string::npos ? name : "<contains NUL>";
+        throw SQLiteException::SqlExecution("Unknown SQL parameter name \"" + diagnosticName +
+                                                 "\". Use the exact placeholder, including its prefix.");
       }
       bindValue(statement, index, value);
     }

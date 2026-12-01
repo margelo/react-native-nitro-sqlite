@@ -49,6 +49,21 @@ export default function registerNamedParameterUnitTests() {
     ])
   })
 
+  it('uses SQLite token boundaries for BOM, Unicode and padded slot names', () => {
+    for (const [query, name] of [
+      ['SELECT \uFEFF$x', '$x'],
+      ['SELECT :a𐍊', ':a𐍊'],
+      ['SELECT ?0000012', '?0000012'],
+    ] as const) {
+      expect(testDb.executeRaw(query, { [name]: 7 }).rows).toEqual([[7]])
+    }
+    expect(testDb.executeRaw('SELECT \uFEFF$x', [7]).rows).toEqual([[7]])
+    expect(testDb.executeRaw('SELECT 1 AS a\uFEFF$x', []).rows).toEqual([[1]])
+    expect(
+      testDb.executeRaw('SELECT :a\uFEFF$x', { ':a\uFEFF$x': 9 }).rows,
+    ).toEqual([[9]])
+  })
+
   it('clears prior bindings when reusing a prepared statement', async () => {
     const statement = testDb.prepare('SELECT :one AS one, :two AS two')
     try {
@@ -132,6 +147,8 @@ export default function registerNamedParameterUnitTests() {
         if (!(error instanceof NitroSQLiteError)) throw error
         expect(error.type).toBe(NitroSQLiteExceptionType.SqlExecutionError)
         expect(error.message.includes(value)).toBe(false)
+        expect(error.message.includes('including its prefix.')).toBe(true)
+        expect(error.message.includes('\0')).toBe(false)
       }
     }
 

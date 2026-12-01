@@ -73,7 +73,7 @@ export interface Connection {
   /**
    * Prepare one SQL statement on this connection for repeated execution.
    * Finalize the returned statement before closing the connection.
-   * @param query SQL statement with optional positional placeholders.
+   * @param query SQL statement with optional positional or named placeholders.
    */
   prepare(query: string): PreparedStatement
   /** Execute commands in one exclusive transaction. Throws while the connection is busy.
@@ -227,8 +227,8 @@ export type QueryResultRows<
 }
 
 /** Execute one SQL statement synchronously and return its typed rows.
- * @param query SQL statement with optional positional placeholders.
- * @param params Values bound to the placeholders.
+ * @param query SQL statement with optional positional or named placeholders.
+ * @param params Positional values or a record keyed by exact SQL placeholder names, including their prefixes.
  */
 export type ExecuteQuery = <Row extends QueryResultRow = QueryResultRow>(
   query: string,
@@ -236,8 +236,8 @@ export type ExecuteQuery = <Row extends QueryResultRow = QueryResultRow>(
 ) => QueryResult<Row>
 
 /** Queue one SQL statement and resolve with its typed rows.
- * @param query SQL statement with optional positional placeholders.
- * @param params Values bound to the placeholders.
+ * @param query SQL statement with optional positional or named placeholders.
+ * @param params Positional values or a record keyed by exact SQL placeholder names, including their prefixes.
  */
 export type ExecuteAsyncQuery = <Row extends QueryResultRow = QueryResultRow>(
   query: string,
@@ -246,8 +246,8 @@ export type ExecuteAsyncQuery = <Row extends QueryResultRow = QueryResultRow>(
 
 /** Execute one SQL statement synchronously and return rows as arrays of column values.
  * Repeated column names are kept, in the order of `columnNames`.
- * @param query SQL statement with optional positional placeholders.
- * @param params Values bound to the placeholders.
+ * @param query SQL statement with optional positional or named placeholders.
+ * @param params Positional values or a record keyed by exact SQL placeholder names, including their prefixes.
  */
 export type ExecuteRawQuery = (
   query: string,
@@ -255,8 +255,8 @@ export type ExecuteRawQuery = (
 ) => NativeRawQueryResult
 
 /** Queue one SQL statement and resolve with rows as arrays of column values.
- * @param query SQL statement with optional positional placeholders.
- * @param params Values bound to the placeholders.
+ * @param query SQL statement with optional positional or named placeholders.
+ * @param params Positional values or a record keyed by exact SQL placeholder names, including their prefixes.
  */
 export type ExecuteRawAsyncQuery = (
   query: string,

@@ -201,6 +201,25 @@ describe('Node SQLite mock', () => {
     statement.finalize()
   })
 
+  it('matches SQLite parameter token boundaries', () => {
+    const database = open({ name: 'parameter-tokens' })
+    expect(() => database.execute('SELECT :x', { ':x\0suffix': 7 })).toThrow(
+      'Unknown SQL parameter name "<contains NUL>". Use the exact placeholder, including its prefix.',
+    )
+    for (const [query, name] of [
+      ['SELECT \uFEFF$x', '$x'],
+      ['SELECT :a𐍊', ':a𐍊'],
+      ['SELECT ?0000012', '?0000012'],
+    ] as const) {
+      expect(database.executeRaw(query, { [name]: 7 }).rows).toEqual([[7]])
+    }
+    expect(database.executeRaw('SELECT \uFEFF$x', [7]).rows).toEqual([[7]])
+    expect(database.executeRaw('SELECT 1 AS a\uFEFF$x', []).rows).toEqual([[1]])
+    expect(
+      database.executeRaw('SELECT :a\uFEFF$x', { ':a\uFEFF$x': 9 }).rows,
+    ).toEqual([[9]])
+  })
+
   it('runs single named batch commands and groups of mixed bindings', async () => {
     const database = open({ name: 'named-batch' })
     database.execute('CREATE TABLE items (value INTEGER)')

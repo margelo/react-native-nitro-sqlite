@@ -20,6 +20,10 @@ A plain `?` has no record key. To supply values for both anonymous and named pla
 
 The public `SQLiteValue` type permits `boolean`, `number`, `string`, `ArrayBuffer`, `null`, and `undefined`. Keep table and column names in your SQL. Parameters only bind values. An unknown record key or extra array value throws or rejects with `SqlExecutionError`. Binding errors omit parameter values. These rules apply to synchronous, asynchronous, batch, and prepared statement execution.
 
+### Update typed wrappers and test doubles
+
+The exported query function types now accept `SQLiteQueryBindings`, a positional array or a named record. Existing calls with arrays keep working. If you implement these types in a wrapper or test double, accept both forms. Narrow recorded parameters with `Array.isArray(params)` before indexing them as an array.
+
 ## Read results
 
 ```ts

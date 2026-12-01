@@ -19,14 +19,16 @@ type RawStatement = BetterSqlite3.Statement<unknown[], unknown[]>
 type BoundValue = string | number | Buffer | null
 type ExpandedBatchCommand = { query: string; params?: SQLiteQueryBindings }
 
+// Keep Unicode ranges in strings: Babel rewrites regex literals before .source is read.
 // Skip comments, quoted tokens, and identifiers before matching parameters.
 const SQL_TOKENS = new RegExp(
   [
+    /\uFEFF/.source,
     /--[^\n]*/.source,
     /\/\*[\s\S]*?(?:\*\/|$)/.source,
     /'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]/.source,
-    /[A-Za-z_\u0080-\u{10FFFF}][\w$\u0080-\u{10FFFF}]*/u.source,
-    /(\?\d*|[:@$#](?:[\w$\u0080-\u{10FFFF}]|::)+(?:\([^\s)]*\))?)/u.source,
+    String.raw`[A-Za-z_\u0080-\u{10FFFF}][\w$\u0080-\u{10FFFF}]*`,
+    String.raw`(\?\d*|[:@$#](?:[\w$\u0080-\u{10FFFF}]|::)+(?:\([^\s)]*\))?)`,
   ].join('|'),
   'gu',
 )
@@ -160,7 +162,9 @@ function getBindings(query: string, params: SQLiteQueryBindings = []) {
       const index = names.get(name)
       if (index === undefined || name.startsWith('#')) {
         throw sqlBindingError(
-          'Unknown SQL parameter name. Use the exact placeholder, including its prefix.',
+          'Unknown SQL parameter name "' +
+            (name.includes('\0') ? '<contains NUL>' : name) +
+            '". Use the exact placeholder, including its prefix.',
         )
       }
       values[index - 1] = toBoundValue(value)
