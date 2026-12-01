@@ -3,15 +3,11 @@ title: MikroORM
 description: Store and query MikroORM entities in a local Nitro SQLite database.
 ---
 
-SQLite stores tables in a file on the device. MikroORM maps entities to those tables, tracks changes to the entities you load, and writes pending changes when you call `flush()`. The Nitro SQLite driver executes those queries asynchronously on a dedicated native connection.
+SQLite stores tables in a file on the device. [MikroORM](https://mikro-orm.io) maps entities to those tables, tracks changes to the entities you load, and writes pending changes when you call `flush()`. The Nitro SQLite driver executes those queries asynchronously on a dedicated native connection.
 
 ## Install the driver
 
-Use matching MikroORM packages. This setup uses MikroORM 7.2.13 and Kysely 0.29.9.
-
-```bash
-npm install react-native-nitro-sqlite react-native-nitro-sqlite-mikro-orm @mikro-orm/core@7.2.13 @mikro-orm/sql@7.2.13 kysely@0.29.9 @craftzdog/react-native-buffer@6.1.2 react-native-quick-base64@3.0.1 base64-js@1.5.1
-```
+Install the matching versions in [the MikroORM quick start](/docs/integrations/orms#mikro-orm). The example uses MikroORM 7.2.13 and Kysely 0.29.9.
 
 Use `@mikro-orm/sql` for the shared SQLite platform. The `@mikro-orm/sqlite` package requires the Node.js `better-sqlite3` addon.
 
@@ -132,47 +128,13 @@ Assign the global even if an earlier polyfill installed `Buffer`. Keeping a Buff
 
 ## Store and read an entity
 
-A file name in `dbName` selects the database in the app's SQLite directory. The driver accepts Nitro SQLite's `location`, `readOnly`, and `encryptionKey` options in `driverOptions`. An `encryptionKey` requires a licensed [SQLite SEE build](/docs/guides/encryption).
+The [MikroORM quick start](/docs/integrations/orms#mikro-orm) defines a `Note` entity and stores and reads it using separate entity manager forks. Use a fork for each independent unit of work. For a long-lived database, create the ORM once and close it after its queries and transactions finish.
 
-```ts
-import { defineEntity, MikroORM, p } from '@mikro-orm/sql'
-import { NitroSQLiteDriver } from 'react-native-nitro-sqlite-mikro-orm'
-
-const Note = defineEntity({
-  name: 'Note',
-  properties: {
-    id: p.integer().primary(),
-    title: p.string(),
-  },
-})
-
-const orm = new MikroORM({
-  driver: NitroSQLiteDriver,
-  dbName: 'notes.db',
-  entities: [Note],
-})
-
-try {
-  // Create or update the schema for this example.
-  await orm.schema.update()
-
-  const writer = orm.em.fork()
-  const note = writer.create(Note, { title: 'Packing list' })
-  await writer.flush()
-
-  const reader = orm.em.fork()
-  const saved = await reader.findOneOrFail(Note, note.id)
-  console.log(saved.title)
-} finally {
-  await orm.close()
-}
-```
-
-For a long-lived database, create the ORM once and close it after its queries and transactions finish. Use an entity manager fork for each independent unit of work.
+A file name in `dbName` selects the database in the app's SQLite directory. Pass Nitro SQLite's `location`, `readOnly`, or `encryptionKey` in `driverOptions`. An `encryptionKey` requires a licensed [SQLite SEE build](/docs/guides/encryption).
 
 ## Read large result sets
 
-The driver loads all rows returned by a query into memory. MikroORM's `em.stream()` and `qb.stream()` are unsupported. To process a large table, fetch one page at a time. For the `Note` entity above, use the last ID from the previous page and stop when a page is empty.
+The driver loads all rows returned by a query into memory. MikroORM's `em.stream()` and `qb.stream()` are unsupported. To process a large table, fetch one page at a time. For the quick start's `Note` entity, use the last ID from the previous page and stop when a page is empty.
 
 ```ts
 const page = await reader.find(
@@ -217,3 +179,15 @@ await orm.em.fork().transactional(async (tx) => {
 ```
 
 List entity objects or classes directly in `entities` and use the synchronous ORM constructor. Keep filesystem discovery, generated migration files, and CLI tools in your development environment. To migrate an installed app, ship migration SQL with the app and run it on the device before using the new schema. See the [transactions guide](/docs/guides/transactions).
+
+## Import a SQLite dump
+
+SQLite commits statements individually in autocommit mode. A dump can group statements with `BEGIN` or an outermost `SAVEPOINT`. Rolling back an open transaction leaves earlier commits in place.
+
+`PRAGMA foreign_keys` controls foreign-key enforcement for the connection. SQLite ignores changes to it inside a transaction, and rolling back does not restore a setting changed before `BEGIN`. `PRAGMA defer_foreign_keys` postpones foreign-key checks until commit. Turning it off can clear SQLite's pending violation tracking and let invalid rows commit. SQLite resets it after a transaction ends.
+
+SQL dumps are trusted executable SQL. `orm.em.getConnection().executeDump(sql)` runs the dump on the ORM connection and follows the transaction commands in the SQL. Run it outside `em.transactional()` callbacks. The callback holds the connection that the dump needs, so awaiting the dump inside the callback deadlocks.
+
+The driver rejects a dump containing NUL before running any SQL. If a statement fails or the dump leaves its own transaction or outermost savepoint open, the driver rejects the import and rolls back that scope before queued work can run. A rejected dump also restores the connection's previous `foreign_keys` and `defer_foreign_keys` settings when safe. Cleanup does not restore unrelated PRAGMAs. A successful dump keeps the settings written by its statements. If you issued `BEGIN` yourself, finish that transaction and keep unrelated work off the connection until it ends.
+
+If a statement fails, the import reports the original SQLite error. Before changing `defer_foreign_keys` during restoration, cleanup checks every attached schema, including `temp`, for foreign-key violations. If violations remain, it leaves deferral unchanged and blocks further queries on the handle. Cleanup never disables deferral while violations remain. It cannot recover violation tracking already cleared by the dump's own SQL. It also blocks reuse if rollback or setting restoration fails. Reconnect before running more queries on that connection. Reconnecting closes the old handle and rolls back any remaining caller-owned transaction.

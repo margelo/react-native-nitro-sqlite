@@ -24,7 +24,7 @@ export type NitroSQLiteDialectOptions = Omit<
  * Await outstanding work, then call `Kysely.destroy()` to close the handle.
  * @param options Database name and optional Nitro SQLite file options.
  * @returns A dialect for the `dialect` option of a new Kysely instance.
- * @see [Kysely guide](https://sqlite.margelo.com/docs/integrations/kysely)
+ * @see [Kysely guide](https://sqlite.margelo.com/docs/integrations/orms/kysely)
  */
 export function createNitroSQLiteDialect(
   options: NitroSQLiteDialectOptions,
