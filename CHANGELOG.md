@@ -1,5 +1,52 @@
 # Changelog
 
+## [10.5.0](https://github.com/margelo/react-native-nitro-sqlite/compare/v10.4.0...v10.5.0) (2026-12-01)
+
+
+### ✨ Features
+
+* add a Nitro SQLite driver for MikroORM ([#543](https://github.com/margelo/react-native-nitro-sqlite/issues/543)) ([efbe52a](https://github.com/margelo/react-native-nitro-sqlite/commit/efbe52a8536b4cc485d5c6d3b0a13771ab91ff42))
+* add a standalone Kysely dialect for Nitro SQLite ([#582](https://github.com/margelo/react-native-nitro-sqlite/issues/582)) ([6c685ac](https://github.com/margelo/react-native-nitro-sqlite/commit/6c685ac85bf192ee440d238225136c6875ab432b))
+* isolate TypeORM behind an optional adapter package ([#585](https://github.com/margelo/react-native-nitro-sqlite/issues/585)) ([6f62518](https://github.com/margelo/react-native-nitro-sqlite/commit/6f62518cf4e6951cf586f19a1c087b62d3c3f571))
+* run the MikroORM driver under Metro ([#545](https://github.com/margelo/react-native-nitro-sqlite/issues/545)) ([20f4c0d](https://github.com/margelo/react-native-nitro-sqlite/commit/20f4c0d952b5773d3a813f148b5c057f007881d0))
+
+
+### 💨 Performance Improvements
+
+* **android:** stop pausing large async reads between row batches ([#572](https://github.com/margelo/react-native-nitro-sqlite/issues/572)) ([db02d97](https://github.com/margelo/react-native-nitro-sqlite/commit/db02d97087306918862c9cc1f5ead22a428bd76e))
+* construct SQLite query results with final row storage ([#595](https://github.com/margelo/react-native-nitro-sqlite/issues/595)) ([ddfd734](https://github.com/margelo/react-native-nitro-sqlite/commit/ddfd7343e293582cc5811fc35f8021a5f58f9a0e))
+* let frames run between row batches of large async reads ([#530](https://github.com/margelo/react-native-nitro-sqlite/issues/530)) ([6151fe8](https://github.com/margelo/react-native-nitro-sqlite/commit/6151fe81ed2d9c2c7aaf53533a87a7d838426e7d))
+* skip redundant managed queue checks and empty sync draining ([#593](https://github.com/margelo/react-native-nitro-sqlite/issues/593)) ([3884725](https://github.com/margelo/react-native-nitro-sqlite/commit/3884725655e5412c565e203f08f7d23fdd7fdf9b))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** cancel active runs after a pull request closes ([#604](https://github.com/margelo/react-native-nitro-sqlite/issues/604)) ([853c0eb](https://github.com/margelo/react-native-nitro-sqlite/commit/853c0eb318b8b140a71cf730d017d98130e8d977))
+* **ci:** run release checks for manifest-only changes ([#601](https://github.com/margelo/react-native-nitro-sqlite/issues/601)) ([e99c514](https://github.com/margelo/react-native-nitro-sqlite/commit/e99c514524fcf6c62ae737c15d8d647e17df6019))
+* **example:** render the static navigation config with createStaticNavigation ([#558](https://github.com/margelo/react-native-nitro-sqlite/issues/558)) ([9710cd6](https://github.com/margelo/react-native-nitro-sqlite/commit/9710cd6702e4943168a391bf150e14d3793de996))
+* keep __proto__ and other inherited column names as own row properties ([#571](https://github.com/margelo/react-native-nitro-sqlite/issues/571)) ([f085db0](https://github.com/margelo/react-native-nitro-sqlite/commit/f085db0e8acff36cfa8dc28916ea7a12b7cfd727))
+
+
+### 🔄 Code Refactoring
+
+* **android:** initialize SQLite directories in the native root ([#581](https://github.com/margelo/react-native-nitro-sqlite/issues/581)) ([28698c0](https://github.com/margelo/react-native-nitro-sqlite/commit/28698c0a50cbd5646daa01936eb46ae70c5b5374))
+
+
+### 🏗️ Project configuration and build flow
+
+* configure CodeRabbit reviews for Nitro SQLite ([#532](https://github.com/margelo/react-native-nitro-sqlite/issues/532)) ([3f75db0](https://github.com/margelo/react-native-nitro-sqlite/commit/3f75db0dc20ffe5fe15ab8a9802d3097ce2ded72))
+* include the MikroORM driver in coordinated releases ([#546](https://github.com/margelo/react-native-nitro-sqlite/issues/546)) ([ac0f0d8](https://github.com/margelo/react-native-nitro-sqlite/commit/ac0f0d808b2a6f9dcd981b355e1b4458cc6f54cc))
+* include the TypeORM adapter in coordinated releases ([#586](https://github.com/margelo/react-native-nitro-sqlite/issues/586)) ([ff1c55a](https://github.com/margelo/react-native-nitro-sqlite/commit/ff1c55a3fdb2be3dcfa5522a164a92c3c3495937))
+* point GitHub sponsoring to chrispader ([#588](https://github.com/margelo/react-native-nitro-sqlite/issues/588)) ([fd7831c](https://github.com/margelo/react-native-nitro-sqlite/commit/fd7831c297fc40d99fddd667f00d977017346ca5))
+* skip CodeRabbit reviews on release PRs ([#603](https://github.com/margelo/react-native-nitro-sqlite/issues/603)) ([2507072](https://github.com/margelo/react-native-nitro-sqlite/commit/25070723d8a5f67c11c7e58939654e7853c12df1))
+
+
+### 📚 Documentation
+
+* explain how ORMs work with SQLite ([#587](https://github.com/margelo/react-native-nitro-sqlite/issues/587)) ([1bf4365](https://github.com/margelo/react-native-nitro-sqlite/commit/1bf436514bbebd9122e70f07510cb321ebc13a52))
+* point agents to the QuickSQLite migration and the merged skill ([#529](https://github.com/margelo/react-native-nitro-sqlite/issues/529)) ([edaa49f](https://github.com/margelo/react-native-nitro-sqlite/commit/edaa49ff0ef05f510e6e85ac7df8ecc3abcfe29f))
+* share the quick start for ORMs and Kysely ([#583](https://github.com/margelo/react-native-nitro-sqlite/issues/583)) ([2f1af14](https://github.com/margelo/react-native-nitro-sqlite/commit/2f1af148d08045c2029a5d96cdece1452064b996))
+
 ## [10.4.0](https://github.com/margelo/react-native-nitro-sqlite/compare/v10.3.1...v10.4.0) (2026-11-17)
 
 

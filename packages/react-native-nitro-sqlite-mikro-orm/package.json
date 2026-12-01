@@ -1,12 +1,16 @@
 {
   "name": "react-native-nitro-sqlite-mikro-orm",
-  "version": "10.4.0",
+  "version": "10.5.0",
   "description": "MikroORM driver for react-native-nitro-sqlite.",
   "source": "./src/index.ts",
   "react-native": "./src/index.ts",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "files": ["src", "metro.js", "README.md"],
+  "files": [
+    "src",
+    "metro.js",
+    "README.md"
+  ],
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "tsc --build",
@@ -25,7 +29,7 @@
   },
   "dependencies": {
     "kysely-generic-sqlite": "^2.0.1",
-    "react-native-nitro-sqlite-kysely": "10.4.0"
+    "react-native-nitro-sqlite-kysely": "10.5.0"
   },
   "peerDependencies": {
     "@mikro-orm/sql": "~7.2.13",
@@ -35,6 +39,6 @@
   "devDependencies": {
     "@mikro-orm/sql": "7.2.13",
     "kysely": "0.29.9",
-    "react-native-nitro-sqlite": "10.4.0"
+    "react-native-nitro-sqlite": "10.5.0"
   }
 }
