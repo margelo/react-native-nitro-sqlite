@@ -82,6 +82,23 @@ test('MikroORM Metro helper changes run both mobile integration checks', () => {
   assert.equal(checks.ios, true)
 })
 
+test('TypeORM adapter changes retain type, docs, and native integration coverage', () => {
+  const checks = selectChecks(
+    ['packages/react-native-nitro-sqlite-typeorm/src/index.ts'],
+    false,
+  )
+  assert.equal(checks.typescript, true)
+  assert.equal(checks.docs, true)
+  assert.equal(checks.android, true)
+  assert.equal(checks.ios, true)
+  assert.equal(checks.macos, true)
+})
+
+test('editing the packed TypeORM consumer test runs the JavaScript checks', () => {
+  const checks = selectChecks(['scripts/typeorm-package.test.mjs'], false)
+  assert.equal(checks.typescript, true)
+})
+
 test('JavaScript unit tests do not rebuild native apps', () => {
   const checks = selectChecks(
     ['packages/react-native-nitro-sqlite/src/__tests__/transaction.test.ts'],

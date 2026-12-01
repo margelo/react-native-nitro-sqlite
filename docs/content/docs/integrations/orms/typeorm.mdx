@@ -22,6 +22,8 @@ import {
 } from 'react-native-nitro-sqlite-typeorm'
 ```
 
+The standalone adapter shares core's callback implementation. Installing core alone no longer installs TypeORM.
+
 ## Configure module resolution
 
 Install the packages listed in [the TypeORM quick start](/docs/integrations/orms#typeorm). The example uses TypeORM 1.1.2. Its browser build uses static class blocks. Configure the Babel transform and these resolution changes before you initialize the data source.
@@ -34,7 +36,7 @@ Install the packages listed in [the TypeORM quick start](/docs/integrations/orms
      ".": {
    ```
 
-2. In `babel.config.js`, point the `react-native-sqlite-storage` alias to the package you import `typeORMDriver` from. The example uses core 10.4.0. For the standalone adapter, set the alias target to `react-native-nitro-sqlite-typeorm`.
+2. In `babel.config.js`, point the `react-native-sqlite-storage` alias to the package you import `typeORMDriver` from. The example below uses the standalone adapter. For the core 10.4.0 setup, use `react-native-nitro-sqlite` as the alias target.
 
    ```js
    module.exports = {
@@ -45,7 +47,7 @@ Install the packages listed in [the TypeORM quick start](/docs/integrations/orms
          'module-resolver',
          {
            alias: {
-             'react-native-sqlite-storage': 'react-native-nitro-sqlite',
+             'react-native-sqlite-storage': 'react-native-nitro-sqlite-typeorm',
            },
          },
        ],
@@ -63,10 +65,10 @@ The [TypeORM quick start](/docs/integrations/orms#typeorm) uses `EntitySchema` a
 
 ## Driver export
 
-`typeORMDriver` has one public method, `openDatabase(options, ok, fail)`. The connection passed to `ok` and returned on success has the exported [`TypeOrmNitroSQLiteConnection`](/api/react-native-nitro-sqlite/interfaces/TypeOrmNitroSQLiteConnection) type. The `TypeORMDriver` alias below is used only on this page.
+[`typeORMDriver`](/api/react-native-nitro-sqlite-typeorm/variables/typeORMDriver) has one public method, `openDatabase(options, ok, fail)`. The connection passed to `ok` and returned on success has the exported [`TypeOrmNitroSQLiteConnection`](/api/react-native-nitro-sqlite-typeorm/type-aliases/TypeOrmNitroSQLiteConnection) type. The `TypeORMDriver` alias below is used only on this page.
 
 ```ts
-import type { TypeOrmNitroSQLiteConnection } from 'react-native-nitro-sqlite'
+import type { TypeOrmNitroSQLiteConnection } from 'react-native-nitro-sqlite-typeorm'
 
 type TypeORMDriver = {
   openDatabase(
@@ -97,3 +99,22 @@ const dataSource = new DataSource({
 ```
 
 Use a new database file or migrate an existing plaintext file first. Keep the key outside app source and supply it again when TypeORM reconnects. See [encrypt a database](/docs/guides/encryption) for the SEE build steps and open errors.
+
+## Migrate core imports
+
+The `typeORMDriver` and `TypeOrmNitroSQLiteConnection` exports in `react-native-nitro-sqlite` are deprecated. They remain available with the same callbacks and behavior. Install TypeORM explicitly in your app if you previously received it through core's production dependency.
+
+For new and migrated apps, install the dedicated adapter and change both imports:
+
+```ts
+import {
+  typeORMDriver,
+  type TypeOrmNitroSQLiteConnection,
+} from 'react-native-nitro-sqlite-typeorm'
+```
+
+Keep `open()` and other direct SQLite imports in `react-native-nitro-sqlite`. The adapter adds no native code, so changing only the adapter import does not require a native rebuild.
+
+## Test with Jest
+
+The adapter resolves the same core module that your app uses. Mock the core module before importing the adapter. A replacement must provide `typeORMDriver` if the test initializes a TypeORM DataSource. The Node-only `react-native-nitro-sqlite/mock` entry point does not export the callback adapter.

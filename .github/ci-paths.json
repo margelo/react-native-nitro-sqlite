@@ -40,8 +40,10 @@
     "packages/react-native-nitro-sqlite-kysely/**",
     "packages/react-native-nitro-sqlite-mikro-orm/**",
     "scripts/**/*.ts",
+    "scripts/typeorm-package.test.mjs",
     "example/jest*.js",
-    "packages/react-native-nitro-sqlite/plugin/**"
+    "packages/react-native-nitro-sqlite/plugin/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ],
   "cpp_format": [
     ".github/workflows/**",
@@ -91,7 +93,8 @@
     "config/tsconfig.json",
     "package.json",
     "bun.lock",
-    "packages/react-native-nitro-sqlite/plugin/src/**"
+    "packages/react-native-nitro-sqlite/plugin/src/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ],
   "android": [
     ".github/workflows/**",
@@ -136,7 +139,8 @@
     "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "!packages/react-native-nitro-sqlite-drizzle/src/__tests__/**",
-    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**"
+    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ],
   "ios": [
     ".github/workflows/**",
@@ -184,7 +188,8 @@
     "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "!packages/react-native-nitro-sqlite-drizzle/src/__tests__/**",
-    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**"
+    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ],
   "macos": [
     ".github/workflows/**",
@@ -229,6 +234,7 @@
     "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "!packages/react-native-nitro-sqlite-drizzle/src/__tests__/**",
-    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**"
+    "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**",
+    "packages/react-native-nitro-sqlite-typeorm/**"
   ]
 }

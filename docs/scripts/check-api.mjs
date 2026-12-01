@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
 const api = JSON.parse(
   readFileSync(
@@ -9,6 +9,10 @@ const api = JSON.parse(
 )
 
 const requiredExports = {
+  'react-native-nitro-sqlite-typeorm': [
+    'typeORMDriver',
+    'TypeOrmNitroSQLiteConnection',
+  ],
   'react-native-nitro-sqlite/plugin': [
     'default',
     'NitroSQLitePluginOptions',
@@ -223,6 +227,15 @@ for (const page of pages) {
     ? `/api/${page.slice(0, -'/index.mdx'.length)}`.replace(/\/$/, '')
     : `/api/${page.slice(0, -4)}`
   for (const [, href] of content.matchAll(/\]\(([^)\s]+)\)/g)) {
+    const sourcePath = href.match(
+      /^https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^/]+\/(packages\/[^#]+)#L\d+$/,
+    )?.[1]
+    if (sourcePath?.startsWith('packages/react-native-nitro-sqlite-typeorm/')) {
+      assert.ok(
+        existsSync(new URL(`../../${sourcePath}`, import.meta.url)),
+        `Missing source file in ${page}: ${href}`,
+      )
+    }
     const link = new URL(href, `https://docs.example${route}`)
     if (link.origin !== 'https://docs.example') continue
     if (link.pathname !== '/api' && !link.pathname.startsWith('/api/')) continue

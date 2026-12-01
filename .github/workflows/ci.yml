@@ -128,11 +128,15 @@ jobs:
           bun --cwd packages/react-native-nitro-sqlite-drizzle lint
           bun --cwd packages/react-native-nitro-sqlite-kysely lint
           bun --cwd packages/react-native-nitro-sqlite-mikro-orm lint
+          bun --cwd packages/react-native-nitro-sqlite-typeorm lint
           git diff --exit-code HEAD -- . ':(exclude)bun.lock'
       - name: Test JavaScript wrappers and example runners
         if: steps.select.outputs.typescript == 'true'
         run: |
           node --test scripts/mikro-orm-metro.test.mjs
+          bun --cwd packages/react-native-nitro-sqlite build
+          bun --cwd packages/react-native-nitro-sqlite-typeorm build
+          node --test scripts/typeorm-package.test.mjs
           (cd packages/react-native-nitro-sqlite && ../../node_modules/.bin/jest --coverage --runInBand)
           (cd packages/react-native-nitro-sqlite-vec && ../../node_modules/.bin/jest --coverage --runInBand)
           (cd packages/react-native-nitro-sqlite-drizzle && ../../node_modules/.bin/jest --coverage --runInBand)

@@ -2,7 +2,8 @@ import { expect } from '@tests/unit/common'
 import { afterAll, beforeAll, beforeEach, describe, it } from '@tests/TestApi'
 import type { Repository } from 'typeorm'
 import { DataSource } from 'typeorm'
-import { typeORMDriver } from 'react-native-nitro-sqlite'
+import { typeORMDriver } from 'react-native-nitro-sqlite-typeorm'
+import { typeORMDriver as legacyDriver } from 'react-native-nitro-sqlite'
 import { User } from '@/model/User'
 import { Book } from '@/model/Book'
 
@@ -42,6 +43,10 @@ export default function registerTypeORMUnitTests() {
       if (dataSource?.isInitialized) {
         await dataSource.destroy()
       }
+    })
+
+    it('shares the driver with the legacy core export', () => {
+      expect(typeORMDriver).toBe(legacyDriver)
     })
 
     it('inserts and reads entities', async () => {
