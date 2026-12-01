@@ -1,5 +1,6 @@
 #include "SQLiteDatabaseConnections.hpp"
 #include "SQLiteDatabaseMigration.hpp"
+#include "SQLiteException.hpp"
 #include "SQLiteUtils.hpp"
 #include <chrono>
 #include <condition_variable>
@@ -393,7 +394,13 @@ int main() {
     const auto unicodeId = registry.openIndependent(unicodePath, false);
     execute(registry.get(unicodeId), "CREATE TABLE example (value INTEGER); INSERT INTO example VALUES (42)");
     expect(fs::exists(unicodeDirectory / pathFromUtf8(unicodeName)), "SQLite must create the UTF-8 database in the requested directory");
-    expectThrows([&]() { registry.drop(unicodeName, unicodePath, std::nullopt); }, "drop must detect a live handle on the UTF-8 path");
+    try {
+      registry.drop(unicodeName, unicodePath, std::nullopt);
+      throw std::runtime_error("drop must detect a live handle on the UTF-8 path");
+    } catch (const NitroSQLiteException& error) {
+      expect(std::string(error.what()) == "[NativeNitroSQLiteException][SqlExecutionError] Database is in use by another connection",
+             "drop must report the in-use error, not a missing or misdecoded UTF-8 path");
+    }
     registry.close(unicodeId);
 
     const auto migratedDirectory = unicodeDirectory / "moved";

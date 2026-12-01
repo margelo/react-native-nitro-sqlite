@@ -53,7 +53,7 @@ void sqliteAttachDb(const SQLiteConnectionPtr& connection, const std::string& do
                     const std::string& alias) {
   std::string dbPath = getWritableDatabasePath(databaseToAttach, docPath);
   try {
-    sqliteExecuteCommand(connection, "ATTACH DATABASE ? AS " + alias, SQLiteQueryParams{dbPath});
+    sqliteExecuteCommand(connection, "ATTACH DATABASE ? AS ?", SQLiteQueryParams{dbPath, alias});
   } catch (SQLiteException& e) {
     throw SQLiteException(SQLiteExceptionType::UnableToAttachToDatabase,
                                connection->name + " was unable to attach another database: " + std::string(e.what()));
@@ -61,13 +61,11 @@ void sqliteAttachDb(const SQLiteConnectionPtr& connection, const std::string& do
 }
 
 void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& alias) {
-  std::string statement = "DETACH DATABASE " + alias;
-
   try {
-    sqliteExecuteCommand(connection, statement);
+    sqliteExecuteCommand(connection, "DETACH DATABASE ?", SQLiteQueryParams{alias});
   } catch (SQLiteException& e) {
     throw SQLiteException(SQLiteExceptionType::UnableToAttachToDatabase,
-                          connection->name + " was unable to detach database: " + std::string(e.what()));
+                               connection->name + " was unable to detach database: " + std::string(e.what()));
   }
 }
 

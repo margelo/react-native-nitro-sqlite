@@ -95,6 +95,8 @@
     "packages/react-native-nitro-sqlite/cpp/SQLiteQueryResults.*",
     "packages/react-native-nitro-sqlite/cpp/SQLiteStatementGroup.hpp",
     "packages/react-native-nitro-sqlite/cpp/SQLiteStatementTail.hpp",
+    "packages/nitro-sqlite-core/cpp/SQLiteImportSqlFile.*",
+    "packages/nitro-sqlite-core/cpp/SQLiteUtils.hpp",
     "packages/react-native-nitro-sqlite/cpp/sqlite/sqlite3.*",
     "packages/react-native-nitro-sqlite/cpp/sqlite/sqlite3-symbol-prefix.h",
     "packages/integrations/react-native/vec/cpp/**",
@@ -139,6 +141,8 @@
     "packages/nitro-sqlite/nitro.json",
     "packages/nitro-sqlite/platform/cpp/**",
     "packages/nitro-sqlite/src/specs/**"
+    "packages/nitro-sqlite-core/cpp/SQLiteImportSqlFile.*",
+    "packages/nitro-sqlite-core/cpp/SQLiteUtils.hpp",
   ],
   "docs": [
     ".github/workflows/**",

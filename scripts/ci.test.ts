@@ -240,6 +240,14 @@ test('platform test overlays do not rebuild native apps', () => {
   assert.equal(checks.macos, false)
 })
 
+test('UTF-8 path helpers select native C++ regressions', () => {
+  const checks = selectChecks(
+    ['packages/nitro-sqlite-core/cpp/SQLiteUtils.hpp'],
+    false,
+  )
+  assert.equal(checks.cpp_tests, true)
+})
+
 test('generated platform bindings do not trigger the other mobile platform', () => {
   const checks = selectChecks(
     [

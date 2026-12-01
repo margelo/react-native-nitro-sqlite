@@ -1,11 +1,17 @@
 name: Test Windows SQLite files
 
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - '.github/workflows/test-windows-native.yml'
       - 'packages/react-native-nitro-sqlite/cpp/**'
-      - 'packages/react-native-nitro-sqlite/tests/cpp/databaseConnections.test.cpp'
+      - 'packages/react-native-nitro-sqlite/tests/cpp/**'
+      - 'packages/react-native-nitro-sqlite/nitrogen/generated/shared/**'
+      - 'scripts/prepare-cpp-test-headers.cjs'
+      - 'package.json'
+      - 'bun.lock'
   workflow_dispatch:
 
 permissions:
@@ -17,7 +23,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Build and run the database connection tests with MSVC
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.1
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build and run path, connection and migration tests with MSVC
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -31,3 +44,21 @@ jobs:
             "$package\cpp\NitroSQLiteDatabaseConnections.cpp" "$package\cpp\NitroSQLiteDatabaseMigration.cpp" `
             "$package\tests\cpp\databaseConnections.test.cpp" sqlite3.obj /FedatabaseConnectionsTests.exe
           .\databaseConnectionsTests.exe
+          cl /nologo /std:c++20 /EHsc /utf-8 "/I$package\cpp" "/I$package\cpp\sqlite" `
+            "$package\cpp\NitroSQLiteDatabaseMigration.cpp" "$package\tests\cpp\databaseMigration.test.cpp" `
+            sqlite3.obj /FedatabaseMigrationTests.exe
+          .\databaseMigrationTests.exe
+          Set-Location $env:GITHUB_WORKSPACE
+          node scripts/prepare-cpp-test-headers.cjs "$env:RUNNER_TEMP/headers"
+          $includes = @("/I$env:RUNNER_TEMP\headers", "/I$env:RUNNER_TEMP\headers\NitroModules", "/I$env:GITHUB_WORKSPACE\node_modules\react-native\ReactCommon\jsi", "/I$package\cpp", "/I$package\cpp\sqlite", "/I$package\cpp\hybridObjects", "/I$package\nitrogen\generated\shared\c++")
+          $standardHeaders = "/FI$package\tests\cpp\NitroTestStandardHeaders.hpp"
+          $nitro = "$env:GITHUB_WORKSPACE\node_modules\react-native-nitro-modules\cpp\core"
+          $jsi = "$env:GITHUB_WORKSPACE\node_modules\react-native\ReactCommon\jsi\jsi\jsi.cpp"
+          Set-Location $env:RUNNER_TEMP
+          cl /nologo /std:c++20 /EHsc /utf-8 @includes $standardHeaders `
+            "$package\cpp\NitroSQLiteDatabaseConnections.cpp" "$package\cpp\NitroSQLiteDatabaseMigration.cpp" `
+            "$package\cpp\NitroSQLiteOperations.cpp" "$package\cpp\NitroSQLiteImportSqlFile.cpp" `
+            "$nitro\core\ArrayBuffer.cpp" $jsi "$package\tests\cpp\databasePaths.test.cpp" `
+            sqlite3.obj /FedatabasePathsTests.exe
+          .\databasePathsTests.exe
+          cl /nologo /c /std:c++20 /EHsc /utf-8 @includes $standardHeaders "$package\cpp\hybridObjects\HybridNitroSQLite.cpp"
