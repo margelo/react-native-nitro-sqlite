@@ -131,3 +131,18 @@ it('leaves SQLite result codes absent for ordinary errors', () => {
     new NitroSQLiteError('failed [SQLiteCode=5]').sqliteCode,
   ).toBeUndefined()
 })
+
+it.each([
+  '[NativeNitroSQLiteException][SqlExecutionError] SQL contains [NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=5]',
+  '[NativeNitroSQLiteException][FutureError] SQL contains [NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=5]',
+])('does not parse a code from a later native marker: %s', (message) => {
+  expect(new NitroSQLiteError(message).sqliteCode).toBeUndefined()
+})
+
+it('takes the code only from the same first native category', () => {
+  const error = new NitroSQLiteError(
+    'Exception in HostFunction: [NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=1] SQL contains [NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=5]',
+  )
+  expect(error.type).toBe(NitroSQLiteExceptionType.SqlExecutionError)
+  expect(error.sqliteCode).toBe(1)
+})
