@@ -51,6 +51,12 @@ SQLiteLazyQueryRows::SQLiteLazyQueryRows(std::vector<std::string> columnNames, s
     : HybridObject("SQLiteLazyQueryRows"), _data{std::move(columnNames), std::move(rows)}, _rowCount(_data.rows.size()),
       _remainingRows(_rowCount), _retainedBytes(sizeof(*this) + _data.columnNames.capacity() * sizeof(std::string) +
                                                 _data.rows.capacity() * sizeof(SQLiteQueryResultRow)) {
+  if (_rowCount == 0) {
+    std::vector<SQLiteQueryResultRow>{}.swap(_data.rows);
+    std::vector<std::string>{}.swap(_data.columnNames);
+    _retainedBytes = sizeof(*this);
+    return;
+  }
   for (const auto& name : _data.columnNames) {
     _retainedBytes += stringAllocationSize(name);
   }

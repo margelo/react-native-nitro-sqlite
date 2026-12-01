@@ -460,3 +460,15 @@ test('lazy conversion changes always select host C++ checks', () => {
     assert.equal(selectChecks([file], false).cpp_tests, true, file)
   }
 })
+
+test('lazy native dependencies select compatibility compilation on drafts', () => {
+  for (const file of [
+    'bun.lock',
+    'package.json',
+    'example/package.json',
+    'packages/react-native-nitro-sqlite/package.json',
+    'patches/react-native-nitro-modules+0.37.2.patch',
+  ]) {
+    assert.equal(selectChecks([file], false).cpp_tests, true, file)
+  }
+})

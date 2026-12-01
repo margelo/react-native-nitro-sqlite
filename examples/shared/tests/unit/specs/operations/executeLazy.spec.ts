@@ -4,6 +4,17 @@ import { it } from '@tests/TestApi'
 import { TEST_DB_NAME } from '@tests/db'
 
 export default function registerExecuteLazyUnitTests() {
+  it('keeps metadata and row access valid for an empty native result', () => {
+    const query = 'SELECT 1 AS value WHERE 0'
+    const eager = NitroSQLite.native.execute(TEST_DB_NAME, query)
+    const lazy = NitroSQLite.native.executeLazy(TEST_DB_NAME, query)
+    expect(lazy.metadata).toEqual(eager.metadata)
+    expect(lazy.rows.length).toBe(0)
+    expect(lazy.rows.item(0)).toBe(undefined)
+    expect(lazy.rows.toArray()).toEqual([])
+    expect(lazy.rows.toArray()).toEqual([])
+  })
+
   it('converts native async rows only when read and caches them by index', async () => {
     const key = 'nitroSQLiteLazyTestValue'
     let conversions = 0
