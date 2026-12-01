@@ -113,6 +113,9 @@ jobs:
       - name: Test Harness Metro cache handoff
         if: steps.select.outputs.dependencies == 'true'
         run: node --test scripts/ci-harness-cache.test.ts
+      - name: Test Harness suite bundle warmup
+        if: steps.select.outputs.typescript == 'true'
+        run: node --test scripts/ci-harness-warmup.test.mjs
       - name: Compile TypeScript
         if: steps.select.outputs.typescript == 'true'
         run: bun typecheck
@@ -128,6 +131,7 @@ jobs:
       - name: Test JavaScript wrappers and example runners
         if: steps.select.outputs.typescript == 'true'
         run: |
+          node --test scripts/mikro-orm-metro.test.mjs
           (cd packages/react-native-nitro-sqlite && ../../node_modules/.bin/jest --coverage --runInBand)
           (cd packages/react-native-nitro-sqlite-vec && ../../node_modules/.bin/jest --coverage --runInBand)
           (cd packages/react-native-nitro-sqlite-drizzle && ../../node_modules/.bin/jest --coverage --runInBand)

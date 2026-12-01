@@ -108,8 +108,19 @@ jobs:
         uses: callstackincubator/react-native-harness@v1.7.0
         env:
           HARNESS_DEBUG: "1"
+          RN_HARNESS_DIAGNOSTICS: "1"
         with:
           app: ios/build/DerivedData/Build/Products/Debug-iphonesimulator/NitroSQLiteExample.app
           runner: ios
           projectRoot: example
           packageManager: bun
+
+      - name: Upload iOS test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: harness-ios-diagnostics-${{ matrix.config.name }}-xcode${{ matrix.config.xcode }}
+          path: example/.harness/diagnostics/**
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

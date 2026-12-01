@@ -3,7 +3,8 @@
   "include": ["src", "tests", "index.js", "rn-harness.config.mjs"],
   "references": [
     { "path": "../packages/react-native-nitro-sqlite" },
-    { "path": "../packages/react-native-nitro-sqlite-drizzle" }
+    { "path": "../packages/react-native-nitro-sqlite-drizzle" },
+    { "path": "../packages/react-native-nitro-sqlite-mikro-orm" }
   ],
   "compilerOptions": {
     "paths": {

@@ -49,6 +49,10 @@ const requiredExports = {
     'createVectorTable',
     'knnSearch',
   ],
+  'react-native-nitro-sqlite-mikro-orm': [
+    'NitroSQLiteDriver',
+    'NitroSQLiteDriverOptions',
+  ],
   'react-native-nitro-sqlite-drizzle': [
     'drizzle',
     'migrate',

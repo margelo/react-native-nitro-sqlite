@@ -82,6 +82,8 @@
     "packages/react-native-nitro-sqlite-vec/src/**",
     "packages/react-native-nitro-sqlite-vec/package.json",
     "packages/react-native-nitro-sqlite-drizzle/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "config/tsconfig.json",
     "package.json",
@@ -124,6 +126,9 @@
     "packages/react-native-nitro-sqlite-vec/src/**",
     "!packages/react-native-nitro-sqlite-vec/src/__tests__/**",
     "packages/react-native-nitro-sqlite-drizzle/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/metro.js",
+    "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "!packages/react-native-nitro-sqlite-drizzle/src/__tests__/**",
     "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**"
@@ -167,6 +172,9 @@
     "packages/react-native-nitro-sqlite-vec/src/**",
     "!packages/react-native-nitro-sqlite-vec/src/__tests__/**",
     "packages/react-native-nitro-sqlite-drizzle/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/metro.js",
+    "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "!packages/react-native-nitro-sqlite-drizzle/src/__tests__/**",
     "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**"
@@ -208,6 +216,8 @@
     "!packages/react-native-nitro-sqlite/src/__tests__/**",
     "!packages/react-native-nitro-sqlite-vec/src/__tests__/**",
     "packages/react-native-nitro-sqlite-drizzle/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/src/**",
+    "packages/react-native-nitro-sqlite-mikro-orm/package.json",
     "packages/react-native-nitro-sqlite-drizzle/package.json",
     "!packages/react-native-nitro-sqlite-drizzle/src/__tests__/**",
     "packages/react-native-nitro-sqlite-drizzle/src/__tests__/fixtures/**"
