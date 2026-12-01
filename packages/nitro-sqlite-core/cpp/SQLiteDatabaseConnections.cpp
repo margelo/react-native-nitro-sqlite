@@ -41,8 +41,21 @@ namespace {
     return state;
   }
 
-  int readOnlyAuthorizer(void*, int action, const char*, const char*, const char*, const char*) {
-    return action == SQLITE_ATTACH ? SQLITE_DENY : SQLITE_OK;
+  int authorizeStatement(void* context, int action, const char*, const char* detail, const char*, const char*) {
+    const auto& connection = *static_cast<SQLiteConnection*>(context);
+    if (!connection.isCancellableRead) {
+      return connection.readOnly && action == SQLITE_ATTACH ? SQLITE_DENY : SQLITE_OK;
+    }
+    switch (action) {
+      case SQLITE_SELECT:
+      case SQLITE_READ:
+      case SQLITE_RECURSIVE:
+        return SQLITE_OK;
+      case SQLITE_FUNCTION:
+        return detail != nullptr && sqlite3_stricmp(detail, "load_extension") == 0 ? SQLITE_DENY : SQLITE_OK;
+      default:
+        return SQLITE_DENY;
+    }
   }
 
   struct IndependentId {
@@ -231,6 +244,15 @@ void SerialWorker::enqueue(std::function<void()> operation) {
 
 void SerialWorker::enqueue(std::function<void()> operation, const std::shared_ptr<SQLiteOperationCancellation>& cancellation,
                            std::function<void()> onCancelled) {
+  onCancelled = [name = _state->name, settle = std::move(onCancelled)] {
+    try {
+      settle();
+    } catch (const std::exception& error) {
+      LOGE("Cancelled operation on database %s failed while settling its promise: %s", name.c_str(), error.what());
+    } catch (...) {
+      LOGE("Cancelled operation on database %s failed while settling its promise", name.c_str());
+    }
+  };
   const auto remove = [weakState = std::weak_ptr(_state), token = cancellation.get()] {
     const auto state = weakState.lock();
     if (!state) {
@@ -291,7 +313,8 @@ namespace {
 
 SQLiteConnection::SQLiteConnection(std::string connectionName, fs::path path, bool isReadOnly, sqlite3* handle)
     : name(std::move(connectionName)), physicalPath(canonicalDatabasePath(path)), readOnly(isReadOnly), database(handle) {
-  restoreAuthorizer();
+  // Replacing an authorizer expires every statement, so install it only once.
+  sqlite3_set_authorizer(database, authorizeStatement, this);
   // Installed once, before any other thread can use the handle. They only record while a handler is set.
   sqlite3_update_hook(database, recordChange, this);
   sqlite3_rollback_hook(database, discardChanges, this);
@@ -325,10 +348,6 @@ SerialWorker& SQLiteConnection::worker() {
     asyncWorker = std::make_unique<SerialWorker>(name);
   }
   return *asyncWorker;
-}
-
-void SQLiteConnection::restoreAuthorizer() const noexcept {
-  sqlite3_set_authorizer(database, readOnly ? readOnlyAuthorizer : nullptr, nullptr);
 }
 
 void SQLiteConnection::setChangeHandler(std::optional<SQLiteChangeHandler> handler) {

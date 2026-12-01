@@ -34,7 +34,10 @@ public:
 
   /** Queue an operation. Exceptions it throws are logged and dropped. */
   void enqueue(std::function<void()> operation);
-  /** Queue a single-use cancellable operation. @p onCancelled runs if it leaves the FIFO without running. */
+  /** Queue a single-use cancellable operation. @p onCancelled runs once if the job is cancelled before execution.
+   * It may run on the submitting, cancelling, or worker thread. Its exceptions are logged and dropped,
+   * like exceptions from @p operation. A callback that throws is not retried.
+   */
   void enqueue(std::function<void()> operation, const std::shared_ptr<SQLiteOperationCancellation>& cancellation,
                std::function<void()> onCancelled);
 
@@ -72,8 +75,8 @@ struct SQLiteConnection final {
   /** Submit an operation that can be removed before it starts. */
   void enqueueAsync(std::function<void()>&& operation, const std::shared_ptr<SQLiteOperationCancellation>& cancellation,
                     std::function<void()> onCancelled);
-  /** Restore the connection's default authorization policy. Requires mutex. */
-  void restoreAuthorizer() const noexcept;
+  /** Whether the installed authorizer must reject non-read actions. Guarded by mutex. */
+  bool isCancellableRead = false;
   /** Send committed row changes to @p handler, or stop recording them with std::nullopt.
    * A replacement handler receives only changes recorded after its registration. Does not wait
    * for the connection's running operation.

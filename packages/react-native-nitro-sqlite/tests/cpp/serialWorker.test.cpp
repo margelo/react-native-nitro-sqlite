@@ -12,16 +12,10 @@
 #include <thread>
 #include <vector>
 
-<<<<<<< /var/folders/9z/sz9n48g17klgsvxmssw4drd80000gp/T/tmpd5wjwxz3/2
 using margelo::nitro::nitrosqlite::SerialWorker;
-||||||| /var/folders/9z/sz9n48g17klgsvxmssw4drd80000gp/T/tmpd5wjwxz3/1
-using margelo::nitro::rnnitrosqlite::SerialWorker;
-=======
-using margelo::nitro::rnnitrosqlite::SerialWorker;
-using margelo::nitro::rnnitrosqlite::SQLiteConnection;
-using margelo::nitro::rnnitrosqlite::SQLiteOperationCancellation;
-using margelo::nitro::rnnitrosqlite::SQLiteReadCancellationScope;
->>>>>>> /var/folders/9z/sz9n48g17klgsvxmssw4drd80000gp/T/tmpd5wjwxz3/3
+using margelo::nitro::nitrosqlite::SQLiteConnection;
+using margelo::nitro::nitrosqlite::SQLiteOperationCancellation;
+using margelo::nitro::nitrosqlite::SQLiteReadCancellationScope;
 
 namespace {
 
@@ -135,6 +129,16 @@ void testActiveCancellation(bool closeWhileRunning) {
   completed->cancel();
   expect(!completed->isCancelled(), "a late cancellation cannot change the completed result");
 
+  std::promise<int> nextRead;
+  auto nextReadResult = nextRead.get_future();
+  connection.enqueueAsync([&] {
+    std::lock_guard lock(connection.mutex);
+    SQLiteOperationCancellation nextCancellation;
+    SQLiteReadCancellationScope scope(connection, &nextCancellation);
+    nextRead.set_value(sqlite3_exec(database, "SELECT 43", nullptr, nullptr, nullptr));
+  });
+  expect(nextReadResult.get() == SQLITE_OK, "an immediate second cancellable read must clear the previous interrupt");
+
   std::promise<int> following;
   auto next = following.get_future();
   connection.enqueueAsync([&] {
@@ -163,11 +167,43 @@ void testCancellationBeforeFirstStep() {
   expect(sqlite3_exec(database, "SELECT 43", nullptr, nullptr, nullptr) == SQLITE_OK, "the next statement must clear the interrupt");
 }
 
+void testThrowingCancellationCallback() {
+  SerialWorker worker("throwing-cancellation");
+  std::promise<void> release;
+  auto gate = release.get_future();
+  worker.enqueue([&] { gate.wait(); });
+  std::atomic<int> settlements = 0;
+  auto token = std::make_shared<SQLiteOperationCancellation>();
+  worker.enqueue([] { throw std::runtime_error("cancelled job ran"); }, token,
+                 [&] {
+                   settlements++;
+                   throw std::runtime_error("expected cancellation callback failure");
+                 });
+  token->cancel();
+  token->cancel();
+  auto alreadyCancelled = std::make_shared<SQLiteOperationCancellation>();
+  alreadyCancelled->cancel();
+  worker.enqueue([] {}, alreadyCancelled,
+                 [&] {
+                   settlements++;
+                   throw 42;
+                 });
+  std::promise<void> done;
+  worker.enqueue([&] { done.set_value(); });
+  release.set_value();
+  done.get_future().get();
+  expect(settlements == 2, "throwing cancellation callbacks settle once and do not escape");
+  SQLiteOperationCancellation completed;
+  expect(completed.finish(), "first completion wins");
+  expect(!completed.finish(), "a completed token cannot settle again");
+}
+
 } // namespace
 
 int main() {
   try {
     testQueuedCancellation();
+    testThrowingCancellationCallback();
     testActiveCancellation(false);
     testActiveCancellation(true);
     testCancellationBeforeFirstStep();

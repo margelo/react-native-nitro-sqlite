@@ -156,6 +156,17 @@ clang++ \
   -o /tmp/transactionGuardTests
 /tmp/transactionGuardTests
 
+clang++ \
+  -std=c++20 \
+  -Wall -Wextra -Werror \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseConnections.cpp \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseMigration.cpp \
+  packages/react-native-nitro-sqlite/tests/cpp/readCancellation.test.cpp \
+  /tmp/sqlite3.o -ldl -lm -pthread -o /tmp/readCancellationTests
+/tmp/readCancellationTests
+
 clang \
   -std=c11 \
   -DSQLITE_THREADSAFE=0 \

@@ -164,13 +164,20 @@ namespace {
   // reset to the cache when the scope ends. Requires the connection's mutex.
   class CachedStatement final {
   public:
-    CachedStatement(SQLiteConnection& connection, const std::string& query)
+    CachedStatement(SQLiteConnection& connection, const std::string& query, const SQLiteReadCancellationScope& read)
         : _connection(connection), _query(query), _cacheable(SQLiteStatementCache::isCacheable(query)) {
       if (_cacheable) {
-        _statement = connection.statementCache.take(query, _checkout);
+        _statement = connection.statementCache.take(query, _checkout, &_authorizedForRead);
       }
       if (_statement == nullptr) {
         _statement = prepareStatement(connection.database, query, std::nullopt).release();
+        _authorizedForRead = connection.isCancellableRead;
+      }
+      try {
+        read.authorizeStatement(_statement, _authorizedForRead);
+      } catch (...) {
+        sqlite3_finalize(_statement);
+        throw;
       }
     }
 
@@ -181,7 +188,7 @@ namespace {
       }
       sqlite3_reset(_statement);
       sqlite3_clear_bindings(_statement);
-      _connection.statementCache.put(_query, _statement, _checkout);
+      _connection.statementCache.put(_query, _statement, _checkout, _authorizedForRead);
     }
 
     CachedStatement(const CachedStatement&) = delete;
@@ -197,6 +204,7 @@ namespace {
     const bool _cacheable;
     SQLiteStatementCache::Checkout _checkout;
     sqlite3_stmt* _statement = nullptr;
+    bool _authorizedForRead = false;
   };
 
   template <typename OnRow>
@@ -307,8 +315,7 @@ namespace {
       connection->requireActiveTransaction();
     }
     SQLiteReadCancellationScope read(*connection, cancellation);
-    CachedStatement statement(*connection, query);
-    read.checkStatement(statement.get());
+    CachedStatement statement(*connection, query, read);
     if (params) {
       bindStatement(statement.get(), *params);
     }
@@ -373,6 +380,7 @@ struct SQLitePreparedStatement::State {
 
   SQLiteConnectionPtr connection;
   SQLiteStatement statement;
+  bool authorizedForRead = false;
   mutable std::mutex mutex;
 };
 
@@ -403,7 +411,7 @@ auto SQLitePreparedStatement::executeBound(const std::optional<SQLiteQueryParams
     throw SQLiteException::SqlExecution(sqlite3_errmsg(database));
   }
 
-  read.checkStatement(_state->statement.get());
+  read.authorizeStatement(_state->statement.get(), _state->authorizedForRead);
   int clearBindingsStatus = sqlite3_clear_bindings(_state->statement.get());
   if (clearBindingsStatus != SQLITE_OK) {
     throw SQLiteException::SqlExecution(sqlite3_errmsg(database));

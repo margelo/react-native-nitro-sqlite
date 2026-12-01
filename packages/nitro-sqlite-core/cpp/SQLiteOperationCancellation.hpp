@@ -7,7 +7,7 @@
 #include <mutex>
 #include <utility>
 
-namespace margelo::nitro::rnnitrosqlite {
+namespace margelo::nitro::nitrosqlite {
 
 /** Single-use cancellation shared by the submitter and the connection's worker. */
 class SQLiteOperationCancellation final {
@@ -45,10 +45,10 @@ public:
     }
   }
 
-  /** Commit the operation's result or error. Returns false if cancellation won. */
+  /** Commit the operation's result or error once. Returns false if already finished or cancelled. */
   bool finish() {
     std::lock_guard lock(_mutex);
-    if (isCancelled()) {
+    if (_state != State::Pending) {
       return false;
     }
     _state = State::Finished;
@@ -92,4 +92,4 @@ private:
   std::function<void()> _removeFromQueue;
 };
 
-} // namespace margelo::nitro::rnnitrosqlite
+} // namespace margelo::nitro::nitrosqlite
