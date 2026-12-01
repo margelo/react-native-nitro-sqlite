@@ -9,6 +9,10 @@ const api = JSON.parse(
 )
 
 const requiredExports = {
+  'react-native-nitro-sqlite-typeorm': [
+    'typeORMDriver',
+    'TypeOrmNitroSQLiteConnection',
+  ],
   'react-native-nitro-sqlite/plugin': [
     'default',
     'NitroSQLitePluginOptions',

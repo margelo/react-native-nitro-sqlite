@@ -48,7 +48,8 @@
     "reflect-metadata": "^0.2.2",
     "stream-browserify": "^3.0.0",
     "typeorm": "1.1.2",
-    "util": "^0.12.5"
+    "util": "^0.12.5",
+    "react-native-nitro-sqlite-typeorm": "10.4.0"
   },
   "devDependencies": {
     "@babel/core": "^7.28.5",
