@@ -79,10 +79,9 @@ public:
    * the handler from setRowBatchHandler, tagged with @p rowBatchId.
    * @return A promise of the native query result.
    */
-  Promise<NativeQueryResult> executeAsync(const std::string& dbName, const std::string& query,
-                                          const std::optional<SQLiteQueryParams>& params,
-                                          const std::optional<Callback<void(SQLiteQueryResults)>>& onRows,
-                                          const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction) override;
+  AsyncQueryResult executeAsync(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params,
+                                const std::optional<Callback<void(SQLiteQueryResults)>>& onRows, const std::optional<double>& rowBatchId,
+                                const std::optional<bool>& requireTransaction) override;
 
   /** Set the handler that receives row batches for executeAsync calls made with a row batch ID. */
   void setRowBatchHandler(const Callback<void(double, SQLiteQueryResults)>& handler) override;
@@ -98,9 +97,8 @@ public:
 
   /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
    * Execute one SQL statement on a background thread, returning rows as arrays of column values. */
-  Promise<NativeRawQueryResult> executeRawAsync(const std::string& dbName, const std::string& query,
-                                                const std::optional<SQLiteQueryParams>& params,
-                                                const std::optional<bool>& requireTransaction) override;
+  AsyncRawQueryResult executeRawAsync(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params,
+                                      const std::optional<bool>& requireTransaction) override;
 
   /** Prepare one SQL statement for repeated execution on an open connection. */
   std::shared_ptr<HybridPreparedStatementSpec> prepare(const std::string& dbName, const std::string& query) override;
@@ -113,7 +111,7 @@ public:
   /** Run a nonempty batch in one exclusive transaction on a background thread.
    * @return A promise of the total affected row count.
    */
-  Promise<BatchQueryResult> executeBatchAsync(const std::string& dbName, const std::vector<BatchQueryCommand>& commands) override;
+  AsyncBatchQueryResult executeBatchAsync(const std::string& dbName, const std::vector<BatchQueryCommand>& commands) override;
 
   /** Import a SQL file in one exclusive transaction on the calling thread.
    * Each nonempty line is interpreted as one statement.
@@ -125,7 +123,7 @@ public:
    * @param location Path to the SQL file.
    * @return A promise of the command and affected row counts.
    */
-  Promise<FileLoadResult> loadFileAsync(const std::string& dbName, const std::string& location) override;
+  AsyncFileLoadResult loadFileAsync(const std::string& dbName, const std::string& location) override;
 };
 
 } // namespace margelo::nitro::rnnitrosqlite

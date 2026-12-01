@@ -69,4 +69,6 @@ try {
 
 Native calls bypass the JavaScript queue. If you use them alongside an `open()` connection, coordinate access yourself. A native statement can run inside an active connection transaction without joining its callback's sequence. The raw result is a plain JavaScript object with `rowsAffected`, `insertId`, `results`, and `metadata`; ordinary garbage collection reclaims it. `NitroSQLite.native` itself is a Nitro hybrid object with a `dispose()` member. Do not dispose that shared instance during normal database cleanup; `dispose()` is not a database `close()` call.
 
+When several async statements on a connection finish before JavaScript handles their results, they can settle in the same JavaScript task. Each statement still has its own promise. Await a statement's promise to get its result or error.
+
 Call raw methods through `NitroSQLite.native`. Keep the shared [`threadSafe` setting](/docs/configuration#thread-safety) enabled when work can run across multiple database connections.

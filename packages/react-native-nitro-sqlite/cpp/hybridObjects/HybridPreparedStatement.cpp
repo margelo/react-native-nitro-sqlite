@@ -33,7 +33,7 @@ NativeQueryResult HybridPreparedStatement::execute(const std::optional<SQLiteQue
   return _statement->execute(params);
 }
 
-Promise<NativeQueryResult> HybridPreparedStatement::executeAsync(const std::optional<SQLiteQueryParams>& params) {
+AsyncQueryResult HybridPreparedStatement::executeAsync(const std::optional<SQLiteQueryParams>& params) {
   auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto statement = _statement;
   return enqueueConnectionOperation<NativeQueryResult>(
@@ -44,7 +44,7 @@ NativeRawQueryResult HybridPreparedStatement::executeRaw(const std::optional<SQL
   return _statement->executeRaw(params);
 }
 
-Promise<NativeRawQueryResult> HybridPreparedStatement::executeRawAsync(const std::optional<SQLiteQueryParams>& params) {
+AsyncRawQueryResult HybridPreparedStatement::executeRawAsync(const std::optional<SQLiteQueryParams>& params) {
   const auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto statement = _statement;
   return enqueueConnectionOperation<NativeRawQueryResult>(statement->connection(),

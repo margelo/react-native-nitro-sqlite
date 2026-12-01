@@ -113,6 +113,17 @@ clang++ \
   -Wextra \
   -Werror \
   -Ipackages/react-native-nitro-sqlite/cpp \
+  packages/react-native-nitro-sqlite/tests/cpp/completionQueue.test.cpp \
+  -pthread \
+  -o /tmp/completionQueueTests
+/tmp/completionQueueTests
+
+clang++ \
+  -std=c++20 \
+  -Wall \
+  -Wextra \
+  -Werror \
+  -Ipackages/react-native-nitro-sqlite/cpp \
   -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
   packages/react-native-nitro-sqlite/tests/cpp/statementTail.test.cpp \
   /tmp/sqlite3.o \

@@ -7,6 +7,12 @@ import type {
   SQLiteQueryParams,
 } from '../types'
 import type {
+  AsyncQueryResult,
+  AsyncRawQueryResult,
+  AsyncBatchQueryResult,
+  AsyncFileLoadResult,
+} from './AsyncResult'
+import type {
   NativeQueryResult,
   NativeQueryRows,
   NativeRawQueryResult,
@@ -151,7 +157,7 @@ export declare class NitroSQLite extends HybridObject {
     onRows?: (rows: NativeQueryRows) => void,
     rowBatchId?: number,
     requireTransaction?: boolean,
-  ): Promise<NativeQueryResult>
+  ): AsyncQueryResult
   /** Set the function that receives row batches for `executeAsync` calls made with a `rowBatchId`.
    * The managed API sets it on its first async query and relies on it, so replacing it leaves managed
    * async queries with batched rows waiting for rows that never arrive.
@@ -208,7 +214,7 @@ export declare class NitroSQLite extends HybridObject {
     query: string,
     params?: SQLiteQueryParams,
     requireTransaction?: boolean,
-  ): Promise<NativeRawQueryResult>
+  ): AsyncRawQueryResult
   /** Prepare one SQL statement on an open native connection for repeated execution.
    * Finalize the returned statement before closing its connection.
    * @param dbName Name or ID of an open database connection.
@@ -232,7 +238,7 @@ export declare class NitroSQLite extends HybridObject {
   executeBatchAsync(
     dbName: string,
     commands: BatchQueryCommand[],
-  ): Promise<BatchQueryResult>
+  ): AsyncBatchQueryResult
   /** Import a SQL file in one exclusive transaction on the calling thread.
    * Each non-empty line is treated as one statement.
    * @param dbName Name of an open database.
@@ -250,5 +256,5 @@ export declare class NitroSQLite extends HybridObject {
    * @throws An Error with native category CouldNotLoadFile, preserving
    * the original import error and any rollback failure. Rejects asynchronously.
    */
-  loadFileAsync(dbName: string, location: string): Promise<FileLoadResult>
+  loadFileAsync(dbName: string, location: string): AsyncFileLoadResult
 }

@@ -13,7 +13,7 @@
 #include <NitroModules/Null.hpp>
 #include <variant>
 #include <vector>
-#include <NitroModules/Promise.hpp>
+#include "SQLiteAsyncResult.hpp"
 #include "SQLiteQueryResults.hpp"
 #include <NitroModules/Callback.hpp>
 #include <functional>
