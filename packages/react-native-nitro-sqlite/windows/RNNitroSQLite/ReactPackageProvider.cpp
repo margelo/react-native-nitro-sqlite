@@ -11,9 +11,11 @@
 #include "NitroSQLiteUtils.hpp"
 #include <JSI/JsiApiContext.h>
 #include <NativeModules.h>
+#include <appmodel.h>
 #include <filesystem>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 
 // WinNT also uses DELETE as an access-mask macro.
 #undef DELETE
@@ -48,7 +50,15 @@ namespace {
 
         static std::once_flag registered;
         std::call_once(registered, [] {
-          const auto appData = Windows::Storage::ApplicationData::Current().LocalFolder().Path();
+          UINT32 packageNameLength = 0;
+          if (GetCurrentPackageFullName(&packageNameLength, nullptr) == APPMODEL_ERROR_NO_PACKAGE) {
+            throw std::runtime_error("Nitro SQLite on Windows requires a packaged app. Unpackaged apps are not supported.");
+          }
+          const auto applicationData = Windows::Storage::ApplicationData::Current();
+          if (!applicationData) {
+            throw std::runtime_error("Nitro SQLite on Windows requires packaged app storage. ApplicationData.Current is unavailable.");
+          }
+          const auto appData = applicationData.LocalFolder().Path();
           HybridNitroSQLite::docPath = pathToUtf8(std::filesystem::path{appData.c_str()});
           HybridObjectRegistry::registerHybridObjectConstructor("NitroSQLite", [] { return std::make_shared<HybridNitroSQLite>(); });
         });

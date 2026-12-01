@@ -7,7 +7,7 @@ SQLite stores a database in a local file and can create journal files beside it.
 
 Use a packaged WinAppSDK x64 app with the React Native Windows 0.85 C++ template and its matching React Native version. Follow the [React Native Windows setup guide](https://microsoft.github.io/react-native-windows/docs/getting-started) for Visual Studio and Windows SDK requirements.
 
-Install Nitro SQLite and pin Nitro Modules to the version supported by the Windows project:
+Install Nitro SQLite and pin Nitro Modules to exactly **0.37.2**. The Windows build rejects every other Nitro Modules version, including newer versions. The broader peer dependency range applies to the other platforms:
 
 ```sh
 npm install react-native-nitro-sqlite react-native-nitro-modules@0.37.2
@@ -31,4 +31,12 @@ npx react-native run-windows --arch x64
 
 Use the same [database lifecycle API](/docs/guides/database-lifecycle) as on the other native platforms. Reading a BLOB on Windows copies its bytes into a JavaScript `ArrayBuffer`.
 
-The Windows project supplies the app's single `NitroModules` provider. An app that registers another provider or needs other Nitro HybridObjects requires a shared Windows runtime from Nitro. The project uses bundled SQLite with thread safety and RTree enabled. Windows support currently excludes unpackaged apps, ARM64, Nitro V1, custom SQLite flags, system SQLite, SQLite SEE, and sqlite-vec.
+The Windows DLL builds its own Nitro core and registers the app's single `NitroModules` provider. A second library that bundles another Nitro core, or a future Windows implementation of `react-native-nitro-modules`, conflicts with that provider and its separate HybridObject registry. Objects registered by one library can then be unavailable to the other. Do not autolink two providers. If another library needs its own Windows Nitro runtime, use separate app configurations until both libraries support a shared runtime. Disabling a provider alone does not join their registries.
+
+Windows uses bundled SQLite with thread safety, RTree, and the same default [performance-mode flags](/docs/configuration#performance-mode) as the other platforms. Use single quotes for SQL strings. WAL databases default to `synchronous = NORMAL`; set `PRAGMA synchronous = FULL` per connection if you need that durability.
+
+The Windows project does not read the `nitroSQLite` block in your app's `package.json`. `threadSafe`, `performanceMode`, and `enableRTree` are fixed on. `enableBatchAtomicWrite`, Android's `nitroSqliteFlags`, and the Apple environment and Pod settings do not configure Windows. Custom SQLite flags, system SQLite, SQLite SEE, and sqlite-vec are unsupported.
+
+Use a packaged x64 app. Unpackaged apps return an initialization error that explains the packaged-app requirement. ARM64 and Nitro V1 are unsupported.
+
+SQLite warnings and errors appear in Visual Studio's Debug Output through `OutputDebugStringW`, including in Release builds. Attach a debugger to the app process to read them.
