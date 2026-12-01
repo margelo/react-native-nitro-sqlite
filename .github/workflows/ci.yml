@@ -128,6 +128,7 @@ jobs:
       - name: Test JavaScript wrappers and example runners
         if: steps.select.outputs.typescript == 'true'
         run: |
+          node --test scripts/mikro-orm-metro.test.mjs
           (cd packages/react-native-nitro-sqlite && ../../node_modules/.bin/jest --coverage --runInBand)
           (cd packages/react-native-nitro-sqlite-vec && ../../node_modules/.bin/jest --coverage --runInBand)
           (cd packages/react-native-nitro-sqlite-drizzle && ../../node_modules/.bin/jest --coverage --runInBand)
