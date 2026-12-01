@@ -6,8 +6,10 @@ $condition = [System.Windows.Automation.PropertyCondition]::new(
     [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
     'nitro-sqlite-smoke-status'
 )
-$startedAt = Get-Date
-$timeout = $startedAt.AddMinutes(2)
+$startedAt = if ($env:SMOKE_STARTED_AT) {
+    [DateTimeOffset]::Parse($env:SMOKE_STARTED_AT).LocalDateTime
+} else { Get-Date }
+$timeout = (Get-Date).AddMinutes(2)
 $lastObservation = ''
 $status = 'The app window did not expose a smoke test result.'
 do {
@@ -61,6 +63,8 @@ foreach ($process in @(Get-Process -Name NitroSQLiteWindowsSmoke -ErrorAction Si
     }
 }
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $startedAt } -ErrorAction SilentlyContinue |
-    Where-Object { $_.Message -match 'NitroSQLiteWindowsSmoke' } |
-    Select-Object -First 10 TimeCreated, ProviderName, Message | Format-List | Out-String | Write-Output
+    Where-Object { $_.ProviderName -in @('Application Error', 'Windows Error Reporting') -or $_.Message -match 'NitroSQLiteWindowsSmoke' } |
+    Select-Object -First 20 TimeCreated, ProviderName, Message | Format-List | Out-String | Write-Output
+Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-AppModel-Runtime/Admin'; StartTime = $startedAt } -ErrorAction SilentlyContinue |
+    Select-Object -First 20 TimeCreated, ProviderName, Message | Format-List | Out-String | Write-Output
 throw "Nitro SQLite Windows smoke test timed out. Last status: $status"

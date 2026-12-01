@@ -52,6 +52,14 @@ jobs:
           bun add ./nitro-sqlite.tgz --ignore-scripts
       - name: Build and open the x64 Release app
         run: |
+          "SMOKE_STARTED_AT=$([DateTimeOffset]::UtcNow.ToString('o'))" >> $env:GITHUB_ENV
+          $dumps = Join-Path $env:RUNNER_TEMP 'nitro-sqlite-dumps'
+          New-Item -ItemType Directory -Force $dumps | Out-Null
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\NitroSQLiteWindowsSmoke.exe'
+          New-Item -Force $key | Out-Null
+          New-ItemProperty -Force $key -Name DumpFolder -PropertyType ExpandString -Value $dumps | Out-Null
+          New-ItemProperty -Force $key -Name DumpType -PropertyType DWord -Value 2 | Out-Null
+          New-ItemProperty -Force $key -Name DumpCount -PropertyType DWord -Value 2 | Out-Null
           Set-Location $env:SMOKE_APP
           bun run windows:build --logging --msbuildprops "WindowsTargetPlatformVersion=10.0.26100.0,TargetPlatformVersion=10.0.26100.0"
       - name: Check native SQLite results in the app
@@ -59,3 +67,13 @@ jobs:
         run: |
           Set-Location $env:SMOKE_APP
           ./assert-smoke.ps1
+      - name: Save native startup diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-smoke-startup
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/nitro-sqlite-dumps/**
+            ${{ env.SMOKE_APP }}/windows/x64/Release/**/*.pdb
