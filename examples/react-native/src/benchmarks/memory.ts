@@ -34,12 +34,21 @@ export async function measureProcessMemory(
   }
 
   await nativeMemory.startSampling(walPath)
-  let nativeResult: NativeMemoryMeasurement
   try {
     await run()
-  } finally {
-    nativeResult = await nativeMemory.stopSampling()
+  } catch (error) {
+    try {
+      await nativeMemory.stopSampling()
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        'Memory replay and sampler cleanup failed',
+        { cause: error },
+      )
+    }
+    throw error
   }
+  const nativeResult = await nativeMemory.stopSampling()
 
   return {
     status: 'measured',

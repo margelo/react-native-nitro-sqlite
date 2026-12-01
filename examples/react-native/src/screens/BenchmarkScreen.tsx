@@ -76,7 +76,12 @@ export function BenchmarkScreen() {
           setStatus(`Running ${workload} · ${blocks} blocks complete`),
       )
       setReport(nextReport)
-      setStatus('Finished reader comparison')
+      setStatus(
+        nextReport.status === 'complete'
+          ? 'Finished reader comparison'
+          : 'Reader comparison failed. Partial results available: ' +
+              nextReport.error,
+      )
     } catch (error) {
       setStatus(
         `Reader comparison failed: ${error instanceof Error ? error.message : String(error)}`,

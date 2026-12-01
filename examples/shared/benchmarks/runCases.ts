@@ -1,5 +1,6 @@
 import { open, type Connection } from '@example-sqlite/core'
 import type { MemoryMeasurement } from './memoryTypes'
+import { describeBenchmarkError } from './errors'
 
 export interface BenchmarkFixture {
   database: Connection
@@ -160,14 +161,14 @@ async function runCase(
       label: benchmark.label,
       status: 'failed',
       sqliteSettings,
-      error: error instanceof Error ? error.message : String(error),
+      error: describeBenchmarkError(error),
     }
   }
 
   try {
     await fixture?.dispose()
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = describeBenchmarkError(error)
     result = {
       id: benchmark.id,
       label: benchmark.label,

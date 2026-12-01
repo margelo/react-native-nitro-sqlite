@@ -83,3 +83,5 @@ Join the [Margelo Community Discord](https://discord.gg/6CSHz2qAvA). Contributio
 ## License
 
 MIT.
+
+The example includes a [reader connection comparison](example/benchmark-reader-connections.md) for shared and independent SQLite connections.

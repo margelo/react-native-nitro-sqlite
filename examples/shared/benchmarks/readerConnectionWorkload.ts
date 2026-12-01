@@ -90,7 +90,13 @@ export async function createReaderWorkload(
       dispose: () => disposeBenchmarkDatabase(writer),
     }
   } catch (error) {
-    disposeBenchmarkDatabase(writer)
+    try {
+      disposeBenchmarkDatabase(writer)
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Reader setup failed', {
+        cause: error,
+      })
+    }
     throw error
   }
 }

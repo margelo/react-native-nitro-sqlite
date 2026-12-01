@@ -1,5 +1,6 @@
 import { open, type NitroSQLiteConnection } from 'react-native-nitro-sqlite'
 import { assertBenchmark } from '../../../shared/benchmarks/database'
+import { describeBenchmarkError } from '../../../shared/benchmarks/errors'
 import {
   measureProcessCpu,
   measureProcessMemory,
@@ -43,16 +44,12 @@ interface ConnectionSample {
 
 interface OperationTiming {
   submittedOffsetMs: number
-  queueWaitMs: number
+  connectionIndex: number
   roundTripMs: number
 }
 
-interface Lane {
-  db: NitroSQLiteConnection
-  tail: Promise<void>
-}
-
-export interface ReaderConnectionReport {
+/** Completed samples remain exportable if a later replay fails. */
+export type ReaderConnectionReport = {
   createdAt: string
   environment: BenchmarkReport['environment']
   burstIntervalMs: number
@@ -61,8 +58,9 @@ export interface ReaderConnectionReport {
     sqliteSettings: SQLiteSettings
     blocks: ConnectionSample[][]
   }[]
-}
+} & ({ status: 'complete' } | { status: 'failed'; error: string })
 
+/** Run both reader workloads, retaining completed samples and error details on failure. */
 export async function runReaderConnectionBenchmark(
   buildLabel: string,
   onProgress: (workload: ReaderWorkloadName, completedBlocks: number) => void,
@@ -70,41 +68,61 @@ export async function runReaderConnectionBenchmark(
   const environment = await readEnvironment(buildLabel)
   const workloads: ReaderConnectionReport['workloads'] = []
 
-  for (const name of readerWorkloadNames) {
-    onProgress(name, 0)
-    const workload = await createReaderWorkload(name)
-    try {
-      const sqliteSettings = readSQLiteSettings(workload.writer)
-      const blocks: ConnectionSample[][] = []
-      for (const order of [...BLOCK_ORDERS, ...BLOCK_ORDERS]) {
-        const samples: ConnectionSample[] = []
-        for (const readerCount of order) {
-          await sleep(BETWEEN_SAMPLES_MS)
-          samples.push(await measureSample(workload, readerCount))
-        }
-        blocks.push(samples)
-        onProgress(name, blocks.length)
-        await sleep(BETWEEN_BLOCKS_MS)
-      }
-      workloads.push({ name, sqliteSettings, blocks })
-    } finally {
-      workload.dispose()
-    }
-  }
-
-  return {
+  const report = {
     createdAt: new Date().toISOString(),
     environment,
     burstIntervalMs: BURST_INTERVAL_MS,
     workloads,
   }
+  try {
+    for (const name of readerWorkloadNames) {
+      onProgress(name, 0)
+      const workload = await createReaderWorkload(name)
+      const errors: unknown[] = []
+      try {
+        const sqliteSettings = readSQLiteSettings(workload.writer)
+        const blocks: ConnectionSample[][] = []
+        workloads.push({ name, sqliteSettings, blocks })
+        for (const order of [...BLOCK_ORDERS, ...BLOCK_ORDERS]) {
+          const samples: ConnectionSample[] = []
+          blocks.push(samples)
+          for (const readerCount of order) {
+            await sleep(BETWEEN_SAMPLES_MS)
+            samples.push(
+              await measureReaderConnectionSample(workload, readerCount),
+            )
+          }
+          onProgress(name, blocks.length)
+          await sleep(BETWEEN_BLOCKS_MS)
+        }
+      } catch (error) {
+        errors.push(error)
+      } finally {
+        try {
+          workload.dispose()
+        } catch (error) {
+          errors.push(error)
+        }
+      }
+      if (errors.length > 0) {
+        throw new AggregateError(errors, 'Reader workload ' + name + ' failed')
+      }
+    }
+    return { ...report, status: 'complete' }
+  } catch (error) {
+    return { ...report, status: 'failed', error: describeBenchmarkError(error) }
+  }
 }
 
-async function measureSample(
+/** Replay one warmed sample, checking snapshots, CPU and the native memory bridge.
+ * Readers close on success or failure. Failed cleanup preserves the original error.
+ */
+export async function measureReaderConnectionSample(
   workload: ReaderWorkload,
   readerCount: ReaderCount,
 ): Promise<ConnectionSample> {
   const readers: NitroSQLiteConnection[] = []
+  const errors: unknown[] = []
   try {
     for (let index = 0; index < readerCount; index++) {
       readers.push(
@@ -116,11 +134,15 @@ async function measureSample(
       )
     }
 
-    const run = () => runTrace(workload, readers)
-    workload.reset()
-    workload.verify((await run()).rows)
-
-    workload.reset()
+    const run = () => runReaderConnectionTrace(workload, readers)
+    const prepare = async () => {
+      workload.reset()
+      // Reset/checkpoint can invalidate each reader's page cache.
+      for (const db of readers.length === 0 ? [workload.writer] : readers) {
+        for (const query of workload.bursts.flat()) await query(db)
+      }
+    }
+    await prepare()
     const latency = await run()
     workload.verify(latency.rows)
 
@@ -128,11 +150,11 @@ async function measureSample(
     const runForResources = async () => {
       resourceRows = (await run()).rows
     }
-    workload.reset()
+    await prepare()
     const processCpuMs = await measureProcessCpu(runForResources)
     if (processCpuMs !== null) workload.verify(resourceRows)
 
-    workload.reset()
+    await prepare()
     const memory = await measureProcessMemory(runForResources, workload.walPath)
     if (memory.status === 'measured') {
       workload.verify(resourceRows)
@@ -148,14 +170,16 @@ async function measureSample(
       reads: latency.reads,
       write: latency.write,
       readLatencyP95Ms: percentile(
-        latency.reads.map((read) => read.queueWaitMs + read.roundTripMs),
+        latency.reads.map((read) => read.roundTripMs),
         0.95,
       ),
       processCpuMs,
       memory,
     }
+  } catch (error) {
+    errors.push(error)
+    throw error
   } finally {
-    const errors: unknown[] = []
     for (const reader of readers) {
       try {
         reader.close()
@@ -164,37 +188,43 @@ async function measureSample(
       }
     }
     if (errors.length > 0)
-      throw new AggregateError(errors, 'Could not close benchmark readers')
+      throw new AggregateError(errors, 'Reader sample failed', {
+        cause: errors[0],
+      })
   }
 }
 
-async function runTrace(
+/** Submit directly to managed connections, rotating the first reader per burst.
+ * The library's transaction queue gates writes; reads need no extra JS lane queue.
+ * Connection index zero identifies the writer, and independent readers start at one.
+ */
+export async function runReaderConnectionTrace(
   workload: ReaderWorkload,
   readers: NitroSQLiteConnection[],
 ) {
-  const writer = { db: workload.writer, tail: Promise.resolve() }
-  const readLanes = readers.map((db) => ({ db, tail: Promise.resolve() }))
   const started = performance.now()
-  const startsWithSync = workload.kind === 'inbox-and-pages'
-  const earlyWrite = startsWithSync
-    ? enqueue(writer, started, workload.write)
-    : undefined
+  const earlyWrite =
+    workload.kind === 'inbox-and-pages'
+      ? measureOperation(started, 0, workload.write)
+      : undefined
   const bursts = workload.bursts.map(async (burst, index) => {
     if (index > 0) await sleep(index * BURST_INTERVAL_MS)
     return Promise.allSettled(
       burst.map((query, position) => {
-        const readIndex = index * burst.length + position
-        const lane =
-          readLanes.length === 0
-            ? writer
-            : (readLanes[readIndex % readLanes.length] ?? writer)
-        return enqueue(lane, started, () => query(lane.db))
+        const readerIndex =
+          readers.length === 0 ? -1 : (index + position) % readers.length
+        const reader = readers[readerIndex]
+        return measureOperation(
+          started,
+          reader === undefined ? 0 : readerIndex + 1,
+          () => query(reader ?? workload.writer),
+        )
       }),
     )
   })
   const [[writeResult], readResults] = await Promise.all([
     Promise.allSettled([
-      earlyWrite ?? enqueue(writer, started, workload.write),
+      earlyWrite ?? measureOperation(started, 0, workload.write),
     ]),
     Promise.all(bursts),
   ])
@@ -208,23 +238,21 @@ async function runTrace(
   }
 }
 
-function enqueue<T>(lane: Lane, started: number, run: () => Promise<T>) {
-  const queued = performance.now()
-  const result = lane.tail.then(async () => {
-    const dispatched = performance.now()
-    const value = await run()
-    const timing: OperationTiming = {
-      submittedOffsetMs: queued - started,
-      queueWaitMs: dispatched - queued,
-      roundTripMs: performance.now() - dispatched,
-    }
-    return { timing, value }
-  })
-  lane.tail = result.then(
-    () => undefined,
-    () => undefined,
-  )
-  return result
+async function measureOperation<T>(
+  started: number,
+  connectionIndex: number,
+  run: () => Promise<T>,
+) {
+  const submitted = performance.now()
+  const value = await run()
+  return {
+    timing: {
+      connectionIndex,
+      submittedOffsetMs: submitted - started,
+      roundTripMs: performance.now() - submitted,
+    },
+    value,
+  }
 }
 
 function unwrap<T>(result: PromiseSettledResult<T>): T {
