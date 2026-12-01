@@ -2,8 +2,8 @@
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-sqlite="$root/packages/react-native-nitro-sqlite/cpp/sqlite"
-vec="$root/packages/react-native-nitro-sqlite-vec/cpp"
+sqlite="$root/packages/nitro-sqlite-core/cpp/sqlite"
+vec="$root/packages/integrations/react-native/vec/cpp"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -65,6 +65,15 @@ int system_vec_available(void) {
 }
 EOF
 
+cat > "$tmp/vec-compat.cpp" <<'EOF'
+#include "SQLiteVecRegisterVectorExtensions.hpp"
+
+extern "C" void register_vec_aliases() {
+  margelo::nitrosqlitevec::registerVectorExtensions();
+  margelo::rnnitrosqlitevec::registerVectorExtensions();
+}
+EOF
+
 cat > "$tmp/main.c" <<'EOF'
 #include <assert.h>
 #include <stdio.h>
@@ -80,8 +89,10 @@ const char *system_sourceid(void);
 const char *system_version_data(void);
 int system_compileoption(const char *);
 int system_vec_available(void);
+void register_vec_aliases(void);
 
 int main(void) {
+  register_vec_aliases();
   assert(strcmp(private_version(), private_version_data()) == 0);
   assert(strcmp(system_version(), system_version_data()) == 0);
   assert(private_version_data() != system_version_data());
@@ -100,7 +111,8 @@ EOF
 cc -DSQLITE_CORE=1 -I "$sqlite" -I "$vec" -c "$tmp/private.c" -o "$tmp/private-calls.o"
 cc -c "$tmp/system.c" -o "$tmp/system-calls.o"
 cc -c "$tmp/main.c" -o "$tmp/main.o"
-c++ "$tmp/main.o" "$tmp/private-calls.o" "$tmp/system-calls.o" "$tmp/private.o" "$tmp/vec.o" "$tmp/vec-register.o" -lsqlite3 -lm -ldl -pthread -o "$tmp/coexistence"
+c++ -std=c++20 -I "$vec" -c "$tmp/vec-compat.cpp" -o "$tmp/vec-compat.o"
+c++ "$tmp/main.o" "$tmp/private-calls.o" "$tmp/system-calls.o" "$tmp/private.o" "$tmp/vec.o" "$tmp/vec-register.o" "$tmp/vec-compat.o" -lsqlite3 -lm -ldl -pthread -o "$tmp/coexistence"
 "$tmp/coexistence"
 
 # The Apple system-SQLite option must keep its original, unprefixed imports.

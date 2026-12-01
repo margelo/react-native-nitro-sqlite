@@ -11,7 +11,7 @@
 #include <thread>
 #include <vector>
 
-using margelo::nitro::rnnitrosqlite::SerialWorker;
+using margelo::nitro::nitrosqlite::SerialWorker;
 
 namespace {
 

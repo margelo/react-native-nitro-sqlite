@@ -1,0 +1,5 @@
+/src/helpers.ts
+/cpp/vendor/
+/nitrogen/generated/
+.build/
+.swiftpm/

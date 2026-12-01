@@ -1,0 +1,5 @@
+nitrogen/generated/
+.build/
+.swiftpm/
+
+/Package.swift

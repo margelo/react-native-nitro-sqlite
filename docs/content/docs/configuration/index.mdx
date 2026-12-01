@@ -1,9 +1,13 @@
 ---
 title: Configuration
-description: Shared SQLite settings in package.json.
+description: SQLite build settings for React Native and NitroUI.
 ---
 
-Add the options you want to change to your app's `package.json`. These are the defaults for bundled SQLite:
+SQLite compile options determine which features the native library provides. JavaScript updates cannot change those options. See [supported platforms](/docs/supported-platforms) for the hosts and operating systems.
+
+## React Native build settings
+
+The `react-native-nitro-sqlite` build reads `nitroSQLite` in your app's `package.json`. These are its defaults for bundled SQLite:
 
 ```json
 {
@@ -33,4 +37,10 @@ WAL databases default to `synchronous = NORMAL`, which can lose recent commits a
 
 When supplying custom flags, omit `SQLITE_ENABLE_RTREE` to disable it. Defining it as `0` still enables the module.
 
-For platform settings and alternative build flags, see [iOS](/docs/configuration/ios), [Android](/docs/configuration/android), or [macOS](/docs/configuration/macos).
+For platform settings and alternative React Native build flags, see [iOS](/docs/configuration/ios), [Android](/docs/configuration/android), or [macOS](/docs/configuration/macos).
+
+## NitroUI build settings
+
+`nitro-sqlite` compiles bundled SQLite with thread safety and RTree enabled. Its `Package.swift` and Android `nitro-ui.cmake` define those flags directly. The adapter does not read `nitroSQLite` settings, `nitroSqliteFlags`, or the React Native package's environment overrides. It also does not apply the React Native `performanceMode` defaults described above.
+
+To change its compile options, customize the adapter's native build files, then run your host's native preparation and rebuild. Keep SQLite thread safety enabled. The [iOS storage settings](/docs/configuration/ios#database-location) and [Android database directory](/docs/configuration/android#database-location) apply to both hosts.

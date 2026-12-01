@@ -1,0 +1,10 @@
+{
+  "name": "nitro-sqlite-drizzle-core",
+  "version": "11.0.0",
+  "private": true,
+  "description": "Shared Drizzle implementation for the React Native and NitroUI SQLite drivers",
+  "license": "MIT",
+  "files": [
+    "src"
+  ]
+}

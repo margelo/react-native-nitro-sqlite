@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "experimentalDecorators": true,
+    "types": [],
+    "paths": {
+      "nitro-sqlite": ["../../../nitro-sqlite/src/index.ts"]
+    }
+  },
+  "include": ["src"]
+}

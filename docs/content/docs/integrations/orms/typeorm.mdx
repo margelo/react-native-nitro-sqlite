@@ -1,32 +1,22 @@
 ---
 title: TypeORM
-description: Use Nitro SQLite as the database driver for TypeORM's React Native DataSource.
+description: Use Nitro SQLite as TypeORM's database driver in either host.
 ---
 
-Pass `typeORMDriver` to a [TypeORM](https://typeorm.io) `DataSource` with `type: 'react-native'` to use Nitro SQLite. TypeORM maps your entities to tables and runs their queries through the driver. Use [`open()`](/api/react-native-nitro-sqlite/functions/open) directly when you do not need TypeORM.
+TypeORM maps entities to SQLite tables and runs their queries through a callback database driver. Install the separate companion for your host and pass its `typeORMDriver` to a `DataSource` with `type: 'react-native'`. That string selects TypeORM's callback contract in either host.
 
-## Install the separate adapter
+| Host         | Companion                           | SQLite adapter              |
+| ------------ | ----------------------------------- | --------------------------- |
+| React Native | `react-native-nitro-sqlite-typeorm` | `react-native-nitro-sqlite` |
+| NitroUI      | `nitro-sqlite-typeorm`              | `nitro-sqlite`              |
 
-The standalone `react-native-nitro-sqlite-typeorm` package uses Nitro SQLite 10.4.0 or later and TypeORM 1.1.2 or a compatible 1.x version as peer dependencies. If npm lists only the `0.0.0-stage` placeholder, use the [core 10.4.0 setup](/docs/integrations/orms#typeorm). Once an adapter release is available, install all three packages in your app:
-
-```sh
-npm install react-native-nitro-sqlite-typeorm react-native-nitro-sqlite 'typeorm@^1.1.2'
-```
-
-Import the driver and its connection type from the adapter. Keep imports for direct SQLite operations, such as `open()`, in `react-native-nitro-sqlite`.
-
-```ts
-import {
-  typeORMDriver,
-  type TypeOrmNitroSQLiteConnection,
-} from 'react-native-nitro-sqlite-typeorm'
-```
-
-The standalone adapter shares core's callback implementation. Installing core alone no longer installs TypeORM.
+Follow the [companion installation guide](/docs/integrations/orms#typeorm) and use TypeORM 1.1.2. Both SQLite package roots retain their TypeORM driver and connection type exports for compatibility, but those exports are deprecated. Import the driver and connection types from the companion for new code.
 
 ## Configure module resolution
 
-Install the packages listed in [the TypeORM quick start](/docs/integrations/orms#typeorm). The example uses TypeORM 1.1.2. Its browser build uses static class blocks. Configure the Babel transform and these resolution changes before you initialize the data source.
+### React Native
+
+Install `typeorm`, `react-native-nitro-sqlite`, `babel-plugin-module-resolver`, and `@babel/plugin-transform-class-static-block` in the app. The repository's working example uses TypeORM 1.1.2. Its browser build uses static class blocks, so the Babel transform is needed in addition to two resolution changes:
 
 1. Expose `./package.json` in TypeORM's `exports` map. The repository keeps this as a persistent package patch:
 
@@ -36,7 +26,7 @@ Install the packages listed in [the TypeORM quick start](/docs/integrations/orms
      ".": {
    ```
 
-2. In `babel.config.js`, point the `react-native-sqlite-storage` alias to the package you import `typeORMDriver` from. The example below uses the standalone adapter. For the core 10.4.0 setup, use `react-native-nitro-sqlite` as the alias target.
+2. Alias the SQLite storage package name that TypeORM imports to Nitro SQLite in `babel.config.js`:
 
    ```js
    module.exports = {
@@ -57,25 +47,63 @@ Install the packages listed in [the TypeORM quick start](/docs/integrations/orms
 
 Merge this plugin into your existing Babel configuration rather than replacing the rest of its plugins.
 
+### NitroUI
+
+Use `nitro-sqlite-typeorm` with `nitro-sqlite` and TypeORM's browser build. The standalone example uses TypeORM 1.1.2 and prepares a browser bundle in `examples/nitro-ui/scripts/prepare-typeorm.mjs`. Its shared-source preparation redirects TypeORM imports to that bundle. This preserves TypeORM's browser mappings before the NitroUI bundler consumes it.
+
+The example also loads `reflect-metadata`, browser timers, and `Buffer` before the app. Follow `examples/nitro-ui/src/polyfills.ts` for that initialization. Its native startup and browser-bundle preparation are part of the example, not extra exports of the SQLite package. The React Native Babel configuration above does not apply to this host.
+
 ## Create a DataSource
 
-The [TypeORM quick start](/docs/integrations/orms#typeorm) uses `EntitySchema` and `synchronize: true` to create the table in a new example database. For an app with existing data, register bundled migration classes in `migrations`, leave `synchronize` off, and call `await dataSource.runMigrations()` after initialization.
+The example below uses the React Native package. For NitroUI, import `typeORMDriver` from `nitro-sqlite-typeorm` and resolve the TypeORM import to your prepared browser bundle. The DataSource options and entity definitions are the same.
 
-`database` becomes the connection's `name`. `location` is a directory relative to the [platform database root](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases). Reuse the initialized data source while the app needs the database and call `await dataSource.destroy()` when its queries finish.
+```ts
+import { DataSource, EntitySchema } from 'typeorm'
+import { typeORMDriver } from 'react-native-nitro-sqlite-typeorm'
+
+type Note = { id: number; title: string }
+
+const NoteEntity = new EntitySchema<Note>({
+  name: 'Note',
+  columns: {
+    id: { type: Number, primary: true, generated: true },
+    title: { type: String },
+  },
+})
+
+const dataSource = new DataSource({
+  type: 'react-native',
+  database: 'notes.sqlite',
+  location: '.',
+  driver: typeORMDriver,
+  entities: [NoteEntity],
+  synchronize: true,
+})
+
+await dataSource.initialize()
+const notes = dataSource.getRepository(NoteEntity)
+await notes.save({ title: 'First note' })
+const saved = await notes.find()
+await dataSource.destroy()
+```
+
+This small example uses `synchronize: true` to create the table. Choose your application's schema management before shipping. `database` becomes the connection's `name`; `location` is a directory relative to the [platform database root](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases).
 
 ## Driver export
 
-[`typeORMDriver`](/api/react-native-nitro-sqlite-typeorm/variables/typeORMDriver) has one public method, `openDatabase(options, ok, fail)`. The connection passed to `ok` and returned on success has the exported [`TypeOrmNitroSQLiteConnection`](/api/react-native-nitro-sqlite-typeorm/type-aliases/TypeOrmNitroSQLiteConnection) type. The `TypeORMDriver` alias below is used only on this page.
+Both TypeORM companions export the `TypeOrmConnection` type. Use the companion for your host in the type import below.
+
+`typeORMDriver` has one public method, `openDatabase(options, ok, fail)`. The connection passed to `ok` and returned on success has the exported [`TypeOrmConnection`](/api/react-native-nitro-sqlite-typeorm/type-aliases/TypeOrmConnection) type. The `TypeORMDriver` alias below is used only on this page.
 
 ```ts
-import type { TypeOrmNitroSQLiteConnection } from 'react-native-nitro-sqlite-typeorm'
+import type { TypeOrmConnection } from 'react-native-nitro-sqlite-typeorm'
 
 type TypeORMDriver = {
   openDatabase(
     options: { name: string; location?: string; encryptionKey?: string },
-    ok: (connection: TypeOrmNitroSQLiteConnection) => void,
+    ok: (connection: TypeOrmConnection) => void,
     fail: (message: string) => void,
-  ): TypeOrmNitroSQLiteConnection | null
+  ): TypeOrmConnection | null
 }
 ```
 
@@ -85,7 +113,7 @@ The failure callbacks for `openDatabase` and `executeSql` are typed to receive a
 
 ## Encrypt a TypeORM database
 
-After building Nitro SQLite with licensed SEE, pass the key through the DataSource's `encryptionKey` option. TypeORM forwards it to `typeORMDriver.openDatabase`:
+After building Nitro SQLite with licensed SEE, pass the key through the DataSource's `encryptionKey` option. TypeORM 1.1.2 forwards it to `typeORMDriver.openDatabase`:
 
 ```ts
 const dataSource = new DataSource({

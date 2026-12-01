@@ -33,7 +33,7 @@ test('Expo plugin changes select TypeScript and prebuild checks without rebuildi
 })
 
 test('Expo example changes select the prebuild check without rebuilding native apps', () => {
-  const checks = selectChecks(['example/expo/app.json'], false)
+  const checks = selectChecks(['examples/react-native/expo/app.json'], false)
   assert.equal(checks.expo_plugin, true)
   assert.equal(checks.android, false)
   assert.equal(checks.ios, false)
@@ -51,15 +51,19 @@ test('release configuration changes only select release automation checks', () =
 
 test('platform changes only select their platform', () => {
   assert.deepEqual(
-    enabled(selectChecks(['example/android/app/build.gradle'], false)),
+    enabled(
+      selectChecks(['examples/react-native/android/app/build.gradle'], false),
+    ),
     ['android', 'android_configuration'],
   )
-  assert.deepEqual(enabled(selectChecks(['example/ios/Podfile'], false)), [
-    'ios',
-  ])
-  assert.deepEqual(enabled(selectChecks(['example/macos/Podfile'], false)), [
-    'macos',
-  ])
+  assert.deepEqual(
+    enabled(selectChecks(['examples/react-native/ios/Podfile'], false)),
+    ['ios'],
+  )
+  assert.deepEqual(
+    enabled(selectChecks(['examples/react-native/macos/Podfile'], false)),
+    ['macos'],
+  )
 })
 
 test('shared native sources retain lifecycle and platform coverage', () => {
@@ -78,19 +82,79 @@ test('shared native sources retain lifecycle and platform coverage', () => {
 
 test('native result conversion sources select the C++ tests', () => {
   for (const file of [
+    'packages/nitro-sqlite-core/cpp/NativeQueryResult.cpp',
+    'packages/nitro-sqlite-core/cpp/results/NativeQueryResult.hpp',
+    'packages/nitro-sqlite-core/cpp/results/QueryColumnMetadata.hpp',
+    'packages/nitro-sqlite-core/cpp/results/ColumnType.hpp',
+  ]) {
+    assert.ok(existsSync(join(root, file)), file)
+    assert.equal(selectChecks([file], false).cpp_tests, true, file)
+    const materialized = file.replace(
+      'packages/nitro-sqlite-core/',
+      'packages/react-native-nitro-sqlite/',
+    )
+    assert.equal(
+      selectChecks([materialized], false).cpp_tests,
+      true,
+      materialized,
+    )
+  }
+})
+
+test('shared query result sources and headers select C++ and native platform checks', () => {
+  for (const file of [
     'NativeQueryResult.cpp',
     'results/NativeQueryResult.hpp',
     'results/QueryColumnMetadata.hpp',
     'results/ColumnType.hpp',
   ]) {
-    const sourcePath = `packages/nitro-sqlite-core/cpp/${file}`
-    assert.ok(existsSync(join(root, sourcePath)), sourcePath)
-    for (const path of [
-      sourcePath,
-      `packages/react-native-nitro-sqlite/cpp/${file}`,
-    ]) {
-      assert.equal(selectChecks([path], false).cpp_tests, true, path)
+    assert.deepEqual(
+      enabled(selectChecks([`packages/nitro-sqlite-core/cpp/${file}`], false)),
+      ['cpp_format', 'cpp_tests', 'android', 'ios', 'macos'],
+      file,
+    )
+  }
+})
+
+test('shared in-app tests select TypeScript and native platform checks', () => {
+  assert.deepEqual(
+    enabled(
+      selectChecks(
+        ['examples/shared/tests/unit/specs/operations/queryResults.spec.ts'],
+        false,
+      ),
+    ),
+    ['typescript', 'android', 'ios', 'macos'],
+  )
+})
+
+test('ORM package and shared driver changes select package and mobile checks', () => {
+  for (const file of [
+    'shared/orm/kysely/index.ts',
+    'shared/orm/mikro-orm/sqlDump.ts',
+    'packages/integrations/react-native/mikro-orm/metro.js',
+    'packages/integrations/nitro-ui/typeorm/src/index.ts',
+  ]) {
+    const checks = selectChecks([file], false)
+    for (const check of ['typescript', 'docs', 'android', 'ios'] as const) {
+      assert.equal(checks[check], true, `${file} should select ${check}`)
     }
+  }
+})
+
+test('materialization and Drizzle shared sources retain package and documentation coverage', () => {
+  for (const file of [
+    'scripts/materialize-sqlite-sources.test.mjs',
+    'scripts/companion-materialize.test.mjs',
+    'shared/orm/materialize.test.mjs',
+    'packages/nitro-sqlite-drizzle-core/src/session.ts',
+    'packages/integrations/react-native/drizzle/scripts/materialize.mjs',
+    'packages/nitro-sqlite/platform/src/createNativeSQLite.ts',
+    'packages/integrations/nitro-ui/vec/src/index.ts',
+  ]) {
+    const checks = selectChecks([file], false)
+    assert.equal(checks.typescript, true, file)
+    assert.equal(checks.docs, true, file)
   }
 })
 
@@ -112,6 +176,18 @@ test('canonical engine and platform overlays retain the existing RN checks', () 
       'packages/react-native-nitro-sqlite/src/__tests__/execute.test.ts',
       'packages/react-native-nitro-sqlite/platform/src/__tests__/execute.test.ts',
     ],
+    ...[
+      'cpp/NativeQueryResult.cpp',
+      'cpp/results/QueryColumnMetadata.hpp',
+      'cpp/sqlite/sqlite3.c',
+      'src/specs/NitroSQLite.nitro.ts',
+    ].map(
+      (file) =>
+        [
+          `packages/react-native-nitro-sqlite/${file}`,
+          `packages/nitro-sqlite-core/${file}`,
+        ] satisfies [string, string],
+    ),
   ] satisfies [string, string][]) {
     assert.deepEqual(
       selectChecks([extracted], false),
@@ -124,15 +200,28 @@ test('source preparation changes run wrapper, documentation, and native checks',
   for (const file of [
     'packages/nitro-sqlite-core/scripts/materialize-sources.mjs',
     'scripts/prepare-workspace-sources.mjs',
+    'packages/nitro-sqlite-core/package.json',
   ]) {
     const checks = selectChecks([file], false)
     assert.equal(checks.typescript, true)
     assert.equal(checks.docs, true)
-    assert.equal(checks.cpp_tests, true)
     assert.equal(checks.android, true)
     assert.equal(checks.ios, true)
     assert.equal(checks.macos, true)
   }
+})
+
+test('platform test overlays do not rebuild native apps', () => {
+  const checks = selectChecks(
+    [
+      'packages/react-native-nitro-sqlite/platform/src/__tests__/transaction.test.ts',
+    ],
+    false,
+  )
+  assert.equal(checks.typescript, true)
+  assert.equal(checks.android, false)
+  assert.equal(checks.ios, false)
+  assert.equal(checks.macos, false)
 })
 
 test('generated platform bindings do not trigger the other mobile platform', () => {
@@ -148,7 +237,7 @@ test('generated platform bindings do not trigger the other mobile platform', () 
 
 test('MikroORM Metro helper changes run both mobile integration checks', () => {
   const checks = selectChecks(
-    ['packages/react-native-nitro-sqlite-mikro-orm/metro.js'],
+    ['packages/integrations/react-native/mikro-orm/metro.js'],
     false,
   )
   assert.equal(checks.android, true)
@@ -157,7 +246,7 @@ test('MikroORM Metro helper changes run both mobile integration checks', () => {
 
 test('TypeORM adapter changes retain type, docs, and native integration coverage', () => {
   const checks = selectChecks(
-    ['packages/react-native-nitro-sqlite-typeorm/src/index.ts'],
+    ['packages/integrations/react-native/typeorm/src/index.ts'],
     false,
   )
   assert.equal(checks.typescript, true)
@@ -185,8 +274,8 @@ test('JavaScript unit tests do not rebuild native apps', () => {
 
 test('in-app tests and sqlite-vec wrappers retain native coverage', () => {
   for (const file of [
-    'example/src/tests/connection.test.ts',
-    'packages/react-native-nitro-sqlite-vec/src/index.ts',
+    'examples/react-native/src/tests/connection.test.ts',
+    'packages/integrations/react-native/vec/src/index.ts',
   ]) {
     const checks = selectChecks([file], false)
     assert.equal(checks.android, true)
@@ -213,7 +302,7 @@ test('Harness patches retain both mobile and desktop coverage', () => {
 })
 
 test('Ruby dependency changes only select macOS', () => {
-  const checks = selectChecks(['example/Gemfile'], false)
+  const checks = selectChecks(['examples/react-native/Gemfile'], false)
   assert.equal(checks.macos, true)
   assert.equal(checks.ios, false)
   assert.equal(checks.android, false)
@@ -222,7 +311,7 @@ test('Ruby dependency changes only select macOS', () => {
 test('Swift package changes select iOS without Android', () => {
   for (const file of [
     'packages/react-native-nitro-sqlite/Package.swift',
-    'packages/react-native-nitro-sqlite-vec/Package.swift',
+    'packages/integrations/react-native/vec/Package.swift',
     'patches/react-native-screens+4.30.0.patch',
   ]) {
     const checks = selectChecks([file], false)
@@ -254,66 +343,72 @@ test('ordered exclusions can be followed by explicit inclusions', () => {
   )
 })
 
-test('the CLI routes real Git commits', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'nitro-ci-routing-'))
-  try {
-    execFileSync('git', ['init', '-q'], { cwd: directory })
-    writeFileSync(join(directory, 'package.json'), '{}\n')
-    execFileSync('git', ['add', '.'], { cwd: directory })
-    execFileSync(
-      'git',
-      [
-        '-c',
-        'user.name=CI Test',
-        '-c',
-        'user.email=ci@example.invalid',
-        '-c',
-        'commit.gpgsign=false',
-        'commit',
-        '-qm',
-        'chore: create fixture',
-      ],
-      { cwd: directory },
-    )
-    const base = execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: directory,
-      encoding: 'utf8',
-    }).trim()
-    writeFileSync(join(directory, 'package.json'), '{"changed":true}\n')
-    execFileSync('git', ['add', '.'], { cwd: directory })
-    execFileSync(
-      'git',
-      [
-        '-c',
-        'user.name=CI Test',
-        '-c',
-        'user.email=ci@example.invalid',
-        '-c',
-        'commit.gpgsign=false',
-        'commit',
-        '-qm',
-        'chore: update fixture',
-      ],
-      { cwd: directory },
-    )
-    const output = join(directory, 'output')
-    execFileSync(process.execPath, [join(root, 'scripts/ci.ts')], {
-      cwd: directory,
-      env: {
-        ...process.env,
-        CI_BASE_SHA: base,
-        CI_FULL: 'false',
-        GITHUB_OUTPUT: output,
-      },
-    })
-    const values = readFileSync(output, 'utf8')
-    assert.match(values, /typescript=true\n/)
-    assert.match(values, /android=true\n/)
-    assert.match(values, /dependencies=true\n/)
-  } finally {
-    rmSync(directory, { recursive: true, force: true })
-  }
-})
+for (const file of ['package.json', '.release-please-manifest.json']) {
+  test(`the CLI routes real Git commits for ${file}`, () => {
+    const directory = mkdtempSync(join(tmpdir(), 'nitro-ci-routing-'))
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: directory })
+      writeFileSync(join(directory, file), '{}\n')
+      execFileSync('git', ['add', '.'], { cwd: directory })
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'user.name=CI Test',
+          '-c',
+          'user.email=ci@example.invalid',
+          '-c',
+          'commit.gpgsign=false',
+          'commit',
+          '-qm',
+          'chore: create fixture',
+        ],
+        { cwd: directory },
+      )
+      const base = execFileSync('git', ['rev-parse', 'HEAD'], {
+        cwd: directory,
+        encoding: 'utf8',
+      }).trim()
+      writeFileSync(join(directory, file), '{"changed":true}\n')
+      execFileSync('git', ['add', '.'], { cwd: directory })
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'user.name=CI Test',
+          '-c',
+          'user.email=ci@example.invalid',
+          '-c',
+          'commit.gpgsign=false',
+          'commit',
+          '-qm',
+          'chore: update fixture',
+        ],
+        { cwd: directory },
+      )
+      const output = join(directory, 'output')
+      execFileSync(process.execPath, [join(root, 'scripts/ci.ts')], {
+        cwd: directory,
+        env: {
+          ...process.env,
+          CI_BASE_SHA: base,
+          CI_FULL: 'false',
+          GITHUB_OUTPUT: output,
+        },
+      })
+      const values = readFileSync(output, 'utf8')
+      assert.match(values, /release=true\n/)
+      assert.match(values, /dependencies=true\n/)
+      const isPackageManifest = file === 'package.json'
+      assert.ok(values.includes(`typescript=${isPackageManifest}\n`))
+      assert.ok(values.includes(`android=${isPackageManifest}\n`))
+      assert.ok(values.includes(`ios=${isPackageManifest}\n`))
+      assert.ok(values.includes(`macos=${isPackageManifest}\n`))
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+}
 
 test('the iOS SwiftPM matrix uses Xcode 27 and builds before booting the simulator', () => {
   const workflow = readFileSync(
@@ -327,7 +422,7 @@ test('the iOS SwiftPM matrix uses Xcode 27 and builds before booting the simulat
   assert.deepEqual(JSON.parse(match[1]), [{ xcode: '27.0' }, { xcode: '27.1' }])
   assert.deepEqual(JSON.parse(match[2]), [{ xcode: '27.0' }])
   assert.match(workflow, /runs-on: xcode-27/)
-  assert.match(workflow, /-project NitroSQLiteExample\.xcodeproj/)
+  assert.match(workflow, /-project RNNitroSQLiteExample\.xcodeproj/)
   assert.match(
     workflow,
     /name: Generate Swift packages\b[\s\S]*name: Build App\b[\s\S]*name: Start iOS simulator\b/,

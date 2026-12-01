@@ -6,15 +6,21 @@ description: Database storage, batch atomic writes, and Gradle overrides.
 <span id="threading" />
 <span id="rtree-support" />
 
-See [Configuration](/docs/configuration) for shared `package.json` settings.
+The database directory applies to both React Native and NitroUI. The Gradle options below belong to `react-native-nitro-sqlite`. For NitroUI's native build, see [Configuration](/docs/configuration#nitro-ui-build-settings) and [supported platforms](/docs/supported-platforms).
 
 ## Database location
 
 By default, Nitro SQLite opens databases in the app's internal `filesDir`, including existing databases after an app upgrade. When SQLite stores temporary tables on disk, it uses the app's cache directory. See [file locations](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases) for the `location` option and prepopulated databases.
 
+## Manual initialization
+
+React Native autolinking initializes the native library. Existing manual calls to `com.margelo.nitro.rnnitrosqlite.RNNitroSQLiteOnLoad.initializeNative()` remain supported and forward to the same initializer. Repeated calls are safe.
+
+NitroUI uses the activity initializer declared by `nitro-sqlite`. It records the application context before JavaScript starts. A custom runtime host must call `com.margelo.nitro.nitrosqlite.SQLiteModule.initialize(applicationContext)` before importing the package. Repeated calls are safe; the initializer retains only the application context.
+
 ## Commit I/O
 
-To disable batch atomic writes, set this in your app's `package.json`:
+In React Native apps, disable batch atomic writes with this setting in `package.json`:
 
 ```json
 {
@@ -28,7 +34,7 @@ To disable batch atomic writes, set this in your app's `package.json`:
 
 ## SQLite compile flags
 
-Use `nitroSqliteFlags` in `android/gradle.properties` for additional SQLite features or to override individual build defaults. For example, to enable FTS5:
+For React Native, use `nitroSqliteFlags` in `android/gradle.properties` for additional SQLite features or to override individual build defaults. For example, to enable FTS5:
 
 ```properties
 nitroSqliteFlags="-DSQLITE_ENABLE_FTS5=1"
@@ -40,7 +46,7 @@ Android flushes data with `fdatasync()`. To use `fsync()`, add `-DHAVE_FDATASYNC
 
 ## Vector search
 
-Install `react-native-nitro-sqlite-vec` and add this to `android/gradle.properties`:
+For React Native, install `react-native-nitro-sqlite-vec` and add this to `android/gradle.properties`:
 
 ```properties
 nitroSqliteVec=true

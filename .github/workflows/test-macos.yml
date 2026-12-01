@@ -51,7 +51,7 @@ jobs:
         with:
           ruby-version: 3.3.0
           bundler-cache: true
-          working-directory: example
+          working-directory: examples/react-native
 
       - name: Select Xcode 26.5
         run: sudo xcode-select -s "/Applications/Xcode_26.5.app/Contents/Developer"
@@ -59,14 +59,14 @@ jobs:
       - name: Restore Pods cache
         uses: actions/cache@v6
         with:
-          path: example/macos/Pods
-          key: ${{ runner.os }}-pods-macos-${{ hashFiles('example/macos/Podfile.lock', 'example/Gemfile.lock') }}
+          path: examples/react-native/macos/Pods
+          key: ${{ runner.os }}-pods-macos-${{ hashFiles('examples/react-native/macos/Podfile.lock', 'examples/react-native/Gemfile.lock') }}
           restore-keys: |
             ${{ runner.os }}-pods-macos-
       - name: Clean generated macOS codegen
-        run: rm -rf example/macos/build/generated
+        run: rm -rf examples/react-native/macos/build/generated
       - name: Install Pods
-        run: bun --cwd example pods:macos
+        run: bun --cwd examples/react-native pods:macos
 
       - name: Attach refreshed native lockfiles
         if: always() && inputs.lockfile
@@ -74,23 +74,23 @@ jobs:
         with:
           name: native-lockfiles-macos
           path: |
-            example/macos/Podfile.lock
-            example/Gemfile.lock
+            examples/react-native/macos/Podfile.lock
+            examples/react-native/Gemfile.lock
           retention-days: 1
       - name: Require committed native dependency resolutions
         if: inputs.lockfile
         run: |
-          ruby scripts/ci-pod-lockfiles.rb example/macos/Podfile.lock
-          git diff --exit-code -- example/Gemfile.lock
+          ruby scripts/ci-pod-lockfiles.rb examples/react-native/macos/Podfile.lock
+          git diff --exit-code -- examples/react-native/Gemfile.lock
 
       - name: Build App
-        working-directory: example/macos
+        working-directory: examples/react-native/macos
         run: |
           set -o pipefail
           xcodebuild \
             -derivedDataPath build/DerivedData -UseModernBuildSystem=YES \
-            -workspace NitroSQLiteExample.xcworkspace \
-            -scheme NitroSQLiteExample-macOS \
+            -workspace RNNitroSQLiteExample.xcworkspace \
+            -scheme RNNitroSQLiteExample-macOS \
             -configuration Debug \
             -destination 'platform=macOS,arch=arm64' \
             -showBuildTimingSummary \
@@ -98,7 +98,7 @@ jobs:
             build \
             CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
       - name: Run macOS integration tests
-        working-directory: example/macos
+        working-directory: examples/react-native/macos
         env:
-          MACOS_APP_PATH: build/DerivedData/Build/Products/Debug/NitroSQLiteExample.app
+          MACOS_APP_PATH: build/DerivedData/Build/Products/Debug/RNNitroSQLiteExample.app
         run: bun run test

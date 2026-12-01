@@ -46,7 +46,7 @@ for (const provider of ['@react-native/metro-config', 'expo/metro-config']) {
       const originalResolver = appConfig.resolver
       const module = { exports: {} }
       runInNewContext(snippet, {
-        __dirname: join(root, 'example'),
+        __dirname: join(root, 'examples/react-native'),
         module,
         require(name) {
           if (name === provider) {
@@ -172,7 +172,7 @@ function createContext(resolver) {
       return null
     },
     mainFields: ['react-native', 'browser', 'main'],
-    originModulePath: join(root, 'example/index.js'),
+    originModulePath: join(root, 'examples/react-native/index.js'),
     nodeModulesPaths: [join(root, 'node_modules')],
     preferNativePlatform: true,
     redirectModulePath: (path) => path,

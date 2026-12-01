@@ -54,7 +54,7 @@ export function load(app) {
 
     if (page.model === page.project) {
       page.frontmatter.description =
-        'Generated TypeScript reference for NitroSQLite and its vector search companion.'
+        'Generated TypeScript reference for the shared SQLite API and optional ORM, query-builder, and Vec packages for React Native and NitroUI.'
     }
   })
 
@@ -63,7 +63,7 @@ export function load(app) {
       page.model === page.project
         ? page.contents.replace(
             /\*\*API Reference\*\*\n\n\*\*\*\n\n# API Reference\n\n/,
-            'The core package reference covers opening and managing databases, queries, transactions, batches, results, errors, and the TypeORM adapter. The vector package reference covers sqlite-vec availability, vector tables, nearest-neighbor searches, and their option and result types. Each item page shows its TypeScript signature and behavior documented in the source.\n\n',
+            'Nitro SQLite shares its managed TypeScript API across React Native and NitroUI. This reference is generated from the React Native package and includes its runtime bindings and integration helpers. Check [Supported platforms](/docs/supported-platforms), then follow the [React Native guide](/docs/react-native) or [NitroUI guide](/docs/nitro-ui) for host setup and differences.\n\nThe core package reference covers databases, queries, transactions, batches, results, and errors. The [ORM guides](/docs/integrations/orms) cover the TypeORM, MikroORM, Drizzle, and Kysely companion packages. TypeORM imports from the SQLite package root remain available for compatibility but are deprecated. The [Vec packages](/docs/integrations/vector-search) add vector tables and nearest-neighbor searches. The [Drizzle packages](/docs/integrations/orms/drizzle) run typed queries and migrations.\n\n',
           )
         : page.contents.replace(
             /\[\*\*API Reference\*\*\]\([^)]+\)\n\n\*\*\*\n\n/,
@@ -80,7 +80,7 @@ export function load(app) {
     const withSignatures = styleSignatures(withSourceHeader)
     const withSourceLinks = addMissingSourceLinks(page, withSignatures)
     const withDefinitionSection = addDefinitionSection(withSourceLinks).replace(
-      /https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^/]+\/(packages\/[^\s)#]+)(?:#L(\d+))?/g,
+      /https:\/\/github\.com\/[^/\s)]+\/[^/\s)]+\/blob\/[^/]+\/(packages\/[^\s)#]+)(?:#L(\d+))?/g,
       (_, path, line) => getRepositorySourceUrl(path, line),
     )
 
@@ -266,12 +266,18 @@ function styleSignatures(contents) {
 function addMissingSourceLinks(page, contents) {
   return contents.replace(
     /^Defined in: ([^\n:]+):(\d+)$/gm,
-    (_, fileName, line) =>
-      `Defined in: [${fileName}:${line}](${getSourceUrl(page, fileName, line)})`,
+    (original, fileName, line) => {
+      // Declarations inherited from dependencies have no source file in this repository.
+      if (fileName.replaceAll('\\_', '_').split('/').includes('node_modules'))
+        return original
+      return `Defined in: [${fileName}:${line}](${getSourceUrl(page, fileName, line)})`
+    },
   )
 }
 
 function getSourceUrl(page, fileName, line) {
+  if (fileName.startsWith('packages/'))
+    return getRepositorySourceUrl(fileName, line)
   const packageName = page.url.split('/')[0]
   const sourcePath = fileName.startsWith('packages/')
     ? fileName
@@ -283,12 +289,16 @@ function getSourceUrl(page, fileName, line) {
 }
 
 function getNativeImplementationLink(source) {
-  const match = source.url?.match(
-    /^(https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^/]+)\/(packages\/[^/]+(?:\/platform)?)\/src\/specs\/([^/]+)\.nitro\.ts#L\d+$/,
-  )
+  const prefix = `${repositoryUrl}/blob/${gitRevision}/`
+  if (!source.url?.startsWith(prefix)) return undefined
+  const match = source.url
+    .slice(prefix.length)
+    .match(
+      /^(packages\/[^/]+(?:\/platform)?)\/src\/specs\/([^/]+)\.nitro\.ts#L\d+$/,
+    )
   if (!match) return undefined
 
-  const [, , packagePath, specName] = match
+  const [, packagePath, specName] = match
   const nativePath = `${packagePath}/cpp/hybridObjects/Hybrid${specName}.hpp`
   return existsSync(new URL(`../${nativePath}`, import.meta.url))
     ? getRepositorySourceUrl(nativePath)

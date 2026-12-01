@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-using margelo::nitro::rnnitrosqlite::hasTrailingStatement;
+using margelo::nitro::nitrosqlite::hasTrailingStatement;
 
 namespace {
 

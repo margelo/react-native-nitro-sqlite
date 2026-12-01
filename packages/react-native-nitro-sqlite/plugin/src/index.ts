@@ -86,7 +86,10 @@ const withNitroSQLite: ConfigPlugin<NitroSQLitePluginOptions | void> = (
   })
   if (!appGroup) return config
   config = withInfoPlist(config, (mod) => {
-    setProperty(mod.modResults, 'RNNitroSQLite_AppGroup', appGroup)
+    const legacyKey = 'RNNitroSQLite_AppGroup'
+    if (mod.modResults[legacyKey] !== undefined)
+      setProperty(mod.modResults, legacyKey, appGroup)
+    setProperty(mod.modResults, 'NitroSQLite_AppGroup', appGroup)
     return mod
   })
   return withEntitlementsPlist(config, (mod) => {

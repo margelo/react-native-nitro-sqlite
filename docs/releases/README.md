@@ -6,11 +6,13 @@ To choose the version yourself, release a maintenance branch, or release without
 
 Open the **Release** workflow in GitHub Actions, select **Run workflow**, and choose the branch containing the changes to release. The same flow supports main and any maintenance or release branch that contains the release automation.
 
-Set **version** to `patch`, `minor`, `major`, `prerelease`, or an exact version such as `11.0.0` or `11.0.0-beta.0`. The workflow resolves the version from the selected branch and existing tags. Both packages, the workspace, and the example keep the same version. Existing patch tags from the same version line prevent accidental reuse across sibling branches.
+Set **version** to `patch`, `minor`, `major`, `prerelease`, or an exact version such as `11.0.0` or `11.0.0-beta.0`. The workflow resolves the version from the selected branch and existing tags. The six React Native packages, the workspace, and the React Native example keep the same version. Existing patch tags from the same version line prevent accidental reuse across sibling branches.
 
 The workflow creates or updates a Release Please PR against that branch, regenerates the workspace and CocoaPods lockfiles, and commits the generated files through GitHub's signed commit API. It waits for the usual PR checks and merges when GitHub permits the merge. Required reviews and branch protection still apply. No manually prepared version commit or separate publishing trigger is needed.
 
-After merging, Release Please creates a draft release and its tag at the merge commit. The workflow validates and builds both packages, checks both npm trusted publishers, and publishes with provenance. It attaches the Android example APK before publishing the GitHub announcement.
+After merging, Release Please creates a draft release and its tag at the merge commit. The workflow validates and builds the six React Native packages, checks their npm trusted publishers, and publishes with provenance. It attaches the Android example APK before publishing the GitHub announcement.
+
+The NitroUI package family is excluded from this workflow. Its publication requires separate maintainer approval and is disabled by default. Local archive builds do not publish packages or create release tags.
 
 ## Announcements and changelog
 
@@ -32,7 +34,7 @@ Start a channel by releasing its branch with an exact version, such as `11.0.0-n
 
 Configure a `RELEASE_PLEASE_TOKEN` repository secret with a fine-grained personal access token that can write repository contents, pull requests, and issues. Include workflows write access for release branches whose workflows differ from the default branch. The token must be allowed to create and merge release PRs subject to the repository's normal rules. A token separate from the workflow's built-in token makes automated commits trigger the usual CI checks.
 
-During migration, the existing `RELEASE_IT_GITHUB_TOKEN` secret is accepted as a fallback with the same permissions. No npm publishing token is needed. Both npm packages retain their trusted publisher for `margelo/react-native-nitro-sqlite`, workflow `release.yml`, with no environment.
+During migration, the existing `RELEASE_IT_GITHUB_TOKEN` secret is accepted as a fallback with the same permissions. No npm publishing token is needed. All six React Native packages require a trusted publisher for `margelo/react-native-nitro-sqlite`, workflow `release.yml`, with no environment.
 
 ## Recovering a failed release
 

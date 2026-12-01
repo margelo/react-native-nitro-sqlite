@@ -25,6 +25,8 @@ Update your type imports using the table below. The old names remain available a
 
 `NativeQueryResult`, `NativePreparedStatement`, and `NativeSQLite` describe values exposed through `NitroSQLite.native`. The managed API keeps its `QueryResult` and `PreparedStatement` names.
 
+Examples use `react-native-nitro-sqlite` for React Native. In NitroUI, import from `nitro-sqlite` with the same APIs. See [supported platforms](/docs/supported-platforms).
+
 ```ts
 import { open, SQLiteError } from 'react-native-nitro-sqlite'
 import type { ConnectionOptions } from 'react-native-nitro-sqlite'
@@ -48,6 +50,6 @@ try {
 
 `SQLiteError` and `NitroSQLiteError` refer to the same constructor, and both exception-category exports refer to the same object. The error's `name` is `SQLiteError`.
 
-If your native code includes helper headers, replace their `NitroSQLite` filename prefix with `SQLite`, for example `NitroSQLiteOperations.hpp` becomes `SQLiteOperations.hpp`. The package name, `NitroSQLite` entry point, and native module names stay the same.
+If your native code includes helper headers, replace their `NitroSQLite` filename prefix with `SQLite`, for example `NitroSQLiteOperations.hpp` becomes `SQLiteOperations.hpp`. For React Native apps, the package name, `NitroSQLite` entry point, and native module names stay the same.
 
-See [Getting Started](/docs) for Nitro V1's platform requirements and Swift Package Manager setup.
+See [Getting Started](/docs) for host installation and [supported platforms](/docs/supported-platforms) for platform requirements.

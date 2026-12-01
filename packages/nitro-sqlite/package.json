@@ -1,0 +1,74 @@
+{
+  "name": "nitro-sqlite",
+  "version": "11.0.0",
+  "description": "SQLite for NitroUI, built with Nitro Modules",
+  "license": "MIT",
+  "author": "Christoph Pader",
+  "type": "module",
+  "module": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./errors": "./src/errors.ts",
+    "./mock": "./src/mock.ts",
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "files": [
+    "src",
+    "cpp",
+    "ios",
+    "android",
+    "nitrogen",
+    "scripts/materialize.mjs",
+    "scripts/materialize-sources.mjs",
+    "Package.swift",
+    "nitro.json",
+    "tsconfig.json",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md"
+  ],
+  "scripts": {
+    "materialize": "node scripts/materialize.mjs",
+    "specs": "node scripts/materialize.mjs && nitrogen",
+    "typecheck": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
+    "test:materialize": "node scripts/materialize.mjs && node --test scripts/materialize.test.mjs",
+    "build": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
+    "prepack": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
+    "pack": "bun pm pack"
+  },
+  "dependencies": {
+    "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8"
+  },
+  "devDependencies": {
+    "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+    "typeorm": "1.1.2"
+  },
+  "nitroUI": {
+    "android": {
+      "activityInitializer": "com.margelo.nitro.nitrosqlite.SQLiteModule"
+    }
+  },
+  "homepage": "https://sqlite.margelo.com",
+  "bugs": {
+    "url": "https://github.com/margelo/react-native-nitro-sqlite/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "peerDependencies": {
+    "better-sqlite3": "^12.11.1"
+  },
+  "peerDependenciesMeta": {
+    "better-sqlite3": {
+      "optional": true
+    }
+  }
+}

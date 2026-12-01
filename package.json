@@ -5,9 +5,11 @@
   "private": "true",
   "workspaces": [
     "packages/*",
-    "example",
-    "example/macos",
-    "example/expo",
+    "packages/integrations/react-native/*",
+    "packages/integrations/nitro-ui/*",
+    "examples/react-native",
+    "examples/react-native/macos",
+    "examples/react-native/expo",
     "docs"
   ],
   "repository": {
@@ -22,7 +24,7 @@
   "homepage": "https://sqlite.margelo.com",
   "scripts": {
     "postinstall": "patch-package",
-    "typecheck": "node scripts/prepare-workspace-sources.mjs && tsc --build",
+    "typecheck": "node scripts/prepare-workspace-sources.mjs && bun run --cwd packages/nitro-sqlite specs && tsc --build",
     "lint": "bun sqlite lint && bun example lint",
     "lint-cpp": "./scripts/clang-format.sh",
     "prettier": "prettier --write .",
@@ -31,11 +33,14 @@
     "sync:lockfile": "bun scripts/sync-bun-lockfile.ts",
     "test:release": "bun test scripts/sync-bun-lockfile.test.ts && node --test scripts/release.test.ts scripts/generate-release-notes.test.ts scripts/publish-release.test.ts",
     "sqlite": "bun --cwd packages/react-native-nitro-sqlite",
-    "example": "bun --cwd example",
+    "example": "bun --cwd examples/react-native",
     "docs": "bun --cwd docs",
-    "typecheck:release": "tsc -p tsconfig.release.json",
+    "typecheck:release": "node packages/react-native-nitro-sqlite/scripts/prepare-sources.mjs && tsc -p tsconfig.release.json",
     "prepare": "node scripts/prepare-workspace-sources.mjs",
-    "test:materialize": "node --test scripts/materialize-sqlite-sources.test.mjs"
+    "standalone": "bun --cwd examples/nitro-ui",
+    "test:orm": "bun run --cwd packages/react-native-nitro-sqlite build && node --test shared/orm/materialize.test.mjs && bun run --filter '*-kysely' --filter '*-mikro-orm' --filter '*-typeorm' test",
+    "example:react-native": "bun --cwd examples/react-native",
+    "example:nitro-ui": "bun --cwd examples/nitro-ui"
   },
   "engines": {
     "node": ">=22.13.0"

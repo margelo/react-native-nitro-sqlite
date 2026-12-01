@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-using namespace margelo::nitro::rnnitrosqlite;
+using namespace margelo::nitro::nitrosqlite;
 
 int main() {
   sqlite3* database = nullptr;

@@ -70,19 +70,19 @@ export function validateReleaseVersions(version: string): void {
     ['package.json', ['version']],
     ['packages/react-native-nitro-sqlite/package.json', ['version']],
     [
-      'packages/react-native-nitro-sqlite-vec/package.json',
+      'packages/integrations/react-native/vec/package.json',
       ['version', 'devDependencies.react-native-nitro-sqlite'],
     ],
     [
-      'packages/react-native-nitro-sqlite-drizzle/package.json',
+      'packages/integrations/react-native/drizzle/package.json',
       ['version', 'devDependencies.react-native-nitro-sqlite'],
     ],
     [
-      'packages/react-native-nitro-sqlite-kysely/package.json',
+      'packages/integrations/react-native/kysely/package.json',
       ['version', 'devDependencies.react-native-nitro-sqlite'],
     ],
     [
-      'packages/react-native-nitro-sqlite-mikro-orm/package.json',
+      'packages/integrations/react-native/mikro-orm/package.json',
       [
         'version',
         'devDependencies.react-native-nitro-sqlite',
@@ -90,11 +90,11 @@ export function validateReleaseVersions(version: string): void {
       ],
     ],
     [
-      'packages/react-native-nitro-sqlite-typeorm/package.json',
+      'packages/integrations/react-native/typeorm/package.json',
       ['version', 'devDependencies.react-native-nitro-sqlite'],
     ],
     [
-      'example/package.json',
+      'examples/react-native/package.json',
       [
         'version',
         'dependencies.react-native-nitro-sqlite',
@@ -106,7 +106,7 @@ export function validateReleaseVersions(version: string): void {
       ],
     ],
     [
-      'example/macos/package.json',
+      'examples/react-native/macos/package.json',
       ['dependencies.react-native-nitro-sqlite-typeorm'],
     ],
   ] satisfies [string, string[]][]) {

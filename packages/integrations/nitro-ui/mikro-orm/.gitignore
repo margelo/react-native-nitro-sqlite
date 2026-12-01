@@ -1,0 +1,2 @@
+# Direct TypeScript sources are generated; authored tests live in tests/.
+/src/*.ts

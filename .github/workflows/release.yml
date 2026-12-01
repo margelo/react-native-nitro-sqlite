@@ -145,7 +145,7 @@ jobs:
         with:
           ruby-version: 3.3.0
           bundler-cache: true
-          working-directory: example
+          working-directory: examples/react-native
       - name: Select Xcode
         if: false
         run: sudo xcode-select -s "/Applications/Xcode_26.5.app/Contents/Developer"
@@ -193,7 +193,7 @@ jobs:
         run: node scripts/merge-release.ts
 
   publish:
-    name: Publish both packages from the release tag
+    name: Publish React Native packages from the release tag
     needs: [preflight, merge, release-please]
     if: ${{ always() && needs.preflight.result == 'success' && (needs.merge.result == 'success' || needs.release-please.outputs.tag != '' || inputs.release_tag != '') }}
     runs-on: ubuntu-24.04

@@ -1,7 +1,11 @@
 import type BetterSqlite3 from 'better-sqlite3'
-import type { NativeRawQueryResult } from '../specs/NativeQueryResult'
+import type {
+  NativeRawQueryResult,
+  QueryColumnMetadata,
+} from '../specs/NativeQueryResult'
 import type {
   BatchQueryCommand,
+  ColumnType,
   QueryResult,
   QueryResultRow,
   SQLiteQueryParams,
@@ -13,6 +17,16 @@ type Statement = BetterSqlite3.Statement<unknown[], Record<string, unknown>>
 type RawStatement = BetterSqlite3.Statement<unknown[], unknown[]>
 type BoundValue = string | number | Buffer | null
 type ExpandedBatchCommand = { query: string; params?: SQLiteQueryParams }
+
+// Keep the Node mock compatible with strip-only runtimes that cannot evaluate enums.
+const columnTypes = {
+  BOOLEAN: 0,
+  NUMBER: 1,
+  INT64: 2,
+  TEXT: 3,
+  ARRAY_BUFFER: 4,
+  NULL_VALUE: 5,
+} satisfies { [Type in keyof typeof ColumnType]: (typeof ColumnType)[Type] }
 
 /** @internal Execute an already prepared statement with fresh parameter bindings. */
 export function executePrepared<Row extends QueryResultRow = QueryResultRow>(
@@ -35,6 +49,7 @@ export function executePrepared<Row extends QueryResultRow = QueryResultRow>(
     results,
     rowsAffected,
     insertId,
+    metadata: readColumnMetadata(statement),
     rows: {
       _array: results,
       length: results.length,
@@ -60,7 +75,9 @@ export function executePreparedRaw(
       // Execution may reprepare the statement after a schema change.
       columnNames = statement.columns().map((column) => column.name)
       rows = rawRows.map((row) =>
-        row.map((value, index) => normalizeValue(value, columnNames[index]!)),
+        row.map((value, index) =>
+          normalizeValue(value, columnNames[index] ?? String(index)),
+        ),
       )
     } finally {
       // Raw mode stays on the statement, and prepared statements also serve execute().
@@ -238,6 +255,30 @@ function normalizeValue(value: unknown, column: string): SQLiteValue {
     return value
   }
   throw new Error(`Unsupported SQLite value in column ${column}.`)
+}
+
+function readColumnMetadata(
+  statement: Statement,
+): Record<string, QueryColumnMetadata> | undefined {
+  if (!statement.reader) return undefined
+  const types = new Map<string | null, ColumnType>([
+    ['BOOLEAN', columnTypes.BOOLEAN],
+    ['FLOAT', columnTypes.NUMBER],
+    ['INTEGER', columnTypes.INT64],
+    ['TEXT', columnTypes.TEXT],
+    ['BLOB', columnTypes.ARRAY_BUFFER],
+  ])
+  const metadata = new Map<string, QueryColumnMetadata>()
+  for (const [index, column] of statement.columns().entries()) {
+    // Native metadata keeps the first declaration when result names repeat.
+    if (metadata.has(column.name)) continue
+    metadata.set(column.name, {
+      name: column.name,
+      type: types.get(column.type) ?? columnTypes.NULL_VALUE,
+      index,
+    })
+  }
+  return Object.fromEntries(metadata)
 }
 
 function getChangeCount(database: Database): number {

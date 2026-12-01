@@ -152,7 +152,16 @@ test('App Groups preserve app-owned entitlements and reject plist conflicts', as
     { ios: { appGroup: 'group.com.example.shared' } },
   )
   const plist = await run(config.mods?.ios?.infoPlist, { CFBundleName: 'Keep' })
-  assert.equal(plist.RNNitroSQLite_AppGroup, 'group.com.example.shared')
+  assert.equal(plist.NitroSQLite_AppGroup, 'group.com.example.shared')
+  assert.deepEqual(
+    await run(config.mods?.ios?.infoPlist, {
+      RNNitroSQLite_AppGroup: 'group.com.example.shared',
+    }),
+    {
+      NitroSQLite_AppGroup: 'group.com.example.shared',
+      RNNitroSQLite_AppGroup: 'group.com.example.shared',
+    },
+  )
   const key = 'com.apple.security.application-groups'
   const entitlements = await run(config.mods?.ios?.entitlements, {
     [key]: ['group.com.example.other'],
@@ -170,6 +179,12 @@ test('App Groups preserve app-owned entitlements and reject plist conflicts', as
   await assert.rejects(
     run(config.mods?.ios?.infoPlist, {
       RNNitroSQLite_AppGroup: 'group.com.example.other',
+    }),
+    /conflicts/,
+  )
+  await assert.rejects(
+    run(config.mods?.ios?.infoPlist, {
+      NitroSQLite_AppGroup: 'group.com.example.other',
     }),
     /conflicts/,
   )

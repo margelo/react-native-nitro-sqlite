@@ -1,0 +1,8 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["nitrosqlite"],
+  "apple": { "moduleName": "NitroSQLite" },
+  "android": { "namespace": ["nitrosqlite"], "cxxLibName": "NitroSQLite" },
+  "ignorePaths": ["**/node_modules", "platform", "**/.build", "**/.swiftpm"]
+}

@@ -1,4 +1,4 @@
-import { Android, iOS, type HybridObject } from 'react-native-nitro-modules'
+import { Android, iOS, type HybridObject } from 'nitro-core'
 import type { SQLiteQueryParams } from '../types'
 import type {
   NativeQueryResultBinding,

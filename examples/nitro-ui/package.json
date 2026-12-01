@@ -1,0 +1,68 @@
+{
+  "dependencies": {
+    "nitro-ui-renderer": "0.2.0",
+    "nitro-ui-cli": "0.2.0",
+    "react": "19.3.0",
+    "nitro-ui-core": "0.2.0",
+    "nitro-ui-harness": "0.2.0",
+    "drizzle-orm": "0.45.4",
+    "nitro-sqlite-drizzle": "file:../../packages/integrations/nitro-ui/drizzle",
+    "nitro-sqlite": "file:../../packages/nitro-sqlite",
+    "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+    "chai": "^4.3.7",
+    "chance": "^1.1.9",
+    "mocha": "^12.0.2",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "1.1.2",
+    "buffer": "^6.0.3",
+    "events": "^3.3.0",
+    "stream-browserify": "^3.0.0",
+    "util": "^0.12.5",
+    "app-exampletools": "workspace:*",
+    "nitro-ui-navigation": "0.2.0",
+    "nitro-sqlite-vec": "file:../../packages/integrations/nitro-ui/vec",
+    "kysely": "0.29.9",
+    "@mikro-orm/core": "7.2.13",
+    "@mikro-orm/sql": "7.2.13",
+    "nitro-sqlite-kysely": "file:../../packages/integrations/nitro-ui/kysely",
+    "nitro-sqlite-mikro-orm": "file:../../packages/integrations/nitro-ui/mikro-orm",
+    "nitro-sqlite-typeorm": "file:../../packages/integrations/nitro-ui/typeorm"
+  },
+  "workspaces": [
+    "Modules/*"
+  ],
+  "name": "nitro-ui-sqlite-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/prepare-packages.mjs && bun scripts/setup-native.mjs && node scripts/prepare-js.mjs && nitro-ui prepare && node scripts/check-environment.mjs",
+    "start": "node scripts/prepare-js.mjs && nitro-ui start",
+    "ios": "node scripts/prepare-js.mjs && nitro-ui ios",
+    "android": "node scripts/prepare-js.mjs && nitro-ui android",
+    "typecheck": "node scripts/prepare-js.mjs && tsc --noEmit",
+    "prepare:native": "node scripts/prepare-packages.mjs && bun scripts/setup-native.mjs && node scripts/prepare-js.mjs && nitro-ui prepare && node scripts/check-environment.mjs",
+    "test:harness": "node scripts/prepare-js.mjs && nitro-ui test",
+    "test:harness:ios": "node scripts/prepare-js.mjs && nitro-ui test --platform ios",
+    "test:harness:android": "node scripts/prepare-js.mjs && nitro-ui test --platform android",
+    "setup:native": "bun scripts/setup-native.mjs",
+    "bundle:ios": "node scripts/prepare-js.mjs && nitro-ui bundle --output .nitro/review-ios.js --platform ios",
+    "bundle:android": "node scripts/prepare-js.mjs && nitro-ui bundle --output .nitro/review-android.js --platform android",
+    "check:environment": "node scripts/check-environment.mjs",
+    "prepare:js": "node scripts/prepare-js.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "6.0.3",
+    "@types/chai": "^4.3.4",
+    "@types/chance": "^1.1.3",
+    "@types/mocha": "^10.0.1",
+    "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+    "esbuild": "0.28.1"
+  },
+  "packageManager": "bun@1.4.4",
+  "overrides": {
+    "nitro-sqlite": "file:../../packages/nitro-sqlite",
+    "nitro-sqlite-kysely": "file:../../packages/integrations/nitro-ui/kysely"
+  },
+  "version": "11.0.0"
+}

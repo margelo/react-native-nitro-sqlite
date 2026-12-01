@@ -1,4 +1,5 @@
 #include "hybridObjects/HybridPlatformContext.hpp"
+#include "apple/SQLiteDirectoryConfig.hpp"
 #import <Foundation/Foundation.h>
 #import <TargetConditionals.h>
 #include <stdexcept>
@@ -12,7 +13,7 @@ namespace {
   }
 
   NSString* appGroupIdentifier() {
-    return [[NSBundle mainBundle] objectForInfoDictionaryKey:@"RNNitroSQLite_AppGroup"];
+    return detail::directorySetting([NSBundle mainBundle].infoDictionary, @"NitroSQLite_AppGroup", @"RNNitroSQLite_AppGroup");
   }
 
   NSString* searchPathDirectory(NSSearchPathDirectory directory) {
@@ -41,7 +42,8 @@ namespace {
   }
 #else
   NSString* databaseLocation() {
-    return [[NSBundle mainBundle] objectForInfoDictionaryKey:@"RNNitroSQLite_DatabaseLocation"];
+    return detail::directorySetting([NSBundle mainBundle].infoDictionary, @"NitroSQLite_DatabaseLocation",
+                                    @"RNNitroSQLite_DatabaseLocation");
   }
 #endif
 
@@ -53,7 +55,8 @@ std::string HybridPlatformContext::getDatabaseDirectory() {
     if (appGroupID != nil) {
       NSURL* storeURL = [[NSFileManager defaultManager] containerURLForSecurityApplicationGroupIdentifier:appGroupID];
       if (storeURL == nil) {
-        NSLog(@"Invalid App Group ID provided (%@). Check the value of \"RNNitroSQLite_AppGroup\" in your Info.plist file", appGroupID);
+        NSLog(@"Invalid App Group ID provided (%@). Check NitroSQLite_AppGroup or its legacy RNNitroSQLite_AppGroup key in Info.plist",
+              appGroupID);
         throwDirectoryError(@"Error while initializing SQLite database (AppGroup)");
       }
       NSLog(@"Configured with AppGroup ID: %@", appGroupID);
@@ -76,7 +79,8 @@ std::string HybridPlatformContext::getDatabaseDirectory() {
     }
 
     if (location != nil && ![location isEqualToString:@"Documents"]) {
-      NSLog(@"Invalid RNNitroSQLite_DatabaseLocation value provided (%@). Supported values are \"Documents\" and \"ApplicationSupport\". "
+      NSLog(@"Invalid NitroSQLite_DatabaseLocation or legacy RNNitroSQLite_DatabaseLocation value provided (%@). Supported values are "
+            @"\"Documents\" and \"ApplicationSupport\". "
             @"Falling back to \"Documents\".",
             location);
     }
@@ -94,7 +98,7 @@ std::optional<std::string> HybridPlatformContext::getLegacyDatabaseDirectory() {
   return std::nullopt;
 #else
   @autoreleasepool {
-    // Databases created before RNNitroSQLite_DatabaseLocation moved them to Application Support
+    // Databases created before the database location setting moved them to Application Support
     // still live in Documents. HybridNitroSQLite moves each one when it is opened.
     if (appGroupIdentifier() != nil || ![databaseLocation() isEqualToString:@"ApplicationSupport"]) {
       return std::nullopt;

@@ -11,6 +11,10 @@ export type {
   NativeQueryResult as NitroSQLiteQueryResult,
   /** @deprecated Use {@linkcode NativeQueryRows}. */
   NativeQueryRows as NitroSQLiteQueryRows,
+  /** @deprecated Use {@linkcode NativeRawQueryResult}. */
+  NativeRawQueryResult as NitroSQLiteRawQueryResult,
+  /** @deprecated Use {@linkcode NativeRawQueryRows}. */
+  NativeRawQueryRows as NitroSQLiteRawQueryRows,
   /** @deprecated Use {@linkcode QueryColumnMetadata}. */
   QueryColumnMetadata as NitroSQLiteQueryColumnMetadata,
 } from './specs/NativeQueryResult'
@@ -23,11 +27,10 @@ export type {
   NitroSQLite as NitroSQLiteNative,
 } from './specs/NitroSQLite.nitro'
 export type {
-  /** @deprecated Use {@linkcode TypeOrmConnection}. */
+  /**
+   * @deprecated Import `TypeOrmNitroSQLiteConnection` from
+   * `react-native-nitro-sqlite-typeorm` on React Native or
+   * `nitro-sqlite-typeorm` on NitroUI instead.
+   */
   TypeOrmConnection as TypeOrmNitroSQLiteConnection,
 } from './typeORM'
-
-/** @deprecated Use {@link NativeRawQueryResult}. */
-export type { NativeRawQueryResult as NitroSQLiteRawQueryResult } from './specs/NativeQueryResult'
-/** @deprecated Use {@link NativeRawQueryRows}. */
-export type { NativeRawQueryRows as NitroSQLiteRawQueryRows } from './specs/NativeQueryResult'

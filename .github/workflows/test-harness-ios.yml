@@ -53,18 +53,18 @@ jobs:
         run: sudo xcode-select -s "/Applications/Xcode_${{ matrix.config.xcode }}.app/Contents/Developer"
 
       - name: Generate Swift packages
-        working-directory: example
+        working-directory: examples/react-native
         run: bun spm
 
       - name: Build App
-        working-directory: example/ios
+        working-directory: examples/react-native/ios
         run: |
           set -o pipefail
           xcodebuild \
             CC=clang CPLUSPLUS=clang++ LD=clang LDPLUSPLUS=clang++ \
             -derivedDataPath build/DerivedData -UseModernBuildSystem=YES \
-            -project NitroSQLiteExample.xcodeproj \
-            -scheme NitroSQLiteExample \
+            -project RNNitroSQLiteExample.xcodeproj \
+            -scheme RNNitroSQLiteExample \
             -sdk iphonesimulator \
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
@@ -98,7 +98,7 @@ jobs:
 
       # react-native-harness 1.5.0 fails on Xcode 27, where `simctl appinfo` errors for apps that are not installed.
       - name: Install app on the iOS simulator
-        run: xcrun simctl install "$IOS_SIMULATOR_UDID" example/ios/build/DerivedData/Build/Products/Debug-iphonesimulator/NitroSQLiteExample.app
+        run: xcrun simctl install "$IOS_SIMULATOR_UDID" examples/react-native/ios/build/DerivedData/Build/Products/Debug-iphonesimulator/RNNitroSQLiteExample.app
 
       - name: Run iOS integration tests
         uses: callstackincubator/react-native-harness@v1.7.0
@@ -106,9 +106,9 @@ jobs:
           HARNESS_DEBUG: "1"
           RN_HARNESS_DIAGNOSTICS: "1"
         with:
-          app: ios/build/DerivedData/Build/Products/Debug-iphonesimulator/NitroSQLiteExample.app
+          app: ios/build/DerivedData/Build/Products/Debug-iphonesimulator/RNNitroSQLiteExample.app
           runner: ios
-          projectRoot: example
+          projectRoot: examples/react-native
           packageManager: bun
 
       - name: Upload iOS test diagnostics
@@ -116,7 +116,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: harness-ios-diagnostics-xcode${{ matrix.config.xcode }}
-          path: example/.harness/diagnostics/**
+          path: examples/react-native/.harness/diagnostics/**
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7

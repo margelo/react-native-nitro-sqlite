@@ -1,21 +1,28 @@
 import { createMDX } from 'fumadocs-mdx/next'
+import { gitRevision, repositoryUrl } from './site-repository.mjs'
 
 const withMDX = createMDX()
 
 /** @type {import('next').NextConfig} */
 const config = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_DOCS_REPOSITORY_URL: repositoryUrl,
+    NEXT_PUBLIC_DOCS_GIT_REVISION: gitRevision,
+  },
   turbopack: { root: process.cwd() },
   async redirects() {
     return [
-      ...['/docs/integrations', '/markdown/docs/integrations'].flatMap((base) => [
-        { source: base, destination: `${base}/orms`, permanent: true },
-        {
-          source: `${base}/:library(drizzle|typeorm|mikro-orm|kysely)`,
-          destination: `${base}/orms/:library`,
-          permanent: true,
-        },
-      ]),
+      ...['/docs/integrations', '/markdown/docs/integrations'].flatMap(
+        (base) => [
+          { source: base, destination: `${base}/orms`, permanent: true },
+          {
+            source: `${base}/:library(drizzle|typeorm|mikro-orm|kysely)`,
+            destination: `${base}/orms/:library`,
+            permanent: true,
+          },
+        ],
+      ),
       {
         source: '/docs/configuration/common',
         destination: '/docs/configuration',

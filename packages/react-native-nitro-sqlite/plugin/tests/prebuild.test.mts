@@ -154,7 +154,7 @@ test(
       assert.equal(configured.properties['nitroSqlite.vec'], 'true')
       assert.match(
         configured.plist,
-        /<key>RNNitroSQLite_AppGroup<\/key>\s*<string>group.com.example.shared<\/string>/,
+        /<key>NitroSQLite_AppGroup<\/key>\s*<string>group.com.example.shared<\/string>/,
       )
       assert.match(
         configured.plist,

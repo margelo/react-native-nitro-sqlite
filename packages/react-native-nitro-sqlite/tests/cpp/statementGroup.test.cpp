@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-using margelo::nitro::rnnitrosqlite::executeStatementGroup;
+using margelo::nitro::nitrosqlite::executeStatementGroup;
 
 namespace {
 
