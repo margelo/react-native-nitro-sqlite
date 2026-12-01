@@ -220,10 +220,13 @@ export interface QueryCursor<Row extends QueryResultRow = QueryResultRow> {
   /** Read the next page. If a page fills exactly, the next page can be empty with `done: true`.
    * @returns Up to `pageSize` rows, column metadata, and whether SQLite reached the end.
    * @throws SQLiteError if another page is pending, the cursor is closed or exhausted, or SQLite fails.
-   * A query failure closes the cursor. SQLite failures expose `SQLiteError.sqliteCode`.
+   * A SQLite page error closes the cursor and exposes `SQLiteError.sqliteCode`.
+   * A submission failure can leave the reader open; always close in a finally block.
    */
   readPage(): Promise<QueryCursorPage<Row>>
-  /** Wait for any pending read and release the cursor. Safe to call more than once. */
+  /** Wait for any pending read and release the cursor. Safe to call more than once.
+   * If submission fails, retry close; rejection does not guarantee the reader was released.
+   */
   close(): Promise<void>
 }
 

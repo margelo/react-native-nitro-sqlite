@@ -23,14 +23,16 @@ export declare class NitroSQLiteCursor extends HybridObject {
   /** Step the statement for up to one page. The first step establishes the snapshot.
    * @returns The rows and column metadata for the current page.
    * @throws If a read is running, the cursor is closed or exhausted, or SQLite fails.
-   * A query failure releases the reader and closes the cursor. Native SQLite failures
+   * A SQLite page error releases the reader and closes the cursor. Native SQLite failures
    * include their result code in the exception message as `[SQLiteCode=N]`.
    * Managed wrappers expose that code as `NitroSQLiteError.sqliteCode`.
+   * A submission failure can leave the reader open; always close in a finally block.
    */
   readPage(): Promise<NitroSQLiteCursorPage>
 
   /** Release the reader after any submitted page finishes. Subsequent reads fail.
    * @returns A promise that resolves after cleanup. Repeated calls are safe.
+   * If submission fails, retry close; rejection does not guarantee the reader was released.
    */
   close(): Promise<void>
 }

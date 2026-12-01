@@ -50,7 +50,7 @@ Cursor preparation and page errors expose SQLite's result code through
 `SQLITE_LOCKED`. Read the primary code with `error.sqliteCode & 0xff` after
 checking that the code is defined. The reader has no busy timeout and does not
 inherit the source's timeout. Release the conflicting lock before retrying.
-A failed page closes its cursor, so retry by opening a new cursor.
+A SQLite error while reading a page closes its cursor, so retry that query by opening a new cursor. A request rejected before it reaches the worker does not necessarily release the reader. Always call `close()` in `finally`. If submitting `close()` fails, retry `close()`; until cleanup succeeds, the snapshot can remain live even though further reads are rejected.
 
 ## Use encrypted databases
 
