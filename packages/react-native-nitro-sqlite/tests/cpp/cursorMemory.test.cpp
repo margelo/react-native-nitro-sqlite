@@ -17,6 +17,11 @@ class ObservedRuntime : public jsi::RuntimeDecorator<> {
 public:
   explicit ObservedRuntime(jsi::Runtime& runtime) : RuntimeDecorator(runtime), owner(std::this_thread::get_id()) {}
   std::vector<size_t> sizes;
+  size_t weakObjects = 0;
+  jsi::WeakObject createWeakObject(const jsi::Object& object) override {
+    weakObjects++;
+    return RuntimeDecorator::createWeakObject(object);
+  }
   void setExternalMemoryPressure(const jsi::Object& object, size_t bytes) override {
     expect(std::this_thread::get_id() == owner, "memory pressure must run on JS thread");
     sizes.push_back(bytes);
@@ -79,6 +84,10 @@ int main() {
     auto native = std::make_shared<HybridNitroSQLiteCursor>(
         std::make_shared<SQLiteReadCursor>(source, "SELECT id, hex(data) AS data FROM items", 1, std::nullopt));
     runtime.global().setProperty(runtime, "cursor", native->toObject(runtime));
+    expect(eval(runtime, "['readPage', 'close'].every(name => { try { cursor[name]('unexpected'); return false; } "
+                         "catch (error) { return error.message.includes('expected 0 arguments'); } })")
+               .getBool(),
+           "invalid arguments must throw before scheduling cursor work");
     const auto initial = runtime.sizes.back();
     const auto calls = runtime.sizes.size();
     eval(runtime, "globalThis.done=false; cursor.readPage().then(p=>{globalThis.row=p.rows[0].id; "
@@ -91,6 +100,12 @@ int main() {
     eval(runtime, "globalThis.done=false; cursor.close().then(()=>{globalThis.done=true})");
     settle(runtime, *dispatcher);
     expect(runtime.sizes.back() == native->getExternalMemorySize() && runtime.sizes.back() < initial, "close releases pressure");
+    const auto weakObjectsAfterClose = runtime.weakObjects;
+    for (size_t request = 0; request < 100; request++) {
+      eval(runtime, "globalThis.done=false; cursor.close().then(()=>{globalThis.done=true})");
+      settle(runtime, *dispatcher);
+    }
+    expect(runtime.weakObjects == weakObjectsAfterClose, "repeated requests must reuse the wrapper's cached weak reference");
     native = std::make_shared<HybridNitroSQLiteCursor>(
         std::make_shared<SQLiteReadCursor>(source, "SELECT abs(-9223372036854775808)", 1, std::nullopt));
     runtime.global().setProperty(runtime, "cursor", native->toObject(runtime));

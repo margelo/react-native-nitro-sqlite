@@ -2,7 +2,9 @@
 
 #include "../SQLiteReadCursor.hpp"
 #include "HybridNitroSQLiteCursorSpec.hpp"
+#include <NitroModules/BorrowingReference.hpp>
 #include <mutex>
+#include <unordered_map>
 
 namespace margelo::nitro::nitrosqlite {
 
@@ -32,6 +34,7 @@ private:
   std::mutex _submissionMutex;
   std::weak_ptr<Promise<NitroSQLiteCursorPage>> _pendingRead;
   std::shared_ptr<Promise<void>> _closePromise;
+  std::unordered_map<jsi::Runtime*, BorrowingReference<jsi::WeakObject>> _settlementWrappers;
 };
 
 } // namespace margelo::nitro::nitrosqlite

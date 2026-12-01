@@ -58,20 +58,32 @@ void HybridNitroSQLiteCursor::loadHybridMethods() {
   });
 }
 
-jsi::Value HybridNitroSQLiteCursor::readPageRaw(jsi::Runtime& runtime, const jsi::Value& thisArg, const jsi::Value*, size_t) {
+jsi::Value HybridNitroSQLiteCursor::readPageRaw(jsi::Runtime& runtime, const jsi::Value& thisArg, const jsi::Value*, size_t count) {
+  if (count != 0) {
+    throw jsi::JSError(runtime, "`NitroSQLiteCursor.readPage` expected 0 arguments, but received " + std::to_string(count) + "!");
+  }
   return refreshMemoryOnSettlement(runtime, thisArg,
                                    JSIConverter<std::shared_ptr<Promise<NitroSQLiteCursorPage>>>::toJSI(runtime, readPage()));
 }
 
-jsi::Value HybridNitroSQLiteCursor::closeRaw(jsi::Runtime& runtime, const jsi::Value& thisArg, const jsi::Value*, size_t) {
+jsi::Value HybridNitroSQLiteCursor::closeRaw(jsi::Runtime& runtime, const jsi::Value& thisArg, const jsi::Value*, size_t count) {
+  if (count != 0) {
+    throw jsi::JSError(runtime, "`NitroSQLiteCursor.close` expected 0 arguments, but received " + std::to_string(count) + "!");
+  }
   return refreshMemoryOnSettlement(runtime, thisArg, JSIConverter<std::shared_ptr<Promise<void>>>::toJSI(runtime, close()));
 }
 
 jsi::Value HybridNitroSQLiteCursor::refreshMemoryOnSettlement(jsi::Runtime& runtime, const jsi::Value& thisArg, jsi::Value promise) {
   BorrowingReference<jsi::WeakObject> wrapper;
   {
-    auto cache = JSICache::getOrCreateCache(runtime);
-    wrapper = cache.makeShared(jsi::WeakObject(runtime, thisArg.asObject(runtime)));
+    std::lock_guard lock(_submissionMutex);
+    auto& cached = _settlementWrappers[&runtime];
+    const auto value = cached == nullptr ? jsi::Value::undefined() : cached->lock(runtime);
+    if (!jsi::Value::strictEquals(runtime, value, thisArg)) {
+      auto cache = JSICache::getOrCreateCache(runtime);
+      cached = cache.makeShared(jsi::WeakObject(runtime, thisArg.asObject(runtime)));
+    }
+    wrapper = cached;
   }
   const std::weak_ptr<HybridNitroSQLiteCursor> cursor = shared_cast<HybridNitroSQLiteCursor>();
   const auto onSettled = [wrapper, cursor](bool rejected) {
