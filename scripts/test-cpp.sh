@@ -128,3 +128,42 @@ clang++ \
   -pthread \
   -o /tmp/databaseConnectionsThreadsafeTests
 /tmp/databaseConnectionsThreadsafeTests
+
+# Point this at the Hermes destroot from the example's iOS pods to run the JSI tests on macOS.
+if [ -z "${NITRO_SQLITE_HERMES_DIR:-}" ]; then
+  echo "Skipping query result conversion tests: NITRO_SQLITE_HERMES_DIR is not set"
+  exit 0
+fi
+
+query_test_dir="$(mktemp -d)"
+trap 'rm -rf "$query_test_dir"' EXIT
+nitro_core="$PWD/node_modules/react-native-nitro-modules/cpp/core"
+hermes_frameworks="$NITRO_SQLITE_HERMES_DIR/Library/Frameworks/macosx"
+
+# Mirror the public header layout provided by the NitroModules framework.
+mkdir "$query_test_dir/NitroModules"
+ln -s "$nitro_core/core/ArrayBuffer.hpp" "$nitro_core/jsi/"{JSIConverter,JSIHelpers}.hpp \
+  "$nitro_core/utils/"{NitroDefines,PropNameIDCache}.hpp "$query_test_dir/NitroModules/"
+
+clang++ \
+  -std=c++20 \
+  -Wall \
+  -Wextra \
+  -Werror \
+  -Ipackages/react-native-nitro-sqlite/cpp \
+  -Ipackages/react-native-nitro-sqlite/nitrogen/generated/shared/c++ \
+  -isystem "$query_test_dir" \
+  -isystem "$NITRO_SQLITE_HERMES_DIR/include" \
+  -isystem "$nitro_core/core" \
+  -isystem "$nitro_core/jsi" \
+  -isystem "$nitro_core/platform" \
+  -isystem "$nitro_core/templates" \
+  -isystem "$nitro_core/threading" \
+  -isystem "$nitro_core/utils" \
+  "$nitro_core/core/ArrayBuffer.cpp" \
+  packages/react-native-nitro-sqlite/tests/cpp/queryResults.test.cpp \
+  -F"$hermes_frameworks" \
+  -framework hermesvm \
+  -Wl,-rpath,"$hermes_frameworks" \
+  -o "$query_test_dir/queryResultsTests"
+"$query_test_dir/queryResultsTests"

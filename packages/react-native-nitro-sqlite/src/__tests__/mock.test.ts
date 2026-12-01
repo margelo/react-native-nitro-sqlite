@@ -29,6 +29,37 @@ describe('Node SQLite mock', () => {
     expect(NitroSQLite.open).toBe(open)
   })
 
+  it('keeps inherited column names as own row properties', async () => {
+    const database = open({ name: 'inherited-names' })
+    const query = `SELECT 1 AS id, -1 AS "__proto__", 'ctor' AS constructor, 2 AS id, X'0102' AS "__proto__"`
+    const statement = database.prepare(query)
+    const rows = [
+      database.execute(query).results[0],
+      (await database.executeAsync(query)).results[0],
+      statement.execute().results[0],
+    ]
+    statement.finalize()
+    await database.transaction(async (tx) => {
+      rows.push(tx.execute(query).results[0])
+    })
+
+    for (const row of rows) {
+      expect(Object.getPrototypeOf(row)).toBe(Object.prototype)
+      expect(Object.keys(row!)).toEqual(['id', '__proto__', 'constructor'])
+      expect(row!.id).toBe(2)
+      expect(row!.constructor).toBe('ctor')
+      const descriptor = Object.getOwnPropertyDescriptor(row, '__proto__')
+      expect(descriptor).toMatchObject({
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      })
+      expect(new Uint8Array(descriptor!.value as ArrayBuffer)).toEqual(
+        new Uint8Array([1, 2]),
+      )
+    }
+  })
+
   it('returns raw rows that keep repeated column names', async () => {
     const database = open({ name: 'raw' })
     database.execute('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)')
