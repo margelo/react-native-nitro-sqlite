@@ -146,6 +146,8 @@ The reset throws if any connection is busy. Await that work and retry. No connec
 
 The mock ignores `encryptionKey` and writes plaintext databases. Test SEE encryption and native encryption errors on a device.
 
+The installed `better-sqlite3` build disables Tcl-style parameter names such as `$name(suffix)` and `$name::part` with `SQLITE_OMIT_TCL_VARIABLE`. Use ordinary named placeholders in shared Node tests, and native integration tests for these extended SQLite names. Matching a name in the binding scanner does not enable SQL syntax omitted by the backend.
+
 The generated [mock API reference](/api/react-native-nitro-sqlite/mock) documents `open()`, `NitroSQLite.open()`, `MockConnection`, and `resetAllDatabases()`. Connection methods use the same parameter and result types as the native API.
 
 The mock exports `open`, `NitroSQLite.open`, `resetAllDatabases`, and the `MockConnection` type. It does not replace every native package export. It does not implement attachments, SQL file imports, or direct `NitroSQLite.native` methods. Its SQL runs synchronously on Node's thread; async methods schedule that work and return promises. It uses the SQLite version bundled with `better-sqlite3`, which can differ from the library's native SQLite build. Use device tests for native integration, thread behavior, lock contention, and performance.

@@ -36,7 +36,7 @@ for (const metric of metrics) {
 
 ## Group related writes
 
-One `executeBatchAsync()` call executes a fixed set of statements inside a native transaction. Use nested parameter arrays for repeated SQL. Use `db.transaction()` when application logic must inspect a result between writes. Both keep a transaction open while they work; keep the scope short and await each operation inside a transaction callback.
+One `executeBatchAsync()` call executes a fixed set of statements inside a native transaction. Use a list of positional arrays or named records for repeated SQL. Use `db.transaction()` when application logic must inspect a result between writes. Both keep a transaction open while they work; keep the scope short and await each operation inside a transaction callback.
 
 ```ts
 await db.executeBatchAsync([

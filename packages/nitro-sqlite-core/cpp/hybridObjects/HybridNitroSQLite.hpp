@@ -67,8 +67,8 @@ public:
   /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
    * Execute one SQL statement on the calling thread.
    * @param dbName Name of an open database.
-   * @param query SQL statement with optional positional placeholders.
-   * @param params Optional values bound to the placeholders.
+   * @param query SQL statement with optional positional or named placeholders.
+   * @param params Optional positional values or a record keyed by exact placeholder names, including prefixes.
    * @return Native rows, affected row count, insert ID, and metadata.
    */
   NativeQueryResult execute(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryBindings>& params,

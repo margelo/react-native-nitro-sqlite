@@ -28,7 +28,7 @@ const SQL_TOKENS = new RegExp(
     /\/\*[\s\S]*?(?:\*\/|$)/.source,
     /'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]/.source,
     String.raw`[A-Za-z_\u0080-\u{10FFFF}][\w$\u0080-\u{10FFFF}]*`,
-    String.raw`(\?\d*|[:@$#](?:[\w$\u0080-\u{10FFFF}]|::)+(?:\([^\s)]*\))?)`,
+    String.raw`(\?\d*|[:@$#](?:[\w$\u0080-\u{10FFFF}]|::)+(?:\([^\x09-\x0D\x20)]*\))?)`,
   ].join('|'),
   'gu',
 )
@@ -203,7 +203,8 @@ function sqlBindingError(message: string): SQLiteError {
   )
 }
 
-function extractParameters(source: string) {
+/** @internal Scan SQLite parameter names and slot indices before mapping bindings. */
+export function extractParameters(source: string) {
   const names = new Map<string, number>()
   const namedIndices = new Set<number>()
   let parameterCount = 0

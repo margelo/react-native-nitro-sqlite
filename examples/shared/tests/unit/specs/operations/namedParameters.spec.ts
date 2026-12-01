@@ -53,6 +53,8 @@ export default function registerNamedParameterUnitTests() {
     for (const [query, name] of [
       ['SELECT \uFEFF$x', '$x'],
       ['SELECT :a𐍊', ':a𐍊'],
+      ['SELECT $x(\uFEFF)', '$x(\uFEFF)'],
+      ['SELECT $x(\u00A0)', '$x(\u00A0)'],
       ['SELECT ?0000012', '?0000012'],
     ] as const) {
       expect(testDb.executeRaw(query, { [name]: 7 }).rows).toEqual([[7]])
@@ -127,6 +129,22 @@ export default function registerNamedParameterUnitTests() {
     expect(
       testDb.executeRaw('SELECT typeof(blob), hex(blob) FROM data').rows,
     ).toEqual([['blob', '010101']])
+  })
+
+  it('keeps a flat batch of BLOB values as one positional binding set', () => {
+    testDb.execute('CREATE TABLE blob_batch (first BLOB, second BLOB)')
+    const result = NitroSQLite.native.executeBatch(TEST_DB_NAME, [
+      {
+        query: 'INSERT INTO blob_batch VALUES (?, ?)',
+        params: [new ArrayBuffer(0), new Uint8Array([0, 255]).buffer],
+      },
+    ])
+    expect(result.rowsAffected).toBe(1)
+    expect(
+      testDb.executeRaw(
+        'SELECT typeof(first), hex(first), typeof(second), hex(second) FROM blob_batch',
+      ).rows,
+    ).toEqual([['blob', '', 'blob', '00FF']])
   })
 
   it('rejects unknown keys without disclosing parameter values', async () => {

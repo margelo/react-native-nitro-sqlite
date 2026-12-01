@@ -1,5 +1,6 @@
 import { NitroSQLite, open, resetAllDatabases } from '../mock'
 import type { Transaction } from '../types'
+import { extractParameters } from '../mock/query'
 
 afterEach(resetAllDatabases)
 
@@ -199,6 +200,15 @@ describe('Node SQLite mock', () => {
       message: expect.not.stringContaining('private-value'),
     })
     statement.finalize()
+  })
+
+  it('scans native SQLite suffix names independently of Node compile options', () => {
+    // The Node backend omits Tcl variables; these names come from bundled SQLite.
+    for (const name of ['$x(\uFEFF)', '$x(\u00A0)', '$x(value)']) {
+      const { names, parameterCount } = extractParameters(`SELECT ${name}`)
+      expect([...names]).toEqual([[name, 1]])
+      expect(parameterCount).toBe(1)
+    }
   })
 
   it('matches SQLite parameter token boundaries', () => {
