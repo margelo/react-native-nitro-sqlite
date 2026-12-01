@@ -7,40 +7,25 @@ description: Use Drizzle ORM with Nitro SQLite through the react-native-nitro-sq
 
 ## Install
 
-Install the driver with Drizzle and Nitro SQLite. Drizzle Kit and the Babel plugin are only needed for migrations.
-
-```bash
-npm install react-native-nitro-sqlite react-native-nitro-sqlite-drizzle drizzle-orm
-npm install --save-dev drizzle-kit babel-plugin-inline-import
-```
-
-The driver supports `drizzle-orm` 0.45.4 and later 0.x releases.
+Use [the Drizzle quick start](/docs/integrations#drizzle) to install the driver, open a database, and run a query. The driver supports `drizzle-orm` 0.45.4 and later 0.x releases.
 
 ## Create a database
 
-```ts
-import { sqliteTable, integer, text } from 'drizzle-orm/sqlite-core'
-import { open } from 'react-native-nitro-sqlite'
-import { drizzle } from 'react-native-nitro-sqlite-drizzle'
+A Drizzle table declaration describes columns to the query builder. SQLite needs the corresponding table in the database file. The quick start creates it with SQL. For versioned schema changes, use the migrations below.
 
-export const users = sqliteTable('users', {
-  id: integer('id').primaryKey(),
-  name: text('name').notNull(),
-})
-
-export const db = drizzle(open({ name: 'app.sqlite' }))
-
-await db.insert(users).values({ id: 1, name: 'Ada' })
-const rows = await db.select().from(users)
-```
-
-Create `db` once, outside your components. `drizzle(connection, config)` accepts Drizzle's `schema`, `logger`, and `casing` options. `db.$client` is the connection passed to `drizzle()`.
+Create `db` once, outside your components. `drizzle(connection, config)` accepts Drizzle's `schema`, `logger`, and `casing` options. `db.$client` is the connection passed to `drizzle()`. Close it after outstanding work finishes.
 
 SQLite stores binary values as BLOBs. When you pass a `Buffer` or another typed-array view through Drizzle, the driver binds its bytes as an `ArrayBuffer`, preserving the view's byte range.
 
 ## Migrations
 
-Drizzle Kit generates SQL migration files from your schema. Set `driver: 'expo'` so it also writes a `migrations.js` file that bundles them for React Native:
+Install the development tools for generating and bundling migrations.
+
+```sh
+npm install --save-dev drizzle-kit babel-plugin-inline-import
+```
+
+Put the table declarations in `db/schema.ts` so Drizzle Kit can load them in Node without opening a native connection. Drizzle Kit generates SQL migration files from that schema. Set `driver: 'expo'` so it also writes a `migrations.js` file that bundles them for React Native:
 
 ```ts title="drizzle.config.ts"
 import { defineConfig } from 'drizzle-kit'
@@ -111,8 +96,8 @@ Run every query inside a transaction through `tx`:
 import { eq } from 'drizzle-orm'
 
 await db.transaction(async (tx) => {
-  await tx.insert(users).values({ id: 2, name: 'Grace' })
-  await tx.update(users).set({ name: 'Ada L.' }).where(eq(users.id, 1))
+  await tx.insert(notes).values({ title: 'Passport' })
+  await tx.update(notes).set({ title: 'Packed' }).where(eq(notes.id, 1))
 })
 ```
 

@@ -7,38 +7,11 @@ SQLite stores tables and indexes in a file on the device. Kysely compiles a type
 
 ## Install
 
-Follow [Getting Started](/docs) to install and build Nitro SQLite 10.4 or later. Then install the dialect and its Kysely peer dependency.
-
-```sh
-npm install react-native-nitro-sqlite-kysely 'kysely@^0.29.9'
-```
+The [Kysely quick start](/docs/integrations#kysely) lists the packages and shows how to configure the dialect. It requires Nitro SQLite 10.4 or later and Kysely 0.29.9 or a compatible 0.29.x release.
 
 ## Create a table and query it
 
-```ts
-import { Kysely, type Generated } from 'kysely'
-import { createNitroSQLiteDialect } from 'react-native-nitro-sqlite-kysely'
-
-interface Database {
-  notes: { id: Generated<number>; title: string }
-}
-
-const db = new Kysely<Database>({
-  dialect: createNitroSQLiteDialect({ name: 'notes.sqlite' }),
-})
-
-await db.schema.createTable('notes').ifNotExists()
-  .addColumn('id', 'integer', (column) => column.primaryKey())
-  .addColumn('title', 'text', (column) => column.notNull())
-  .execute()
-
-const saved = await db.insertInto('notes').values({ title: 'Packing list' })
-  .returningAll().executeTakeFirstOrThrow()
-const note = await db.selectFrom('notes').selectAll()
-  .where('id', '=', saved.id).executeTakeFirstOrThrow()
-```
-
-The `Database` interface describes the schema to TypeScript. Create the tables or apply your schema migrations before querying them.
+The TypeScript database interface in the quick start describes the schema to Kysely. Use `db.schema` to create the corresponding database tables. For a file that already contains user data, apply versioned changes when the app opens it.
 
 ## Connection lifetime
 
@@ -52,11 +25,27 @@ SQLite commits or rolls back the statements in a transaction together. Run every
 await db.transaction().execute(async (trx) => {
   await trx.insertInto('notes').values({ title: 'Passport' }).execute()
   await trx.updateTable('notes').set({ title: 'Packed' })
-    .where('id', '=', note.id).execute()
+    .where('title', '=', 'Packing list').execute()
 })
 ```
 
 Kysely commits when the callback resolves and rolls back when it throws. For SQLite savepoints, use Kysely's controlled transaction API.
+
+## Migrate an existing database
+
+SQLite reserves `PRAGMA user_version` for the application to store its schema version. If your app owns this value and the `notes` table already exists at version zero, you can add an index and advance the version in the same transaction. Ship the migration with your app and run it before queries that depend on the new schema.
+
+```ts
+import { sql } from 'kysely'
+
+await db.transaction().execute(async (trx) => {
+  const { rows } = await sql<{ user_version: number }>`PRAGMA user_version`.execute(trx)
+  if (rows[0]?.user_version === 0) {
+    await trx.schema.createIndex('notes_title').on('notes').column('title').execute()
+    await sql`PRAGMA user_version = 1`.execute(trx)
+  }
+})
+```
 
 ## Parameters and results
 

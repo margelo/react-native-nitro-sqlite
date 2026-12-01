@@ -7,7 +7,7 @@ Pass `typeORMDriver` to a TypeORM `DataSource` with `type: 'react-native'` to us
 
 ## Configure module resolution
 
-Install `typeorm`, `react-native-nitro-sqlite`, `babel-plugin-module-resolver`, and `@babel/plugin-transform-class-static-block` in the app. The repository's working example uses TypeORM 1.1.1. Its browser build uses static class blocks, so the Babel transform is needed in addition to two resolution changes:
+Install the packages listed in [the TypeORM quick start](/docs/integrations#typeorm). The example uses TypeORM 1.1.2. Its browser build uses static class blocks. Configure the Babel transform and these resolution changes before you initialize the data source.
 
 1. Expose `./package.json` in TypeORM's `exports` map. The repository keeps this as a persistent package patch:
 
@@ -40,37 +40,9 @@ Merge this plugin into your existing Babel configuration rather than replacing t
 
 ## Create a DataSource
 
-```ts
-import { DataSource, EntitySchema } from 'typeorm'
-import { typeORMDriver } from 'react-native-nitro-sqlite'
+The [TypeORM quick start](/docs/integrations#typeorm) uses `EntitySchema` and `synchronize: true` to create the table in a new example database. For an app with existing data, register bundled migration classes in `migrations`, leave `synchronize` off, and call `await dataSource.runMigrations()` after initialization.
 
-type Note = { id: number; title: string }
-
-const NoteEntity = new EntitySchema<Note>({
-  name: 'Note',
-  columns: {
-    id: { type: Number, primary: true, generated: true },
-    title: { type: String },
-  },
-})
-
-const dataSource = new DataSource({
-  type: 'react-native',
-  database: 'notes.sqlite',
-  location: '.',
-  driver: typeORMDriver,
-  entities: [NoteEntity],
-  synchronize: true,
-})
-
-await dataSource.initialize()
-const notes = dataSource.getRepository(NoteEntity)
-await notes.save({ title: 'First note' })
-const saved = await notes.find()
-await dataSource.destroy()
-```
-
-This small example uses `synchronize: true` to create the table. Choose your application's schema management before shipping. `database` becomes the connection's `name`; `location` is a directory relative to the [platform database root](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases).
+`database` becomes the connection's `name`. `location` is a directory relative to the [platform database root](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases). Reuse the initialized data source while the app needs the database and call `await dataSource.destroy()` when its queries finish.
 
 ## Driver export
 
@@ -94,7 +66,7 @@ The failure callbacks for `openDatabase` and `executeSql` are typed to receive a
 
 ## Encrypt a TypeORM database
 
-After building Nitro SQLite with licensed SEE, pass the key through the DataSource's `encryptionKey` option. TypeORM 1.1.1 forwards it to `typeORMDriver.openDatabase`:
+After building Nitro SQLite with licensed SEE, pass the key through the DataSource's `encryptionKey` option. TypeORM forwards it to `typeORMDriver.openDatabase`:
 
 ```ts
 const dataSource = new DataSource({

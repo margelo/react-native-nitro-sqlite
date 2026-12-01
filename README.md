@@ -28,6 +28,8 @@ Rebuild the native app after installing. Expo projects need a development build;
 
 Expo projects can set up FTS5, App Groups, and system SQLite during prebuild or EAS Build by adding `react-native-nitro-sqlite` to the app config's plugins. For vector search, add `react-native-nitro-sqlite-vec` too. See [Expo configuration](https://sqlite.margelo.com/docs/configuration/expo). Existing manual [iOS](https://sqlite.margelo.com/docs/configuration/ios) and [Android](https://sqlite.margelo.com/docs/configuration/android) configuration remains supported. Native setting changes require a rebuild.
 
+Use the [ORM and query builder guide](https://sqlite.margelo.com/docs/integrations) to connect Drizzle ORM, TypeORM, MikroORM, or Kysely.
+
 ## Example
 
 ```ts

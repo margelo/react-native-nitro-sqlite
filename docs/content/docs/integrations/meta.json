@@ -1,4 +1,4 @@
 {
   "title": "Integrations",
-  "pages": ["drizzle", "kysely", "mikro-orm", "typeorm", "vector-search"]
+  "pages": ["index", "drizzle", "typeorm", "mikro-orm", "kysely", "vector-search"]
 }
