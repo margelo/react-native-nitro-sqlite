@@ -12,7 +12,10 @@
       "cpp": "HybridNitroSQLite"
     },
     "NitroSQLiteOnLoad": {
-      "kotlin": "HybridNitroSQLiteOnLoad"
+      "android": {
+        "language": "c++",
+        "implementationClassName": "LegacySQLiteOnLoad"
+      }
     }
   },
   "ignorePaths": ["node_modules", "example", "lib"]

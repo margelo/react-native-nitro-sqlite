@@ -6,6 +6,7 @@
     { "path": "./packages/react-native-nitro-sqlite-drizzle" },
     { "path": "./packages/react-native-nitro-sqlite-kysely" },
     { "path": "./packages/react-native-nitro-sqlite-mikro-orm" },
+    { "path": "./packages/react-native-nitro-sqlite-typeorm" },
     { "path": "./packages/react-native-nitro-sqlite/plugin/tsconfig.build.json" },
     { "path": "./example" }
   ]

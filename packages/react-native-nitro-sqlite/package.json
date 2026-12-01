@@ -80,9 +80,6 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org/"
   },
-  "dependencies": {
-    "typeorm": "1.1.2"
-  },
   "devDependencies": {
     "@react-native/jest-preset": "0.88.1",
     "@types/better-sqlite3": "^9.6.0",
@@ -93,7 +90,8 @@
     "react": "19.3.1",
     "react-native": "0.88.1",
     "react-native-builder-bob": "^0.44.1",
-    "react-native-nitro-modules": "0.37.2"
+    "react-native-nitro-modules": "0.37.2",
+    "typeorm": "1.1.2"
   },
   "peerDependencies": {
     "better-sqlite3": "^12.11.1 || ^13.0.3",
@@ -139,7 +137,11 @@
     "modulePathIgnorePatterns": [
       "<rootDir>/example/node_modules",
       "<rootDir>/lib/"
-    ]
+    ],
+    "moduleNameMapper": {
+      "^react-native-nitro-sqlite$": "<rootDir>/src/index.ts",
+      "^react-native-nitro-sqlite-typeorm$": "<rootDir>/../react-native-nitro-sqlite-typeorm/src/index.ts"
+    }
   },
   "react-native-builder-bob": {
     "source": "src",

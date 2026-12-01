@@ -33,6 +33,13 @@ test('Expo example changes select the prebuild check without rebuilding native a
   assert.equal(checks.ios, false)
 })
 
+test('release configuration changes only select release automation checks', () => {
+  assert.deepEqual(
+    enabled(selectChecks(['release-please-config.json'], false)),
+    ['release'],
+  )
+})
+
 test('platform changes only select their platform', () => {
   assert.deepEqual(
     enabled(selectChecks(['example/android/app/build.gradle'], false)),
@@ -40,6 +47,7 @@ test('platform changes only select their platform', () => {
   )
   assert.deepEqual(enabled(selectChecks(['example/ios/Podfile'], false)), [
     'ios',
+    'ios_linkage',
   ])
   assert.deepEqual(enabled(selectChecks(['example/macos/Podfile'], false)), [
     'macos',
@@ -80,6 +88,23 @@ test('MikroORM Metro helper changes run both mobile integration checks', () => {
   )
   assert.equal(checks.android, true)
   assert.equal(checks.ios, true)
+})
+
+test('TypeORM adapter changes retain type, docs, and native integration coverage', () => {
+  const checks = selectChecks(
+    ['packages/react-native-nitro-sqlite-typeorm/src/index.ts'],
+    false,
+  )
+  assert.equal(checks.typescript, true)
+  assert.equal(checks.docs, true)
+  assert.equal(checks.android, true)
+  assert.equal(checks.ios, true)
+  assert.equal(checks.macos, true)
+})
+
+test('editing the packed TypeORM consumer test runs the JavaScript checks', () => {
+  const checks = selectChecks(['scripts/typeorm-package.test.mjs'], false)
+  assert.equal(checks.typescript, true)
 })
 
 test('JavaScript unit tests do not rebuild native apps', () => {
@@ -262,20 +287,47 @@ test('the real iOS Podfile honors both CI matrix modes and retains the local def
   }
 })
 
-test('the routine iOS matrix retains both framework configurations', () => {
+test('the iOS matrix adds linkage and Xcode configurations only when selected', () => {
   const workflow = readFileSync(
     join(root, '.github/workflows/test-harness-ios.yml'),
     'utf8',
   )
   const match = workflow.match(
-    /fromJSON\(inputs.full && '([^']+)' \|\| '([^']+)'\)/,
+    /fromJSON\(inputs.full && '([^']+)' \|\| inputs.linkage && '([^']+)' \|\| '([^']+)'\)/,
   )
-  assert.ok(match?.[2])
-  const matrix: unknown = JSON.parse(match[2])
-  assert.deepEqual(matrix, [
-    { name: 'static_frameworks', frameworks: 'static', xcode: '26.5' },
-    { name: 'no_frameworks', frameworks: '', xcode: '26.5' },
+  assert.ok(match)
+  const [full, linkage, routine] = match
+    .slice(1)
+    .map((matrix): unknown => JSON.parse(matrix))
+  const staticFrameworks = {
+    name: 'static_frameworks',
+    frameworks: 'static',
+    xcode: '26.5',
+  }
+  const noFrameworks = { name: 'no_frameworks', frameworks: '', xcode: '26.5' }
+  assert.deepEqual(routine, [staticFrameworks])
+  assert.deepEqual(linkage, [staticFrameworks, noFrameworks])
+  assert.deepEqual(full, [
+    staticFrameworks,
+    noFrameworks,
+    { name: 'static_frameworks', frameworks: 'static', xcode: '26.2' },
   ])
+})
+
+test('linkage-sensitive iOS changes select both framework modes', () => {
+  for (const file of [
+    'packages/react-native-nitro-sqlite/RNNitroSQLite.podspec',
+    'packages/react-native-nitro-sqlite/ios/sqlite-config.rb',
+    'example/ios/Podfile',
+  ]) {
+    assert.equal(selectChecks([file], false).ios_linkage, true, file)
+  }
+  const sharedSource = selectChecks(
+    ['packages/react-native-nitro-sqlite/cpp/NitroSQLiteOperations.cpp'],
+    false,
+  )
+  assert.equal(sharedSource.ios, true)
+  assert.equal(sharedSource.ios_linkage, false)
 })
 
 function enabled(checks: ReturnType<typeof selectChecks>): string[] {
