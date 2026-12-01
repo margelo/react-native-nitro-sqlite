@@ -187,3 +187,27 @@ clang++ \
   -Wl,-rpath,"$hermes_frameworks" \
   -o /tmp/queryResultsTests
 /tmp/queryResultsTests
+nitro=node_modules/react-native-nitro-modules
+clang++ \
+  -std=c++20 \
+  -Wall \
+  -Wextra \
+  -Werror \
+  -Ipackages/react-native-nitro-sqlite/cpp \
+  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
+  -I"$nitro/cpp/core/include" \
+  -I"$nitro/apple/core/include" \
+  -Inode_modules/react-native/ReactCommon/jsi \
+  -I"$NITRO_SQLITE_HERMES_DIR/include" \
+  packages/react-native-nitro-sqlite/cpp/NativeQueryResult.cpp \
+  packages/react-native-nitro-sqlite/cpp/SQLiteQueryResults.cpp \
+  packages/react-native-nitro-sqlite/cpp/SQLiteJSON.cpp \
+  packages/react-native-nitro-sqlite/tests/cpp/nativeQueryResult.test.cpp \
+  "$nitro/cpp/core/src/ArrayBuffer.cpp" \
+  node_modules/react-native/ReactCommon/jsi/jsi/jsi.cpp \
+  /tmp/sqlite3.o \
+  -F"$hermes_frameworks" \
+  -framework hermesvm \
+  -Wl,-rpath,"$hermes_frameworks" \
+  -o /tmp/nativeQueryResultTests
+/tmp/nativeQueryResultTests
