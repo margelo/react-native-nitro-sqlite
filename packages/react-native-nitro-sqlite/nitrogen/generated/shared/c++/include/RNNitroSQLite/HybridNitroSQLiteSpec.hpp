@@ -11,7 +11,7 @@
 #include <NitroModules/HybridClass.hpp>
 #include <string>
 #include <optional>
-#include <RNNitroSQLite/NativeQueryResult.hpp>
+#include "RNNitroSQLite/NativeQueryResult.hpp"
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/Null.hpp>
 #include <variant>
@@ -73,8 +73,8 @@ namespace margelo::nitro::rnnitrosqlite {
       virtual void drop(const std::string& dbName, const std::optional<std::string>& location, const std::optional<std::string>& connectionId) = 0;
       virtual void attach(const std::string& mainDbName, const std::string& dbNameToAttach, const std::string& alias, const std::optional<std::string>& location) = 0;
       virtual void detach(const std::string& mainDbName, const std::string& alias) = 0;
-      virtual NativeQueryResult execute(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<bool>& requireTransaction) = 0;
-      virtual Promise<NativeQueryResult> executeAsync(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<Callback<void(margelo::nitro::rnnitrosqlite::SQLiteQueryResults /* rows */)>>& onRows, const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction) = 0;
+      virtual margelo::nitro::rnnitrosqlite::NativeQueryResult execute(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<bool>& requireTransaction) = 0;
+      virtual Promise<margelo::nitro::rnnitrosqlite::NativeQueryResult> executeAsync(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<Callback<void(margelo::nitro::rnnitrosqlite::SQLiteQueryResults /* rows */)>>& onRows, const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction) = 0;
       virtual void setRowBatchHandler(const Callback<void(double /* rowBatchId */, margelo::nitro::rnnitrosqlite::SQLiteQueryResults /* rows */)>& handler) = 0;
       virtual void setChangeHandler(const std::string& dbName, const std::optional<Callback<void(const std::vector<DatabaseChange>& /* changes */)>>& handler) = 0;
       virtual NativeRawQueryResult executeRaw(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<bool>& requireTransaction) = 0;
