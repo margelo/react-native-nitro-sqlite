@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
-test('the hosted conversion job runs for drafts and fails without its Hermes SDK', () => {
+test('the hosted conversion job runs with the native checks and fails without its Hermes SDK', () => {
   const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')
   assert.match(
     workflow,
@@ -16,7 +16,10 @@ test('the hosted conversion job runs for drafts and fails without its Hermes SDK
   )
   const job = workflow.split('\n  hermes:\n')[1]?.split(/\n  [\w-]+:/)[0]
   assert.ok(job)
-  assert.match(job, /if: needs\.checks\.outputs\.cpp_tests == 'true'/)
+  assert.match(
+    job,
+    /if: needs\.checks\.outputs\.native == 'true' && needs\.checks\.outputs\.cpp_tests == 'true'/,
+  )
   assert.match(job, /run: node scripts\/setup-hermes-host\.mjs/)
   assert.doesNotMatch(job, /pull_request\.draft|continue-on-error/)
   const command = job.match(

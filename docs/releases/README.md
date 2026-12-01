@@ -1,6 +1,8 @@
 # Releasing NitroSQLite
 
-Every push to `main` keeps a Release Please PR open with the next version and changelog. Conventional commits since the last release choose the version. `fix` and `perf` commits make a patch release, `feat` commits make a minor release, and breaking changes (`!` or a `BREAKING CHANGE:` footer) make a major release. The workflow also commits the regenerated workspace and CocoaPods lockfiles to that PR. Merging the PR creates the draft release and tag, then runs the release checks and publishes as described below.
+Every push to `main` keeps a Release Please PR open with the next version and changelog. Conventional commits since the last release choose the version. `fix` and `perf` commits make a patch release, `feat` commits make a minor release, and breaking changes (`!` or a `BREAKING CHANGE:` footer) make a major release. The workflow also commits the regenerated workspace and CocoaPods lockfiles to that PR. The release PR runs only the Linux checks, like every other PR.
+
+Merging the PR starts the release checks: the Linux checks plus every native configuration, on the merge commit. That covers all iOS configurations, including the oldest supported Xcode, macOS, and every Android minSdk variant. Only after they pass does Release Please create the `vX.Y.Z` tag and the draft release at that commit. The workflow then publishes as described below.
 
 To choose the version yourself, release a maintenance branch, or release without waiting for a merge, start the workflow manually:
 
@@ -10,7 +12,7 @@ Set **version** to `patch`, `minor`, `major`, `prerelease`, or an exact version 
 
 The workflow creates or updates a Release Please PR against that branch, regenerates the workspace and CocoaPods lockfiles, and commits the generated files through GitHub's signed commit API. It waits for the usual PR checks and merges when GitHub permits the merge. Required reviews and branch protection still apply. No manually prepared version commit or separate publishing trigger is needed.
 
-After merging, Release Please creates a draft release and its tag at the merge commit. The workflow validates and builds both packages, checks both npm trusted publishers, and publishes with provenance. It attaches the Android example APK before publishing the GitHub announcement.
+After merging, the workflow runs the release checks on the merge commit. When they pass, Release Please creates a draft release and its tag at that commit. The workflow validates and builds both packages, checks both npm trusted publishers, and publishes with provenance. It attaches the Android example APK before publishing the GitHub announcement.
 
 ## Announcements and changelog
 
@@ -36,7 +38,18 @@ During migration, the existing `RELEASE_IT_GITHUB_TOKEN` secret is accepted as a
 
 ## Recovering a failed release
 
-Use GitHub's **Re-run failed jobs** to continue the same release after fixing a transient failure or completing required reviews. If a tag and draft already exist, start the Release workflow on the same branch with **release_tag** set to `vX.Y.Z`. This skips the version bump and release PR.
+Use GitHub's **Re-run failed jobs** to continue the same release after fixing a transient failure or completing required reviews. When a release check failed, re-running its failed jobs continues with the tag, publication, APK, and announcement once they pass.
+
+If a tag and draft already exist, start the Release workflow on the same branch with **release_tag** set to `vX.Y.Z`. This skips the version bump and release PR. It runs the release checks again on the tag before publishing.
+
+Until the merged release PR is tagged, it keeps its `autorelease: pending` label. Every later push to `main` runs the release checks on its merge commit again and tags it once they pass.
+
+When a release check fails because of a real bug:
+
+1. Remove the `autorelease: pending` label from the merged release PR, so later pushes stop retrying it. No tag, draft, or npm version exists for this version yet.
+2. Revert the release commit on `main` in a PR titled `chore: revert release X.Y.Z`. This restores the previous version in the manifests, package files, and changelog. Release Please finds the previous release by that version, so without the revert its next changelog would not start at the previous release.
+3. Fix the bug in a normal PR.
+4. Merge the next release PR. Release Please proposes `X.Y.Z` again, or a higher version if newer commits require it, and the release checks run on its merge commit.
 
 Publication retries skip a package only when the existing npm version records the same Git commit. The workflow refuses a version published from another commit. npm hides a new version for several minutes while it processes it, so the workflow waits up to 20 minutes for every published version to appear. A retry during that time still succeeds when the hidden version comes from the same commit. An APK failure leaves the GitHub release as a draft; retrying attaches the APK and publishes the assembled notes without another version bump.
 

@@ -1,6 +1,6 @@
 {
   "name": "react-native-nitro-sqlite-kysely",
-  "version": "10.4.0",
+  "version": "10.5.0",
   "description": "Kysely SQLite dialect for React Native using Nitro SQLite.",
   "source": "./src/index.ts",
   "react-native": "./src/index.ts",
@@ -34,6 +34,6 @@
   },
   "devDependencies": {
     "kysely": "0.29.9",
-    "react-native-nitro-sqlite": "10.4.0"
+    "react-native-nitro-sqlite": "10.5.0"
   }
 }

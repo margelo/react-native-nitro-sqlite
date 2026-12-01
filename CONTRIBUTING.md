@@ -107,6 +107,14 @@ When you're sending a pull request:
 - Follow the pull request template when opening a pull request.
 - For pull requests that change the API or implementation, discuss with maintainers first by opening an issue.
 
+### Continuous integration
+
+Pull request checks run on Linux: linting, type checks, unit and C++ tests, documentation, and Expo prebuilds. They don't build the iOS, Android, or macOS apps.
+
+A pull request that changes native code gets the `native-ci` label automatically. Maintainers can also add it by hand, for example for a native dependency update. After a labelled pull request merges, `main` runs the native integration tests for the platforms it changed. If they fail, the workflow comments on the pull request with a link to the failed run.
+
+All native configurations also run every Monday night and before every release.
+
 ### CodeRabbit reviews
 
 CodeRabbit gives ready pull requests a first review, including PRs in a stack.

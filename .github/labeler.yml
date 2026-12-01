@@ -1,0 +1,32 @@
+# Merged PRs with this label run native checks on main for the platforms they touched. See ci.yml.
+# Native-only inputs from the android, ios and macos routes in ci-paths.json.
+native-ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'packages/*/cpp/**'
+          - 'packages/*/android/**'
+          - 'packages/*/ios/**'
+          - 'packages/*/*.podspec'
+          - 'packages/*/Package.swift'
+          - 'packages/*/nitrogen/generated/**'
+          - 'packages/*/nitro.json'
+          - 'packages/*/react-native.config.js'
+          - 'example/android/**'
+          - 'example/ios/**'
+          - 'example/macos/**'
+          - 'example/Gemfile*'
+          - 'example/react-native.config.js'
+          # The in-app integration tests only run in the native jobs.
+          - 'example/src/tests/**'
+          - 'example/tests/**'
+          - 'example/rn-harness.config.mjs'
+          - 'patches/react-native-nitro-modules*'
+          - 'patches/@react-native-harness*'
+          - 'scripts/android-sqlite-flags/**'
+          - 'scripts/ci-pod-lockfiles.rb'
+          - 'scripts/setup-hermes-host.mjs'
+          - 'scripts/sqlite-package-config.test.ts'
+          - 'scripts/test-cpp-hermes.sh'
+          - '.github/workflows/test-harness-android.yml'
+          - '.github/workflows/test-harness-ios.yml'
+          - '.github/workflows/test-macos.yml'

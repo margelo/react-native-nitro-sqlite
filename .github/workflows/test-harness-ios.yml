@@ -3,6 +3,9 @@ name: Build and test iOS
 on:
   workflow_call:
     inputs:
+      ref:
+        type: string
+        default: ''
       full:
         type: boolean
         default: false
@@ -24,6 +27,8 @@ jobs:
       IOS_SIMULATOR_OS: '27.0'
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/download-artifact@v8
         with:
           name: ci-lockfiles

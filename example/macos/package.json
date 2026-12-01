@@ -28,7 +28,7 @@
     "reflect-metadata": "^0.2.2",
     "typeorm": "1.1.2",
     "util": "^0.12.5",
-    "react-native-nitro-sqlite-typeorm": "10.4.0"
+    "react-native-nitro-sqlite-typeorm": "10.5.0"
   },
   "devDependencies": {
     "@babel/plugin-transform-class-static-block": "^7.28.3",

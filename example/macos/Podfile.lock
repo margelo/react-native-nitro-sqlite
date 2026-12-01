@@ -2311,7 +2311,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - RNNitroSQLite (10.4.0):
+  - RNNitroSQLite (10.5.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2340,7 +2340,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - RNNitroSqliteVec (10.4.0):
+  - RNNitroSqliteVec (10.5.0):
     - RNNitroSQLite
   - SocketRocket (0.7.1)
   - Yoga (0.0.0)
@@ -2658,8 +2658,8 @@ SPEC CHECKSUMS:
   ReactCodegen: 4dff081e9dbb8acd8b15a8acc9374b4ac1a9869d
   ReactCommon: bc273d1cfc32a36ea662e81293e0961de8c21c77
   RNCClipboard: 4b58c780f63676367640f23c8e114e9bd0cf86ac
-  RNNitroSQLite: 8811b06fb5947453df754f8d1c5c3b55d94de0b1
-  RNNitroSqliteVec: 2becd25133c87e7d981d7618520b8ac0e1ad138a
+  RNNitroSQLite: 78ef480c1f6b1552789998f5ca92c3bb1495df71
+  RNNitroSqliteVec: ed1c55104b7922ae9a838020b4c966e5ed78011e
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
   Yoga: a88f30ac6f89fded00f9840e7d043315e5ab4fe0
 

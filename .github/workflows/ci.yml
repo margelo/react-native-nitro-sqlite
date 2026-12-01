@@ -24,7 +24,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: *ci_paths
   schedule:
-    - cron: '17 5 * * 1'
+    # Monday night in Central Europe, when the macOS runners are least contested.
+    - cron: '17 1 * * 1'
   workflow_dispatch:
     inputs:
       pull_request:
@@ -40,20 +41,31 @@ on:
       full:
         type: boolean
         default: false
+      # The Release workflow tests the exact commit it will tag and publish.
+      ref:
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.full || github.event_name == 'schedule' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+  # Each push to main gets its own group, so a later push cannot cancel the native checks of a merged PR.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.sha) || github.ref }}-${{ inputs.full || github.event_name == 'schedule' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
     name: Fast checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Finds the merged PR of a push and its native-ci label.
+      pull-requests: read
     outputs:
+      native: ${{ steps.native.outputs.native }}
+      pull_request: ${{ steps.native.outputs.pull_request }}
       cpp_tests: ${{ steps.select.outputs.cpp_tests }}
       expo_plugin: ${{ steps.select.outputs.expo_plugin }}
       android: ${{ steps.select.outputs.android }}
@@ -64,6 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
@@ -74,9 +87,16 @@ jobs:
         env:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           CI_FULL: ${{ inputs.full || github.event_name == 'schedule' }}
+      - name: Select native checks
+        id: native
+        run: node scripts/ci-native.ts
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_FULL: ${{ inputs.full || github.event_name == 'schedule' }}
+          GH_TOKEN: ${{ github.token }}
       - name: Test CI routing
         run: |
-          node --test scripts/ci.test.ts scripts/ci-hermes.test.mjs scripts/cancel-closed-pr-runs.test.cjs
+          node --test scripts/ci.test.ts scripts/ci-native.test.ts scripts/ci-hermes.test.mjs scripts/cancel-closed-pr-runs.test.cjs
           ruby scripts/ci-pod-lockfiles.test.rb
       - uses: oven-sh/setup-bun@v2
         if: steps.select.outputs.dependencies == 'true'
@@ -170,11 +190,14 @@ jobs:
   hermes:
     name: Hermes conversion tests
     needs: checks
-    if: needs.checks.outputs.cpp_tests == 'true'
+    # The pinned Hermes host SDK is only published for macOS, so this runs with the native checks.
+    if: needs.checks.outputs.native == 'true' && needs.checks.outputs.cpp_tests == 'true'
     runs-on: macos-26
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -201,6 +224,8 @@ jobs:
         sdk: [55, 56, 57, 58]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -224,23 +249,24 @@ jobs:
   android:
     name: Android
     needs: checks
-    # Pushes to main skip native checks, but a push-triggered release calls this workflow with full set and needs them.
-    if: >-
-      (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
-      needs.checks.outputs.android == 'true'
+    if: needs.checks.outputs.native == 'true' && needs.checks.outputs.android == 'true'
     uses: ./.github/workflows/test-harness-android.yml
     with:
+      ref: ${{ inputs.ref }}
       full: ${{ inputs.full || github.event_name == 'schedule' }}
       configuration: ${{ needs.checks.outputs.android_configuration == 'true' }}
 
   swiftpm:
     name: SQLite Swift package configuration
     needs: checks
-    if: needs.checks.outputs.ios == 'true'
+    # Evaluates Package.swift with the Xcode 27 toolchain that builds the iOS app.
+    if: needs.checks.outputs.native == 'true' && needs.checks.outputs.ios == 'true'
     runs-on: xcode-27
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -254,10 +280,10 @@ jobs:
     name: iOS
     needs: checks
     if: >-
-      (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
-      needs.checks.outputs.ios == 'true'
+      needs.checks.outputs.native == 'true' && needs.checks.outputs.ios == 'true'
     uses: ./.github/workflows/test-harness-ios.yml
     with:
+      ref: ${{ inputs.ref }}
       full: ${{ inputs.full || github.event_name == 'schedule' }}
 
   macos:
@@ -266,8 +292,29 @@ jobs:
     # Paused until Nitro V1 supports React Native macOS. Remove `false &&` to resume it.
     if: >-
       false &&
-      (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
+      needs.checks.outputs.native == 'true' &&
       (needs.checks.outputs.macos == 'true' || needs.checks.outputs.macos_pods == 'true')
     uses: ./.github/workflows/test-macos.yml
     with:
+      ref: ${{ inputs.ref }}
       lockfile: ${{ needs.checks.outputs.macos_pods == 'true' }}
+
+  report:
+    name: Report native failures to the merged PR
+    needs: [checks, hermes, android, swiftpm, ios, macos]
+    if: >-
+      always() && needs.checks.outputs.pull_request != '' &&
+      (needs.hermes.result == 'failure' || needs.android.result == 'failure' || needs.swiftpm.result == 'failure' ||
+      needs.ios.result == 'failure' || needs.macos.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment on the merged PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ needs.checks.outputs.pull_request }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh pr comment "$PULL_REQUEST" --repo "$GITHUB_REPOSITORY" --body "Native CI broke on \`main\` after this PR merged: $RUN_URL"

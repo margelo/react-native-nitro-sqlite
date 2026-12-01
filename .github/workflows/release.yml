@@ -41,7 +41,8 @@ jobs:
       pull-requests: write
       issues: write
     outputs:
-      tag: ${{ steps.release.outputs.tag }}
+      release: ${{ steps.release.outputs.release }}
+      sha: ${{ steps.release.outputs.sha }}
       branch: ${{ steps.release.outputs.branch }}
     env:
       GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.RELEASE_IT_GITHUB_TOKEN }}
@@ -64,24 +65,14 @@ jobs:
         with:
           bun-version: 1.3.1
       - run: bun install --frozen-lockfile
-      - name: Create a merged release, or create or refresh the release PR
+      - name: Find a merged release, and create or refresh the release PR
         id: release
         run: node scripts/release-on-push.ts
 
-  preflight:
-    name: Release compatibility checks
-    needs: release-please
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.tag != '') }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/ci.yml
-    with:
-      full: true
-
   prepare:
     name: Prepare release PR and lockfiles
-    needs: [preflight, release-please]
-    if: ${{ always() && inputs.release_tag == '' && ((github.event_name == 'workflow_dispatch' && needs.preflight.result == 'success') || needs.release-please.outputs.branch != '') }}
+    needs: release-please
+    if: ${{ always() && inputs.release_tag == '' && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.branch != '') }}
     runs-on: macos-26
     timeout-minutes: 40
     permissions:
@@ -159,7 +150,7 @@ jobs:
           RELEASE_ANNOUNCEMENT: ${{ inputs.announcement }}
 
   merge:
-    name: Wait for checks, merge and tag release
+    name: Wait for PR checks and merge release
     needs: prepare
     # Pushes leave the release PR open for a maintainer to merge.
     if: ${{ always() && github.event_name == 'workflow_dispatch' && needs.prepare.result == 'success' }}
@@ -171,6 +162,7 @@ jobs:
       issues: write
     outputs:
       tag: ${{ steps.release.outputs.tag }}
+      sha: ${{ steps.release.outputs.sha }}
     env:
       GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.RELEASE_IT_GITHUB_TOKEN }}
       RELEASE_PR: ${{ needs.prepare.outputs.pr }}
@@ -188,14 +180,62 @@ jobs:
         with:
           bun-version: 1.3.1
       - run: bun install --frozen-lockfile
-      - name: Merge when GitHub permits, then create a tagged draft
+      - name: Merge when GitHub permits
         id: release
         run: node scripts/merge-release.ts
 
+  preflight:
+    name: Release compatibility checks
+    needs: [release-please, merge]
+    # Every native configuration runs on the exact commit that gets tagged and published.
+    if: ${{ always() && (needs.release-please.outputs.release != '' || needs.merge.result == 'success' || inputs.release_tag != '') }}
+    permissions:
+      contents: read
+      # CI's push-only failure report requests it. It never runs here, because release runs are full.
+      pull-requests: write
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true
+      ref: ${{ needs.merge.outputs.sha || needs.release-please.outputs.sha || inputs.release_tag }}
+
+  tag:
+    name: Tag the tested commit and create a draft release
+    needs: [preflight, release-please, merge]
+    # Re-running failed check jobs continues from here, because the tag does not exist yet.
+    if: ${{ always() && needs.preflight.result == 'success' && inputs.release_tag == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.RELEASE_IT_GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ needs.merge.outputs.tag || needs.release-please.outputs.release }}
+      RELEASE_SHA: ${{ needs.merge.outputs.sha || needs.release-please.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.1
+      - run: bun install --frozen-lockfile
+      - name: Create the tag and draft release with Release Please
+        id: tag
+        run: node scripts/tag-release.ts
+
   publish:
     name: Publish both packages from the release tag
-    needs: [preflight, merge, release-please]
-    if: ${{ always() && needs.preflight.result == 'success' && (needs.merge.result == 'success' || needs.release-please.outputs.tag != '' || inputs.release_tag != '') }}
+    needs: [preflight, tag]
+    if: ${{ always() && needs.preflight.result == 'success' && (needs.tag.result == 'success' || inputs.release_tag != '') }}
     runs-on: ubuntu-24.04
     # Builds and checks take about ten minutes, and npm can hide new versions for up to 20.
     timeout-minutes: 45
@@ -208,7 +248,7 @@ jobs:
       prerelease: ${{ steps.validate.outputs.prerelease }}
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ needs.merge.outputs.tag || needs.release-please.outputs.tag || inputs.release_tag }}
+      RELEASE_TAG: ${{ needs.tag.outputs.tag || inputs.release_tag }}
       NPM_CONFIG_PROVENANCE: "true"
     steps:
       - name: Validate tag input
