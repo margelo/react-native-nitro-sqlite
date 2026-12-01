@@ -19,8 +19,6 @@ import {
 } from '../errors'
 import { HybridNitroSQLite } from '../nitro'
 import { executeRaw, executeRawAsync } from '../operations/execute'
-import { init as androidInit } from '../OnLoad.android'
-import { init as iosInit } from '../OnLoad'
 
 describe('entrypoints', () => {
   it('shares the error class and category constants with the errors entry point', () => {
@@ -35,18 +33,22 @@ describe('entrypoints', () => {
     expect(NitroSQLite.open).not.toBe(HybridNitroSQLite.open)
     expect(NitroSQLite.executeRaw).toBe(executeRaw)
     expect(NitroSQLite.executeRawAsync).toBe(executeRawAsync)
-    expect(iosInit()).toBeUndefined()
   })
 
-  it('initializes the Android native loader', () => {
-    androidInit()
+  it('uses the initialized database root on Android', () => {
+    const create = jest.mocked(NitroModules.createHybridObject)
+    create.mockClear()
+    const root = { ...HybridNitroSQLite, databaseDirectory: '/files' }
+    create.mockReturnValueOnce(root)
+    jest.isolateModules(() => jest.requireActual('../nitro.android'))
+    expect(create.mock.calls).toEqual([['NitroSQLite']])
+  })
 
-    expect(NitroModules.createHybridObject).toHaveBeenCalledWith(
-      'NitroSQLiteOnLoad',
-    )
-    const onLoad = jest
-      .mocked(NitroModules.createHybridObject)
-      .mock.results.find((result) => 'init' in result.value)?.value
-    expect(onLoad?.init).toHaveBeenCalledTimes(1)
+  it('initializes the database directory on older Android binaries', () => {
+    const create = jest.mocked(NitroModules.createHybridObject)
+    create.mockClear()
+    jest.isolateModules(() => jest.requireActual('../nitro.android'))
+    expect(create.mock.calls).toEqual([['NitroSQLite'], ['NitroSQLiteOnLoad']])
+    expect(create.mock.results[1]?.value.init).toHaveBeenCalledTimes(1)
   })
 })

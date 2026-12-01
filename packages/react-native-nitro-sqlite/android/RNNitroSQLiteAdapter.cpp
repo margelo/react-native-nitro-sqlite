@@ -1,45 +1,40 @@
 #include "HybridNitroSQLite.hpp"
 #include "RNNitroSQLiteOnLoad.hpp"
-#include <cstdlib>
 #include <fbjni/fbjni.h>
-#include <jni.h>
-#include <jsi/jsi.h>
 #include <mutex>
-#include <typeinfo>
 
-using namespace margelo::nitro::rnnitrosqlite;
+namespace {
+facebook::jni::alias_ref<facebook::jni::JClass> getSQLiteDirectoriesClass() {
+  static const auto directories = facebook::jni::findClassStatic("com/margelo/rnnitrosqlite/SQLiteDirectories");
+  return directories;
+}
+} // namespace
 
-JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
-  return margelo::nitro::rnnitrosqlite::initialize(vm);
+namespace margelo::nitro::rnnitrosqlite {
+
+HybridNitroSQLite::HybridNitroSQLite() : HybridObject(TAG) {
+  // SQLite caches SQLITE_TMPDIR on first use. Multiple roots and JS reloads share it.
+  static std::once_flag configureDirectories;
+  std::call_once(configureDirectories, [] {
+    facebook::jni::ThreadScope threadScope;
+    auto directories = getSQLiteDirectoriesClass();
+    auto configure = directories->getStaticMethod<jstring()>("configure");
+    docPath = configure(directories)->toStdString();
+  });
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_margelo_rnnitrosqlite_DocPathSetter_setDocPathInJNI(JNIEnv* env, jclass clazz, jstring doc_path,
-                                                                                               jstring cache_path) {
-  const char* docPath = env->GetStringUTFChars(doc_path, nullptr);
-  if (docPath == nullptr) {
-    return;
-  }
+void HybridNitroSQLite::loadHybridMethods() {
+  HybridNitroSQLiteSpec::loadHybridMethods();
+  registerHybrids(
+      this, [](Prototype& prototype) { prototype.registerHybridGetter("databaseDirectory", &HybridNitroSQLite::getDatabaseDirectory); });
+}
 
-  const char* cachePath = env->GetStringUTFChars(cache_path, nullptr);
-  if (cachePath == nullptr) {
-    env->ReleaseStringUTFChars(doc_path, docPath);
-    return;
-  }
+} // namespace margelo::nitro::rnnitrosqlite
 
-  // SQLite caches this environment value during VFS initialization. Do not replace it on JS reload.
-  static std::once_flag tempDirectoryOnce;
-  static bool tempDirectoryConfigured = false;
-  std::call_once(tempDirectoryOnce, [&] { tempDirectoryConfigured = setenv("SQLITE_TMPDIR", cachePath, 1) == 0; });
-
-  if (tempDirectoryConfigured) {
-    HybridNitroSQLite::docPath = std::string(docPath);
-  } else {
-    jclass exception = env->FindClass("java/lang/IllegalStateException");
-    if (exception != nullptr) {
-      env->ThrowNew(exception, "Could not configure SQLite temporary directory");
-    }
-  }
-
-  env->ReleaseStringUTFChars(cache_path, cachePath);
-  env->ReleaseStringUTFChars(doc_path, docPath);
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
+  return facebook::jni::initialize(vm, [] {
+    // Resolve the app class with the library's class loader before any native thread creates a root.
+    getSQLiteDirectoriesClass();
+    margelo::nitro::rnnitrosqlite::registerAllNatives();
+  });
 }

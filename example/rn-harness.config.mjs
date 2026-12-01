@@ -6,6 +6,7 @@ import {
   applePlatform,
   appleSimulator,
 } from '@react-native-harness/platform-apple'
+import { suiteBundleWarmup } from './tests/harness-warmup.mjs'
 
 /** @type {import('@react-native-harness/config').Config} */
 const config = {
@@ -39,8 +40,50 @@ const config = {
   defaultRunner: 'android',
   bridgeTimeout: 300000,
 
+  plugins: [
+    ...(process.env.CI === 'true' ? [suiteBundleWarmup] : []),
+    ...(process.env.CI === 'true' && process.env.RN_HARNESS_DIAGNOSTICS === '1'
+      ? [
+          {
+            name: 'ci-progress',
+            hooks: {
+              metro: {
+                bundleStarted: logProgress,
+                bundleFinished: logProgress,
+                bundleFailed: logProgress,
+              },
+              collection: { started: logProgress, finished: logProgress },
+              test: { started: logProgress, finished: logProgress },
+              runtime: { disconnected: logProgress },
+            },
+          },
+        ]
+      : []),
+  ],
+
   resetEnvironmentBetweenTestFiles: true,
   unstable__skipAlreadyIncludedModules: false,
 }
 
 export default config
+
+function logProgress({
+  logger,
+  timestamp,
+  meta,
+  file,
+  name,
+  duration,
+  status,
+}) {
+  logger.info(
+    JSON.stringify({
+      timestamp,
+      event: meta.hook,
+      file,
+      name,
+      duration,
+      status,
+    }),
+  )
+}

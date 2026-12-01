@@ -7,6 +7,7 @@ import {
   registerUnitTests,
   registerTypeORMUnitTests,
   registerSqliteVecUnitTests,
+  registerDrizzleUnitTests,
 } from '@tests/unit'
 
 export function UnitTestScreen() {
@@ -26,6 +27,7 @@ export function UnitTestScreen() {
       registerUnitTests,
       registerTypeORMUnitTests,
       registerSqliteVecUnitTests,
+      registerDrizzleUnitTests,
     )
       .then(() => {
         if (mounted) setFinished(true)
