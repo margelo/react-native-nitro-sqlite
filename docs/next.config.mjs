@@ -8,6 +8,14 @@ const config = {
   turbopack: { root: process.cwd() },
   async redirects() {
     return [
+      ...['/docs/integrations', '/markdown/docs/integrations'].flatMap((base) => [
+        { source: base, destination: `${base}/orms`, permanent: true },
+        {
+          source: `${base}/:library(drizzle|typeorm|mikro-orm|kysely)`,
+          destination: `${base}/orms/:library`,
+          permanent: true,
+        },
+      ]),
       {
         source: '/docs/configuration/common',
         destination: '/docs/configuration',

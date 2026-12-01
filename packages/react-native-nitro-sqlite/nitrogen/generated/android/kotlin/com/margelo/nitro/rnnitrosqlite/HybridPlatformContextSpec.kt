@@ -79,24 +79,21 @@ abstract class HybridPlatformContextSpec: HybridObject() {
     @DoNotStrip
     @Keep
     private fun getDatabaseDirectory_cxx(): String {
-      val __result = HybridPlatformContext.databaseDirectory
-      return __result
+      return HybridPlatformContext.databaseDirectory
     }
 
     @JvmStatic
     @DoNotStrip
     @Keep
     private fun getTemporaryDirectory_cxx(): String? {
-      val __result = HybridPlatformContext.temporaryDirectory
-      return __result
+      return HybridPlatformContext.temporaryDirectory
     }
 
     @JvmStatic
     @DoNotStrip
     @Keep
     private fun getLegacyDatabaseDirectory_cxx(): String? {
-      val __result = HybridPlatformContext.legacyDatabaseDirectory
-      return __result
+      return HybridPlatformContext.legacyDatabaseDirectory
     }
   }
 }

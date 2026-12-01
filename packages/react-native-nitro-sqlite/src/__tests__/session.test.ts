@@ -5,7 +5,7 @@ import { closeDatabaseQueue, isDatabaseOpen } from '../DatabaseQueue'
 import { open } from '../operations/session'
 import { execute } from '../operations/execute'
 
-import { deferred, nativeResult } from './testUtils'
+import { deferred, nativeRawResult, nativeResult } from './testUtils'
 
 const dbName = 'session-test'
 const options = { name: dbName, location: 'data' }
@@ -81,7 +81,8 @@ describe('open', () => {
       dbName,
       'SELECT 2',
       undefined,
-      expect.any(Function),
+      undefined,
+      expect.any(Number),
     )
 
     db.close()
@@ -89,16 +90,54 @@ describe('open', () => {
     expect(isDatabaseOpen(dbName)).toBe(false)
   })
 
+  it('routes raw queries through the connection queue', async () => {
+    const db = open(options)
+    const raw = nativeRawResult(['id', 'id'], [[1, 7]])
+    jest.mocked(HybridNitroSQLite.executeRaw).mockReturnValue(raw)
+    jest.mocked(HybridNitroSQLite.executeRawAsync).mockResolvedValue(raw)
+
+    expect(db.executeRaw('SELECT 1', [1])).toBe(raw)
+    await expect(db.executeRawAsync('SELECT 2')).resolves.toBe(raw)
+    expect(HybridNitroSQLite.executeRaw).toHaveBeenCalledWith(
+      dbName,
+      'SELECT 1',
+      [1],
+    )
+    expect(HybridNitroSQLite.executeRawAsync).toHaveBeenCalledWith(
+      dbName,
+      'SELECT 2',
+      undefined,
+    )
+
+    const pending = db.executeRawAsync('SELECT 3')
+    expect(() => db.executeRaw('SELECT 4')).toThrow(
+      'busy with another operation',
+    )
+    await pending
+
+    jest.mocked(HybridNitroSQLite.executeRaw).mockImplementationOnce(() => {
+      throw new Error('raw failed')
+    })
+    expect(() => db.executeRaw('SELECT 5')).toThrow('raw failed')
+    jest
+      .mocked(HybridNitroSQLite.executeRawAsync)
+      .mockRejectedValueOnce('async raw failed')
+    await expect(db.executeRawAsync('SELECT 6')).rejects.toMatchObject({
+      name: 'SQLiteError',
+      message: 'async raw failed',
+    })
+    db.close()
+  })
+
   it('delegates transactions through the connection', async () => {
     const db = open(options)
     await expect(
       db.transaction(async (tx) => tx.execute('SELECT 1').rows.length),
     ).resolves.toBe(0)
-    expect(HybridNitroSQLite.executeAsync).toHaveBeenCalledWith(
+    expect(HybridNitroSQLite.execute).toHaveBeenCalledWith(
       dbName,
       'BEGIN TRANSACTION',
       undefined,
-      expect.any(Function),
     )
     expect(HybridNitroSQLite.execute).toHaveBeenCalledWith(
       dbName,
@@ -256,12 +295,19 @@ describe('open', () => {
     jest
       .mocked(HybridNitroSQLite.loadFileAsync)
       .mockRejectedValueOnce('load failed')
+      .mockImplementationOnce(() => {
+        throw new Error('path conversion failed')
+      })
       .mockResolvedValueOnce({ commands: 1 })
 
     expect(() => db.attach('other', 'alias')).toThrow('attach failed')
     await expect(db.loadFileAsync('/tmp/missing.sql')).rejects.toMatchObject({
-      name: 'NitroSQLiteError',
+      name: 'SQLiteError',
       message: 'load failed',
+    })
+    await expect(db.loadFileAsync('/tmp/bad.sql')).rejects.toMatchObject({
+      name: 'SQLiteError',
+      message: 'path conversion failed',
     })
     await expect(db.loadFileAsync('/tmp/valid.sql')).resolves.toEqual({
       commands: 1,
@@ -331,13 +377,15 @@ describe('open', () => {
       'transaction-2',
       'SELECT 3',
       undefined,
-      expect.any(Function),
+      undefined,
+      expect.any(Number),
     )
     expect(HybridNitroSQLite.executeAsync).not.toHaveBeenCalledWith(
       'transaction-1',
       'SELECT 2',
       undefined,
-      expect.any(Function),
+      undefined,
+      expect.any(Number),
     )
 
     gate.resolve()
@@ -428,9 +476,15 @@ describe('open', () => {
           stale.executeBatchAsync([{ query: 'SELECT 1' }]),
         ).rejects.toThrow('not open')
         await expect(stale.transaction(callback)).rejects.toThrow('not open')
+        let loading: Promise<unknown> | undefined
+        expect(() => {
+          loading = stale.loadFileAsync('/tmp/statements.sql')
+        }).not.toThrow()
+        await expect(loading).rejects.toThrow('not open')
         expect(callback).not.toHaveBeenCalled()
         expect(HybridNitroSQLite.executeAsync).not.toHaveBeenCalled()
         expect(HybridNitroSQLite.executeBatchAsync).not.toHaveBeenCalled()
+        expect(HybridNitroSQLite.loadFileAsync).not.toHaveBeenCalled()
       } finally {
         current?.close()
       }

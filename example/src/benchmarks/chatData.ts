@@ -1,6 +1,6 @@
 import type {
   BatchQueryCommand,
-  Connection,
+  NitroSQLiteConnection,
   SQLiteQueryParams,
 } from 'react-native-nitro-sqlite'
 import { createAppDatabase, disposeBenchmarkDatabase } from './database'
@@ -106,7 +106,9 @@ export type SyncPayload = {
   }[]
 }
 
-export async function createChatDatabase(name: string): Promise<Connection> {
+export async function createChatDatabase(
+  name: string,
+): Promise<NitroSQLiteConnection> {
   const db = createAppDatabase(name, CHAT_SCHEMA)
   try {
     await db.executeBatchAsync([

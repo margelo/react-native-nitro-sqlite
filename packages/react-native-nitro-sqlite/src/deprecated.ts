@@ -26,3 +26,8 @@ export type {
   /** @deprecated Use {@linkcode TypeOrmConnection}. */
   TypeOrmConnection as TypeOrmNitroSQLiteConnection,
 } from './typeORM'
+
+/** @deprecated Use {@link NativeRawQueryResult}. */
+export type { NativeRawQueryResult as NitroSQLiteRawQueryResult } from './specs/NativeQueryResult'
+/** @deprecated Use {@link NativeRawQueryRows}. */
+export type { NativeRawQueryRows as NitroSQLiteRawQueryRows } from './specs/NativeQueryResult'

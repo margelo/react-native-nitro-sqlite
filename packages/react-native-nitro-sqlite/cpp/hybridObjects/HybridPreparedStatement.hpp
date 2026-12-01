@@ -15,8 +15,12 @@ public:
 
   /** Execute with new bindings on the calling thread. */
   NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params) override;
-  /** Execute with new bindings on a background thread. */
+  /** Execute with new bindings on the connection's worker, in call order. */
   Promise<NativeQueryResult> executeAsync(const std::optional<SQLiteQueryParams>& params) override;
+  /** Execute with new bindings on the calling thread, returning rows as arrays of column values. */
+  NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryParams>& params) override;
+  /** Execute with new bindings on the connection's worker, returning rows as arrays of column values. */
+  Promise<NativeRawQueryResult> executeRawAsync(const std::optional<SQLiteQueryParams>& params) override;
   /** Release the native statement. */
   void finalize() override;
   /** Check whether the native statement has been released. */

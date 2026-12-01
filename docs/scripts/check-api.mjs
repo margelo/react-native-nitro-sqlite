@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
 const api = JSON.parse(
   readFileSync(
@@ -23,6 +23,16 @@ const deprecatedExports = [
 ]
 
 const requiredExports = {
+  'react-native-nitro-sqlite-typeorm': [
+    'typeORMDriver',
+    'TypeOrmNitroSQLiteConnection',
+  ],
+  'react-native-nitro-sqlite/plugin': [
+    'default',
+    'NitroSQLitePluginOptions',
+    'NitroSQLiteIOSOptions',
+    'SQLiteFlags',
+  ],
   'react-native-nitro-sqlite': [
     'open',
     'NitroSQLite',
@@ -37,6 +47,9 @@ const requiredExports = {
     'NativePreparedStatement',
     'NativeQueryResult',
     'NativeQueryRows',
+    'NativeRawQueryResult',
+    'NitroSQLiteRawQueryResult',
+    'NitroSQLiteRawQueryRows',
     'QueryResultRows',
     'QueryColumnMetadata',
     'TypeOrmConnection',
@@ -59,6 +72,27 @@ const requiredExports = {
     'isVecAvailable',
     'createVectorTable',
     'knnSearch',
+  ],
+  'react-native-nitro-sqlite-kysely': [
+    'createNitroSQLiteDialect',
+    'NitroSQLiteDialectOptions',
+    'openNitroSQLiteExecutor',
+  ],
+  'react-native-nitro-sqlite-mikro-orm': [
+    'NitroSQLiteDriver',
+    'NitroSQLiteDriverOptions',
+  ],
+  'react-native-nitro-sqlite-drizzle': [
+    'drizzle',
+    'migrate',
+    'useMigrations',
+    'MigrationConfig',
+    'MigrationState',
+    'NitroSQLiteDatabase',
+    'NitroSQLiteSessionOptions',
+    'NitroSQLiteSession',
+    'NitroSQLiteTransaction',
+    'NitroSQLitePreparedQuery',
   ],
 }
 
@@ -84,6 +118,8 @@ const requiredMembers = {
       'transaction',
       'execute',
       'executeAsync',
+      'executeRaw',
+      'executeRawAsync',
       'executeBatch',
       'executeBatchAsync',
     ],
@@ -205,6 +241,15 @@ for (const page of pages) {
     ? `/api/${page.slice(0, -'/index.mdx'.length)}`.replace(/\/$/, '')
     : `/api/${page.slice(0, -4)}`
   for (const [, href] of content.matchAll(/\]\(([^)\s]+)\)/g)) {
+    const sourcePath = href.match(
+      /^https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^/]+\/(packages\/[^#]+)#L\d+$/,
+    )?.[1]
+    if (sourcePath?.startsWith('packages/react-native-nitro-sqlite-typeorm/')) {
+      assert.ok(
+        existsSync(new URL(`../../${sourcePath}`, import.meta.url)),
+        `Missing source file in ${page}: ${href}`,
+      )
+    }
     const link = new URL(href, `https://docs.example${route}`)
     if (link.origin !== 'https://docs.example') continue
     if (link.pathname !== '/api' && !link.pathname.startsWith('/api/')) continue

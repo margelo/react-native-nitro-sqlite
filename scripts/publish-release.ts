@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { git, validateReleaseVersions } from './release-plan.ts'
@@ -10,10 +10,11 @@ import {
   verifyPublication,
 } from './release-registry.ts'
 
-/** Build and validate both packages before publishing either package from the selected tag.
- * Checks internal versions, lockfiles, source cleanliness, existing publications and both trusted publishers.
+/** Build and validate all packages before publishing any package from the selected tag.
+ * Checks internal versions, lockfiles, source cleanliness, existing publications and trusted publishers.
  * Retries skip packages whose registry metadata records the same release commit.
- * @param version Exact stable version already committed and tagged by Release Please.
+ * A version npm still processes from an earlier attempt counts as published once verification confirms its commit.
+ * @param version Exact version already committed and tagged by Release Please.
  * @throws Before publication on failed validation, or after publication if registry verification fails.
  */
 export async function publishRelease(version: string): Promise<void> {
@@ -26,11 +27,8 @@ export async function publishRelease(version: string): Promise<void> {
     const cwd = `packages/${name}`
     execFileSync('bun', ['run', 'typecheck'], { cwd, stdio: 'inherit' })
     execFileSync('bun', ['run', 'lint'], { cwd, stdio: 'inherit' })
+    execFileSync('bun', ['run', 'prepublishOnly'], { cwd, stdio: 'inherit' })
   }
-  execFileSync('bun', ['run', 'build'], {
-    cwd: 'packages/react-native-nitro-sqlite',
-    stdio: 'inherit',
-  })
   if (git('status', '--porcelain', '--untracked-files=no'))
     throw new Error(
       'Package checks changed tracked files. Fix and commit them before publishing.',
@@ -40,7 +38,7 @@ export async function publishRelease(version: string): Promise<void> {
   const tag = await distributionTag(version)
   for (const name of pending) {
     // npm's CLI exchanges GitHub OIDC credentials and records provenance without a publishing token.
-    execFileSync(
+    const result = spawnSync(
       'npm',
       [
         'publish',
@@ -50,11 +48,24 @@ export async function publishRelease(version: string): Promise<void> {
         '--tag',
         tag,
         '--workspaces=false',
+        // Every package's prepublishOnly hook ran before the first registry write.
+        '--ignore-scripts',
       ],
-      { cwd: `packages/${name}`, stdio: 'inherit' },
+      {
+        cwd: `packages/${name}`,
+        stdio: ['inherit', 'inherit', 'pipe'],
+        encoding: 'utf8',
+      },
     )
-    await verifyPublication(name, version, commit)
+    const stderr = result.stderr ?? ''
+    process.stderr.write(stderr)
+    // npm hides a new version for several minutes and rejects a second publish of it until then.
+    const stagedByEarlierAttempt = /previously staged version/.test(stderr)
+    if (result.status !== 0 && !stagedByEarlierAttempt)
+      throw new Error(`${name}: npm publish failed.`, { cause: result.error })
   }
+  // Verify after publishing every package, so npm's processing delays overlap.
+  for (const name of pending) await verifyPublication(name, version, commit)
 }
 
 if (

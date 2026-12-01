@@ -97,6 +97,11 @@ export const readCases: BenchmarkCase[] = [
     label: '1k indexed lookups · async',
     setup: () => setupPointReads('async'),
   },
+  {
+    id: 'read-narrow-raw',
+    label: '10k narrow rows · raw arrays read + access',
+    setup: setupNarrowRawRead,
+  },
 ]
 
 export function resetLargeDbSchema(db: Connection): void {
@@ -196,6 +201,40 @@ async function setupNarrowRead(
         assertBenchmark(
           checksum === narrowChecksum(),
           'Wrong narrow read checksum',
+        )
+      },
+      dispose: () => disposeBenchmarkDatabase(db),
+    }
+  } catch (error) {
+    disposeBenchmarkDatabase(db)
+    throw error
+  }
+}
+
+async function setupNarrowRawRead(): Promise<BenchmarkFixture> {
+  const db = createBenchmarkDatabase('benchmark_narrow_raw', NARROW_SCHEMA)
+  try {
+    await seedNarrowRows(db)
+    let count = 0
+    let checksum = 0
+
+    return {
+      database: db,
+      run: () => {
+        const rows = db.executeRaw('SELECT * FROM Bench').rows as [
+          number,
+          string,
+          number,
+        ][]
+        count = rows.length
+        checksum = 0
+        for (const row of rows) checksum += row[0] + row[2] + row[1].length
+      },
+      verify: () => {
+        assertBenchmark(count === NARROW_ROWS, 'Wrong raw read row count')
+        assertBenchmark(
+          checksum === narrowChecksum(),
+          'Wrong raw read checksum',
         )
       },
       dispose: () => disposeBenchmarkDatabase(db),

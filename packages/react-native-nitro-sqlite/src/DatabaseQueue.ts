@@ -1,7 +1,7 @@
 import SQLiteError from './SQLiteError'
 
 export interface QueuedOperation {
-  kind: 'statement' | 'exclusive'
+  kind: 'statement' | 'exclusive' | 'notification'
   /**
    * Starts the operation
    */
@@ -13,6 +13,7 @@ export type DatabaseQueue = {
   inProgress: boolean
   activeStatements: number
   draining: boolean
+  isNotifying: boolean
 }
 
 /** Identity of a managed connection's operation queue. Application code should
@@ -34,6 +35,7 @@ export function openDatabaseQueue(dbName: DatabaseQueueKey) {
     inProgress: false,
     activeStatements: 0,
     draining: false,
+    isNotifying: false,
   })
 }
 
@@ -81,31 +83,58 @@ export function queueStatementAsync<Result>(
   return enqueueOperation(dbName, 'statement', callback)
 }
 
+/** Deliver a change batch in queue order once earlier work has finished.
+ * A synchronous read by a listener runs in the notification's queue slot.
+ */
+export function queueNotification(queue: DatabaseQueue, notify: () => void) {
+  queue.queue.push({ kind: 'notification', start: notify })
+  startNextOperations(queue)
+}
+
 function enqueueOperation<Result>(
   dbName: DatabaseQueueKey,
-  kind: QueuedOperation['kind'],
+  kind: 'statement' | 'exclusive',
   callback: () => Promise<Result>,
 ): Promise<Result> {
-  const databaseQueue = getDatabaseQueue(dbName)
+  let databaseQueue: DatabaseQueue
+  try {
+    databaseQueue = getDatabaseQueue(dbName)
+  } catch (error) {
+    return Promise.reject(error)
+  }
+
+  // Nothing is waiting and no transaction or synchronous call holds the queue.
+  const canStartStatementNow =
+    kind === 'statement' &&
+    !databaseQueue.isNotifying &&
+    databaseQueue.queue.length === 0 &&
+    (!databaseQueue.inProgress || databaseQueue.activeStatements > 0)
+  if (canStartStatementNow) return startStatement(databaseQueue, callback)
 
   return new Promise<Result>((resolve, reject) => {
-    async function start() {
+    const finish = () => finishOperation(databaseQueue, kind)
+
+    // Chains the operation directly instead of awaiting it in an async function,
+    // which saves a promise and several microtask turns per queued query.
+    const start = () => {
+      let operation: Promise<Result>
       try {
-        const result = await callback()
-        resolve(result)
+        operation = Promise.resolve(callback())
       } catch (error) {
         reject(error)
-      } finally {
-        if (kind === 'statement') {
-          databaseQueue.activeStatements--
-          if (databaseQueue.activeStatements === 0) {
-            databaseQueue.inProgress = false
-          }
-        } else {
-          databaseQueue.inProgress = false
-        }
-        startNextOperations(databaseQueue)
+        finish()
+        return
       }
+      operation.then(
+        (result) => {
+          resolve(result)
+          finish()
+        },
+        (error: unknown) => {
+          reject(error)
+          finish()
+        },
+      )
     }
 
     const operation: QueuedOperation = {
@@ -118,6 +147,49 @@ function enqueueOperation<Result>(
   })
 }
 
+/** Starts a statement right away and chains the queue update onto its promise,
+ * without the queued path's extra promise, entry object and closures.
+ */
+function startStatement<Result>(
+  databaseQueue: DatabaseQueue,
+  callback: () => Promise<Result>,
+): Promise<Result> {
+  databaseQueue.inProgress = true
+  databaseQueue.activeStatements++
+  let operation: Promise<Result>
+  try {
+    operation = Promise.resolve(callback())
+  } catch (error) {
+    finishOperation(databaseQueue, 'statement')
+    return Promise.reject(error)
+  }
+  return operation.then(
+    (result) => {
+      finishOperation(databaseQueue, 'statement')
+      return result
+    },
+    (error: unknown) => {
+      finishOperation(databaseQueue, 'statement')
+      throw error
+    },
+  )
+}
+
+function finishOperation(
+  databaseQueue: DatabaseQueue,
+  kind: 'statement' | 'exclusive',
+) {
+  if (kind === 'statement') {
+    databaseQueue.activeStatements--
+    if (databaseQueue.activeStatements === 0) {
+      databaseQueue.inProgress = false
+    }
+  } else {
+    databaseQueue.inProgress = false
+  }
+  startNextOperations(databaseQueue)
+}
+
 function startNextOperations(queue: DatabaseQueue) {
   if (queue.draining || (queue.inProgress && queue.activeStatements === 0)) {
     return
@@ -126,11 +198,11 @@ function startNextOperations(queue: DatabaseQueue) {
   queue.draining = true
   try {
     while (queue.queue.length > 0) {
-      const exclusiveIndex = queue.queue.findIndex(
-        (operation) => operation.kind === 'exclusive',
+      const barrierIndex = queue.queue.findIndex(
+        (operation) => operation.kind !== 'statement',
       )
       const statementCount =
-        exclusiveIndex === -1 ? queue.queue.length : exclusiveIndex
+        barrierIndex === -1 ? queue.queue.length : barrierIndex
 
       if (statementCount > 0) {
         const statements = queue.queue.splice(0, statementCount)
@@ -142,9 +214,20 @@ function startNextOperations(queue: DatabaseQueue) {
 
       if (queue.activeStatements > 0) return
 
+      const operation = queue.queue.shift()!
+      if (operation.kind === 'notification') {
+        queue.isNotifying = true
+        try {
+          operation.start()
+        } finally {
+          queue.isNotifying = false
+        }
+        continue
+      }
+
       queue.inProgress = true
-      queue.queue.shift()!.start()
-      return
+      operation.start()
+      if (queue.inProgress) return
     }
   } finally {
     queue.draining = false
@@ -154,11 +237,16 @@ function startNextOperations(queue: DatabaseQueue) {
 export function startOperationSync<Result>(
   dbName: DatabaseQueueKey,
   callback: () => Result,
+  { requiresEmptyQueue = false }: { requiresEmptyQueue?: boolean } = {},
 ): Result {
   const databaseQueue = getDatabaseQueue(dbName)
 
-  // Database is busy - cannot execute synchronously
-  if (databaseQueue.inProgress || databaseQueue.queue.length > 0) {
+  const canUseNotificationSlot =
+    databaseQueue.isNotifying && !requiresEmptyQueue
+  if (
+    databaseQueue.inProgress ||
+    (databaseQueue.queue.length > 0 && !canUseNotificationSlot)
+  ) {
     throw new SQLiteError(
       `Cannot run synchronous operation on database. Database ${String(dbName)} is busy with another operation.`,
     )

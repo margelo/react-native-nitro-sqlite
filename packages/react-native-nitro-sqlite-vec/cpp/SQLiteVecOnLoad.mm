@@ -8,7 +8,9 @@
 @implementation NitroSQLiteVecOnLoad
 
 + (void)load {
+#ifndef NITRO_SQLITE_DISABLE_VEC
   margelo::rnnitrosqlitevec::registerVectorExtensions();
+#endif
 }
 
 @end

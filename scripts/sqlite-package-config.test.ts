@@ -19,6 +19,7 @@ const environmentNames = [
   'NITRO_SQLITE_THREADSAFE',
   'NITRO_SQLITE_PERFORMANCE_MODE',
   'NITRO_SQLITE_USE_PHONE_VERSION',
+  'NITRO_SQLITE_VEC',
 ]
 const optimizationDefines = [
   'SQLITE_DQS=0',
@@ -177,6 +178,85 @@ test('system SQLite excludes the bundled amalgamation and links libsqlite3', () 
   )
 })
 
+test('Expo flags apply to the SwiftPM build of bundled SQLite', () => {
+  const target = sqliteTarget(
+    {},
+    {},
+    {
+      'nitroSqlite.flags':
+        'SQLITE_ENABLE_FTS5=1 SQLITE_ENABLE_MATH_FUNCTIONS=1',
+      'nitroSqlite.vec': 'true',
+    },
+  )
+  for (const tool of ['c', 'cxx']) {
+    const flags = target.settings
+      .filter((setting) => setting.tool === tool)
+      .map((setting) => setting.kind.define?._0)
+    assert.ok(flags.includes('SQLITE_ENABLE_FTS5=1'))
+    assert.ok(flags.includes('SQLITE_ENABLE_MATH_FUNCTIONS=1'))
+  }
+})
+
+test('Expo and package.json definitions must agree', () => {
+  const app = { nitroSQLite: { iosSqliteFlags: '-DSQLITE_ENABLE_FTS5' } }
+  const flag = 'nitroSqlite.flags'
+  const target = sqliteTarget(app, {}, { [flag]: 'SQLITE_ENABLE_FTS5=1' })
+  assert.deepEqual(
+    defines(target).filter((name) => name.startsWith('SQLITE_ENABLE_FTS5')),
+    ['SQLITE_ENABLE_FTS5'],
+  )
+  const conflict = dumpPackage(app, {}, { [flag]: 'SQLITE_ENABLE_FTS5=0' })
+  assert.notEqual(conflict.status, 0)
+  assert.match(
+    conflict.stderr,
+    /conflicts with iosSqliteFlags for SQLITE_ENABLE_FTS5/,
+  )
+})
+
+test('Expo config selects system SQLite in both Swift packages', () => {
+  const properties = {
+    'nitroSqlite.useSystemSqlite': 'true',
+    'nitroSqlite.vec': 'true',
+  }
+  const target = sqliteTarget({}, {}, properties)
+  assert.ok(target.exclude.includes('cpp/sqlite/sqlite3.c'))
+  assert.ok(defines(target).includes('NITRO_SQLITE_USE_PHONE_VERSION=1'))
+
+  const result = dumpPackage({}, {}, properties, 'RNNitroSqliteVec')
+  assert.equal(result.status, 0, result.stderr)
+  const manifest = JSON.parse(result.stdout) as { targets: Target[] }
+  const vectorTarget = manifest.targets.find(
+    ({ name }) => name === 'RNNitroSqliteVec',
+  )
+  assert.ok(vectorTarget)
+  assert.ok(defines(vectorTarget).includes('NITRO_SQLITE_USE_PHONE_VERSION=1'))
+  assert.ok(!defines(vectorTarget).includes('NITRO_SQLITE_DISABLE_VEC=1'))
+})
+
+test('Expo flags cannot change system SQLite or override a reserved definition', () => {
+  for (const [properties, message] of [
+    [
+      {
+        'nitroSqlite.useSystemSqlite': 'true',
+        'nitroSqlite.flags': 'SQLITE_ENABLE_FTS5=1',
+      },
+      "cannot configure Apple's system SQLite",
+    ],
+    [
+      { 'nitroSqlite.flags': 'SQLITE_THREADSAFE=0' },
+      'SQLITE_THREADSAFE is reserved',
+    ],
+    [
+      { 'nitroSqlite.flags': 'SQLITE_OMIT_MUTEX=1' },
+      'SQLITE_OMIT_MUTEX is reserved',
+    ],
+  ] as const) {
+    const result = dumpPackage({}, {}, properties)
+    assert.notEqual(result.status, 0)
+    assert.ok(result.stderr.includes(message), result.stderr)
+  }
+})
+
 function definesFor(
   appPackage: object,
   environment: Environment = {},
@@ -190,8 +270,12 @@ function defines(target: Target): string[] {
     .map((setting) => String(setting.kind.define?._0))
 }
 
-function sqliteTarget(appPackage: object, environment: Environment): Target {
-  const result = dumpPackage(appPackage, environment)
+function sqliteTarget(
+  appPackage: object,
+  environment: Environment,
+  properties?: object,
+): Target {
+  const result = dumpPackage(appPackage, environment, properties)
   assert.equal(result.status, 0, result.stderr)
   const manifest = JSON.parse(result.stdout) as { targets: Target[] }
   const target = manifest.targets.find(
@@ -218,23 +302,48 @@ function assertRejected(
  * Evaluates Package.swift where React Native links it, `<app>/ios/build/generated/autolinking/libs/RNNitroSQLite`.
  * Each call uses a new directory, because SwiftPM caches evaluated manifests by path and contents.
  */
-function dumpPackage(appPackage: object, environment: Environment) {
+function dumpPackage(
+  appPackage: object,
+  environment: Environment,
+  properties?: object,
+  packageName = 'RNNitroSQLite',
+) {
   const app = mkdtempSync(join(tmpdir(), 'nitro-sqlite-app-'))
   try {
-    const linkedPackage = join(
-      app,
-      'ios/build/generated/autolinking/libs/RNNitroSQLite',
+    const linkedPackage = join(app, 'ios/build/generated/autolinking/libs')
+    const linkedCore = join(linkedPackage, 'RNNitroSQLite')
+    const linkedVec = join(linkedPackage, 'RNNitroSqliteVec')
+    const coreHeaders = join(linkedCore, 'cpp/sqlite')
+    mkdirSync(coreHeaders, { recursive: true })
+    mkdirSync(join(linkedCore, 'plugin/src'), { recursive: true })
+    copyFileSync(
+      join(packageDirectory, 'plugin/src/reserved-flags.json'),
+      join(linkedCore, 'plugin/src/reserved-flags.json'),
     )
-    mkdirSync(linkedPackage, { recursive: true })
+    mkdirSync(linkedVec, { recursive: true })
     writeFileSync(join(app, 'package.json'), JSON.stringify(appPackage))
+    if (properties) {
+      writeFileSync(
+        join(app, 'ios/Podfile.properties.json'),
+        JSON.stringify(properties),
+      )
+    }
+    copyFileSync(
+      join(sqliteDirectory, 'sqlite3.h'),
+      join(coreHeaders, 'sqlite3.h'),
+    )
     copyFileSync(
       join(packageDirectory, 'Package.swift'),
-      join(linkedPackage, 'Package.swift'),
+      join(linkedCore, 'Package.swift'),
+    )
+    copyFileSync(
+      join(packageDirectory, '../react-native-nitro-sqlite-vec/Package.swift'),
+      join(linkedVec, 'Package.swift'),
     )
     const env = { ...process.env }
     for (const name of environmentNames) delete env[name]
     return spawnSync('swift', ['package', 'dump-package'], {
-      cwd: linkedPackage,
+      cwd: join(linkedPackage, packageName),
       env: { ...env, ...environment },
       encoding: 'utf8',
     })

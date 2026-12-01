@@ -15,6 +15,8 @@ Update your type imports using the table below. The old names remain available a
 | `NitroSQLiteQueryColumnMetadata` | `QueryColumnMetadata`     |
 | `NitroSQLiteQueryResult`         | `NativeQueryResult`       |
 | `NitroSQLiteQueryRows`           | `NativeQueryRows`         |
+| `NitroSQLiteRawQueryResult`      | `NativeRawQueryResult`    |
+| `NitroSQLiteRawQueryRows`        | `NativeRawQueryRows`      |
 | `NitroSQLitePreparedStatement`   | `NativePreparedStatement` |
 | `NitroSQLiteNative`              | `NativeSQLite`            |
 | `NitroSQLiteError`               | `SQLiteError`             |
@@ -44,7 +46,7 @@ try {
 }
 ```
 
-`SQLiteError` and `NitroSQLiteError` refer to the same constructor, and both exception-category exports refer to the same object. The error's `name` remains `NitroSQLiteError`.
+`SQLiteError` and `NitroSQLiteError` refer to the same constructor, and both exception-category exports refer to the same object. The error's `name` is `SQLiteError`.
 
 If your native code includes helper headers, replace their `NitroSQLite` filename prefix with `SQLite`, for example `NitroSQLiteOperations.hpp` becomes `SQLiteOperations.hpp`. The package name, `NitroSQLite` entry point, and native module names stay the same.
 

@@ -269,9 +269,13 @@ function addMissingSourceLinks(page, contents) {
 
 function getSourceUrl(page, fileName, line) {
   const packageName = page.url.split('/')[0]
-  const sourcePath = fileName.startsWith('src/') ? fileName : `src/${fileName}`
+  const sourcePath = fileName.startsWith('packages/')
+    ? fileName
+    : fileName.startsWith('react-native-nitro-sqlite')
+      ? `packages/${fileName}`
+      : `packages/${packageName}/${fileName.startsWith('src/') ? fileName : `src/${fileName}`}`
 
-  return `https://github.com/margelo/react-native-nitro-sqlite/blob/${gitRevision}/packages/${packageName}/${sourcePath}#L${line}`
+  return `https://github.com/margelo/react-native-nitro-sqlite/blob/${gitRevision}/${sourcePath}#L${line}`
 }
 
 function getNativeImplementationLink(source) {

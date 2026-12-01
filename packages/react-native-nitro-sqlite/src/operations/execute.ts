@@ -1,7 +1,12 @@
 import { HybridNitroSQLite } from '../nitro'
 import type { QueryResult, QueryResultRow, SQLiteQueryParams } from '../types'
 import SQLiteError from '../SQLiteError'
-import type { NativeQueryResult } from '../specs/NativeQueryResult'
+import { callNativeAsync, rejectWithSQLiteError } from '../nativePromise'
+import type {
+  NativeQueryResult,
+  NativeQueryRows,
+  NativeRawQueryResult,
+} from '../specs/NativeQueryResult'
 import {
   isDatabaseOpen,
   queueStatementAsync,
@@ -43,9 +48,12 @@ export function executeNative<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
 ): QueryResult<Row> {
   try {
-    const nativeResult = HybridNitroSQLite.execute(dbName, query, params)
+    const nativeResult = requireTransaction
+      ? HybridNitroSQLite.execute(dbName, query, params, true)
+      : HybridNitroSQLite.execute(dbName, query, params)
     return buildJSQueryResult<Row>(nativeResult)
   } catch (error) {
     throw SQLiteError.fromError(error)
@@ -57,9 +65,9 @@ export function executeNative<Row extends QueryResultRow = never>(
  * @param dbName Name of an open native database.
  * @param query SQL statement with optional positional placeholders.
  * @param params Values bound to the placeholders.
- * @returns A promise of the complete query result after all row batches arrive.
+ * @returns A promise of the query result with typed rows.
  */
-export async function executeAsync<Row extends QueryResultRow = never>(
+export function executeAsync<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
@@ -71,54 +79,268 @@ export async function executeAsync<Row extends QueryResultRow = never>(
   return executeAsyncManaged(dbName, query, params)
 }
 
-export async function executeAsyncManaged<Row extends QueryResultRow = never>(
+export function executeAsyncManaged<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
   queueKey: DatabaseQueueKey = dbName,
 ): Promise<QueryResult<Row>> {
   return queueStatementAsync(queueKey, () =>
-    executeAsyncNative(dbName, query, params),
+    executeAsyncNative<Row>(dbName, query, params),
   )
 }
 
-export async function executeAsyncNative<Row extends QueryResultRow = never>(
+export function executeAsyncNative<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
 ): Promise<QueryResult<Row>> {
-  try {
-    // Large results arrive in batches, so rows are converted while SQLite reads the rest.
-    let leadingRows: Row[] | undefined
-    let receivedBatchCount = 0
-    let onBatchReceived: (() => void) | undefined
-    const nativeResult = await HybridNitroSQLite.executeAsync(
+  // Not `async`: every extra promise layer is a measurable part of a short query's cost.
+  // Large results arrive in batches, so rows are converted while SQLite reads the rest.
+  if (!hasRowBatchHandler) {
+    return executeAsyncWithRowCallback<Row>(
       dbName,
       query,
       params,
-      (rows) => {
-        if (leadingRows === undefined) {
-          leadingRows = rows as Row[]
-        } else {
-          Array.prototype.push.apply(leadingRows, rows as Row[])
-        }
-        receivedBatchCount++
-        onBatchReceived?.()
-      },
+      requireTransaction,
     )
-    // Native computation can finish before its queued JavaScript callbacks run.
-    const expectedBatchCount = nativeResult.rowBatchCount ?? 0
-    if (receivedBatchCount < expectedBatchCount) {
-      await new Promise<void>((resolve) => {
-        onBatchReceived = () => {
-          if (receivedBatchCount >= expectedBatchCount) resolve()
+  }
+  const rowBatchId = nextRowBatchId()
+  const batches: PendingRowBatches = {}
+  pendingRowBatches.set(rowBatchId, batches)
+  let nativeResult: Promise<NativeQueryResult>
+  try {
+    nativeResult = requireTransaction
+      ? HybridNitroSQLite.executeAsync(
+          dbName,
+          query,
+          params,
+          undefined,
+          rowBatchId,
+          true,
+        )
+      : HybridNitroSQLite.executeAsync(
+          dbName,
+          query,
+          params,
+          undefined,
+          rowBatchId,
+        )
+  } catch (error) {
+    pendingRowBatches.delete(rowBatchId)
+    return Promise.reject(SQLiteError.fromError(error))
+  }
+  return nativeResult.then(
+    (result) => buildResultAfterRowBatches<Row>(result, rowBatchId, batches),
+    (error: unknown) => {
+      pendingRowBatches.delete(rowBatchId)
+      return rejectWithSQLiteError(error)
+    },
+  )
+}
+
+type PendingRowBatches = {
+  rows?: QueryResultRow[]
+  waiter?: {
+    batchedRowCount: number
+    resume: (rows: QueryResultRow[]) => void
+  }
+}
+
+// Only active queries can receive batches. A native callback already posted to JS can outlive its query.
+const pendingRowBatches = new Map<number, PendingRowBatches>()
+// Older native builds have no handler and get a callback per query instead.
+const hasRowBatchHandler =
+  typeof HybridNitroSQLite.setRowBatchHandler === 'function'
+let lastRowBatchId = 0
+
+function nextRowBatchId(): number {
+  if (lastRowBatchId === 0) {
+    HybridNitroSQLite.setRowBatchHandler((rowBatchId, rows) => {
+      const batches = pendingRowBatches.get(rowBatchId)
+      if (batches === undefined) return
+      batches.rows = appendRows(batches.rows, rows)
+      if (
+        batches.waiter &&
+        batches.rows.length >= batches.waiter.batchedRowCount
+      ) {
+        pendingRowBatches.delete(rowBatchId)
+        batches.waiter.resume(batches.rows)
+      }
+    })
+  }
+  lastRowBatchId++
+  return lastRowBatchId
+}
+
+// Nitro returns an already resolved promise when the query finishes before JavaScript receives its
+// promise, so the result can arrive before row batches that are still queued for the JS thread.
+function buildResultAfterRowBatches<Row extends QueryResultRow>(
+  result: NativeQueryResult,
+  rowBatchId: number,
+  batches: PendingRowBatches,
+): QueryResult<Row> | Promise<QueryResult<Row>> {
+  const batchedRowCount = result.batchedRowCount ?? 0
+  const receivedRowCount = batches.rows?.length ?? 0
+  if (receivedRowCount >= batchedRowCount) {
+    pendingRowBatches.delete(rowBatchId)
+    return buildJSQueryResult<Row>(result, batches.rows as Row[] | undefined)
+  }
+
+  return new Promise((resolve, reject) => {
+    batches.waiter = {
+      batchedRowCount,
+      resume: (rows) => {
+        try {
+          resolve(buildJSQueryResult<Row>(result, rows as Row[]))
+        } catch (error) {
+          reject(error)
         }
-      })
+      },
     }
-    return buildJSQueryResult<Row>(nativeResult, leadingRows)
+  })
+}
+
+function executeAsyncWithRowCallback<Row extends QueryResultRow>(
+  dbName: string,
+  query: string,
+  params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
+): Promise<QueryResult<Row>> {
+  let leadingRows: Row[] | undefined
+  let receivedBatchCount = 0
+  let receivedRowCount = 0
+  let resume: (() => void) | undefined
+  const onRows = (rows: NativeQueryRows) => {
+    leadingRows = appendRows(leadingRows, rows as Row[])
+    receivedBatchCount++
+    receivedRowCount += rows.length
+    resume?.()
+  }
+  return callNativeAsync(() =>
+    requireTransaction
+      ? HybridNitroSQLite.executeAsync(
+          dbName,
+          query,
+          params,
+          onRows,
+          undefined,
+          true,
+        )
+      : HybridNitroSQLite.executeAsync(dbName, query, params, onRows),
+  ).then((result) => {
+    const expectedBatchCount = result.rowBatchCount ?? 0
+    const expectedRowCount = result.batchedRowCount ?? 0
+    const hasReceivedAllRows = () =>
+      receivedBatchCount >= expectedBatchCount &&
+      receivedRowCount >= expectedRowCount
+    const buildResult = () => buildJSQueryResult<Row>(result, leadingRows)
+    if (hasReceivedAllRows()) return buildResult()
+    return new Promise((resolve) => {
+      resume = () => {
+        if (hasReceivedAllRows()) resolve(buildResult())
+      }
+    })
+  })
+}
+
+function appendRows<Row>(leadingRows: Row[] | undefined, rows: Row[]): Row[] {
+  if (leadingRows === undefined) return rows
+  Array.prototype.push.apply(leadingRows, rows)
+  return leadingRows
+}
+
+/** Execute one SQL statement synchronously by database name, returning rows as arrays.
+ * Uses the default managed connection's queue when the database was opened through `open()`.
+ * Otherwise, calls the open native database directly.
+ * @param dbName Name of an open database.
+ * @param query SQL statement with optional positional placeholders.
+ * @param params Values bound to the placeholders.
+ * @returns Rows and column names in SQL column order, with affected row count and insert ID.
+ * @throws SQLiteError if the managed connection is busy or the query fails.
+ */
+export function executeRaw(
+  dbName: string,
+  query: string,
+  params?: SQLiteQueryParams,
+): NativeRawQueryResult {
+  if (!isDatabaseOpen(dbName)) {
+    return executeRawNative(dbName, query, params)
+  }
+
+  return executeRawManaged(dbName, query, params)
+}
+
+export function executeRawManaged(
+  dbName: string,
+  query: string,
+  params?: SQLiteQueryParams,
+  queueKey: DatabaseQueueKey = dbName,
+): NativeRawQueryResult {
+  return startOperationSync(queueKey, () =>
+    executeRawNative(dbName, query, params),
+  )
+}
+
+export function executeRawNative(
+  dbName: string,
+  query: string,
+  params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
+): NativeRawQueryResult {
+  try {
+    return requireTransaction
+      ? HybridNitroSQLite.executeRaw(dbName, query, params, true)
+      : HybridNitroSQLite.executeRaw(dbName, query, params)
   } catch (error) {
     throw SQLiteError.fromError(error)
   }
+}
+
+/** Execute one SQL statement asynchronously by database name, returning rows as arrays.
+ * Uses the default managed connection's queue when the database was opened through `open()`.
+ * Otherwise, calls the open native database directly.
+ * @param dbName Name of an open database.
+ * @param query SQL statement with optional positional placeholders.
+ * @param params Values bound to the placeholders.
+ * @returns A promise of rows and column names in SQL column order, with affected row count and insert ID.
+ * @throws SQLiteError as a rejected promise if the query fails.
+ */
+export function executeRawAsync(
+  dbName: string,
+  query: string,
+  params?: SQLiteQueryParams,
+): Promise<NativeRawQueryResult> {
+  if (!isDatabaseOpen(dbName)) {
+    return executeRawAsyncNative(dbName, query, params)
+  }
+
+  return executeRawAsyncManaged(dbName, query, params)
+}
+
+export function executeRawAsyncManaged(
+  dbName: string,
+  query: string,
+  params?: SQLiteQueryParams,
+  queueKey: DatabaseQueueKey = dbName,
+): Promise<NativeRawQueryResult> {
+  return queueStatementAsync(queueKey, () =>
+    executeRawAsyncNative(dbName, query, params),
+  )
+}
+
+export function executeRawAsyncNative(
+  dbName: string,
+  query: string,
+  params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
+): Promise<NativeRawQueryResult> {
+  return callNativeAsync(() =>
+    requireTransaction
+      ? HybridNitroSQLite.executeRawAsync(dbName, query, params, true)
+      : HybridNitroSQLite.executeRawAsync(dbName, query, params),
+  )
 }
 
 export function buildJSQueryResult<Row extends QueryResultRow = never>(

@@ -1,7 +1,12 @@
 import { transaction } from './operations/transaction'
 import { HybridNitroSQLite } from './nitro'
 import { open } from './operations/session'
-import { execute, executeAsync } from './operations/execute'
+import {
+  execute,
+  executeAsync,
+  executeRaw,
+  executeRawAsync,
+} from './operations/execute'
 import { prepare } from './operations/prepare'
 import { executeBatch, executeBatchAsync } from './operations/executeBatch'
 
@@ -17,6 +22,8 @@ export const NitroSQLite = {
   transaction,
   execute,
   executeAsync,
+  executeRaw,
+  executeRawAsync,
   prepare,
   executeBatch,
   executeBatchAsync,
@@ -35,6 +42,8 @@ export type { PreparedStatement as NativePreparedStatement } from './specs/Prepa
 export type {
   NativeQueryResult,
   NativeQueryRows,
+  NativeRawQueryResult,
+  NativeRawQueryRows,
   QueryColumnMetadata,
 } from './specs/NativeQueryResult'
 export type { TypeOrmConnection } from './typeORM'

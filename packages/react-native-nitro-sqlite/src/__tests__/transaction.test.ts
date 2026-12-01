@@ -4,7 +4,8 @@ import Database from 'better-sqlite3'
 import { HybridNitroSQLite } from '../nitro'
 import { closeDatabaseQueue, openDatabaseQueue } from '../DatabaseQueue'
 import { transaction } from '../operations/transaction'
-import { deferred, nativeResult } from './testUtils'
+import type { Transaction } from '../types'
+import { deferred, nativeRawResult, nativeResult } from './testUtils'
 
 const dbName = 'transaction-test'
 
@@ -16,6 +17,15 @@ beforeEach(() => {
 })
 
 afterEach(() => closeDatabaseQueue(dbName))
+
+/** Native execute mock that fails the listed statements, e.g. "rollback failed" for ROLLBACK. */
+const failOn =
+  (...queries: string[]) =>
+  (_name: string, query: string) => {
+    if (queries.includes(query))
+      throw new Error(`${query.toLowerCase()} failed`)
+    return nativeResult()
+  }
 
 describe('transaction', () => {
   it('requires an open database', async () => {
@@ -34,30 +44,86 @@ describe('transaction', () => {
     })
 
     expect(result).toBe('finished')
-    expect(HybridNitroSQLite.executeAsync).toHaveBeenNthCalledWith(
+    expect(HybridNitroSQLite.execute).toHaveBeenNthCalledWith(
       1,
       dbName,
       'BEGIN TRANSACTION',
       undefined,
-      expect.any(Function),
     )
     expect(HybridNitroSQLite.execute).toHaveBeenNthCalledWith(
-      1,
-      dbName,
-      'SELECT ?',
-      [1],
-    )
-    expect(HybridNitroSQLite.executeAsync).toHaveBeenNthCalledWith(
       2,
       dbName,
       'SELECT ?',
+      [1],
+      true,
+    )
+    expect(HybridNitroSQLite.executeAsync).toHaveBeenCalledTimes(1)
+    expect(HybridNitroSQLite.executeAsync).toHaveBeenCalledWith(
+      dbName,
+      'SELECT ?',
       [2],
-      expect.any(Function),
+      undefined,
+      expect.any(Number),
+      true,
     )
     expect(HybridNitroSQLite.execute).toHaveBeenLastCalledWith(
       dbName,
       'COMMIT',
       undefined,
+    )
+  })
+
+  it('starts the callback after transaction() returns', async () => {
+    const callback = jest.fn(async () => {})
+    const pending = transaction(dbName, callback)
+
+    expect(HybridNitroSQLite.execute).toHaveBeenCalledWith(
+      dbName,
+      'BEGIN TRANSACTION',
+      undefined,
+    )
+    expect(callback).not.toHaveBeenCalled()
+    await pending
+    expect(callback).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs raw queries inside the transaction with the same guards', async () => {
+    const raw = nativeRawResult(['value'], [[1]])
+    const pendingQuery = deferred<typeof raw>()
+    jest.mocked(HybridNitroSQLite.executeRaw).mockReturnValue(raw)
+    jest
+      .mocked(HybridNitroSQLite.executeRawAsync)
+      .mockReturnValue(pendingQuery.promise)
+
+    let handle: Transaction | undefined
+    await transaction(dbName, async (tx) => {
+      handle = tx
+      expect(tx.executeRaw('SELECT ?', [1])).toBe(raw)
+      const pending = tx.executeRawAsync('SELECT ?', [2])
+      expect(() => tx.executeRaw('SELECT sync')).toThrow(
+        'Await all tx.executeAsync',
+      )
+      pendingQuery.resolve(raw)
+      await expect(pending).resolves.toBe(raw)
+    })
+
+    expect(HybridNitroSQLite.executeRaw).toHaveBeenCalledWith(
+      dbName,
+      'SELECT ?',
+      [1],
+      true,
+    )
+    expect(HybridNitroSQLite.executeRawAsync).toHaveBeenCalledWith(
+      dbName,
+      'SELECT ?',
+      [2],
+      true,
+    )
+    expect(() => handle!.executeRaw('SELECT 1')).toThrow(
+      'finalized transaction',
+    )
+    expect(() => handle!.executeRawAsync('SELECT 1')).toThrow(
+      'finalized transaction',
     )
   })
 
@@ -107,14 +173,14 @@ describe('transaction', () => {
       queryStarted.resolve()
     })
     await queryStarted.promise
-    expect(HybridNitroSQLite.execute).not.toHaveBeenCalled()
+    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(1)
 
     pendingQuery.resolve(nativeResult())
     await expect(pendingTransaction).rejects.toThrow(
       'Await all tx.executeAsync',
     )
-    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(1)
-    expect(HybridNitroSQLite.execute).toHaveBeenCalledWith(
+    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(2)
+    expect(HybridNitroSQLite.execute).toHaveBeenLastCalledWith(
       dbName,
       'ROLLBACK',
       undefined,
@@ -161,7 +227,8 @@ describe('transaction', () => {
       dbName,
       'BEGIN EXCLUSIVE TRANSACTION',
       undefined,
-      expect.any(Function),
+      undefined,
+      expect.any(Number),
     )
     expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(1)
     expect(HybridNitroSQLite.execute).toHaveBeenCalledWith(
@@ -177,8 +244,8 @@ describe('transaction', () => {
       expect(() => tx.rollback()).toThrow('finalized transaction')
     })
 
-    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(1)
-    expect(HybridNitroSQLite.execute).toHaveBeenCalledWith(
+    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(2)
+    expect(HybridNitroSQLite.execute).toHaveBeenLastCalledWith(
       dbName,
       'ROLLBACK',
       undefined,
@@ -191,7 +258,7 @@ describe('transaction', () => {
         throw new Error('callback failed')
       }),
     ).rejects.toMatchObject({
-      name: 'NitroSQLiteError',
+      name: 'SQLiteError',
       message: 'callback failed',
     })
     expect(HybridNitroSQLite.execute).toHaveBeenCalledWith(
@@ -202,16 +269,16 @@ describe('transaction', () => {
   })
 
   it('converts a rollback failure when handling a callback error', async () => {
-    jest.mocked(HybridNitroSQLite.execute).mockImplementation(() => {
-      throw new Error('rollback failed')
-    })
+    jest
+      .mocked(HybridNitroSQLite.execute)
+      .mockImplementation(failOn('ROLLBACK'))
 
     await expect(
       transaction(dbName, async () => {
         throw new Error('callback failed')
       }),
     ).rejects.toMatchObject({
-      name: 'NitroSQLiteError',
+      name: 'SQLiteError',
       message: 'callback failed\nRollback failed: rollback failed',
       cause: expect.any(AggregateError),
     })
@@ -224,7 +291,7 @@ describe('transaction', () => {
         throw new Error('after commit')
       }),
     ).rejects.toThrow('after commit')
-    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(1)
+    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(2)
   })
 
   it('serializes transactions behind the same queue', async () => {
@@ -323,9 +390,9 @@ describe('transaction', () => {
   it.each([false, true])(
     'rejects a failed manual rollback even when caught: %s',
     async (caught) => {
-      jest.mocked(HybridNitroSQLite.execute).mockImplementation(() => {
-        throw new Error('rollback failed')
-      })
+      jest
+        .mocked(HybridNitroSQLite.execute)
+        .mockImplementation(failOn('ROLLBACK'))
       await expect(
         transaction(dbName, async (tx) => {
           if (caught) {
@@ -335,18 +402,14 @@ describe('transaction', () => {
           tx.rollback()
         }),
       ).rejects.toThrow('rollback failed')
-      expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(1)
+      expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(2)
     },
   )
 
   it('preserves commit and rollback errors in order', async () => {
     jest
       .mocked(HybridNitroSQLite.execute)
-      .mockImplementation((_name, query) => {
-        throw new Error(
-          query === 'COMMIT' ? 'commit failed' : 'rollback failed',
-        )
-      })
+      .mockImplementation(failOn('COMMIT', 'ROLLBACK'))
     await expect(transaction(dbName, async () => {})).rejects.toMatchObject({
       message: 'commit failed\nRollback failed: rollback failed',
       cause: {
@@ -361,11 +424,7 @@ describe('transaction', () => {
   it('preserves both errors when manual rollback after a failed commit also fails', async () => {
     jest
       .mocked(HybridNitroSQLite.execute)
-      .mockImplementation((_name, query) => {
-        throw new Error(
-          query === 'COMMIT' ? 'commit failed' : 'rollback failed',
-        )
-      })
+      .mockImplementation(failOn('COMMIT', 'ROLLBACK'))
     await expect(
       transaction(dbName, async (tx) => {
         expect(() => tx.commit()).toThrow('commit failed')
@@ -380,15 +439,29 @@ describe('transaction', () => {
         ],
       },
     })
-    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(2)
+    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(3)
   })
 
   it('does not roll back when BEGIN fails', async () => {
     jest
+      .mocked(HybridNitroSQLite.execute)
+      .mockImplementation(failOn('BEGIN TRANSACTION'))
+    const callback = jest.fn()
+    await expect(transaction(dbName, callback)).rejects.toThrow(
+      'begin transaction failed',
+    )
+    expect(callback).not.toHaveBeenCalled()
+    expect(HybridNitroSQLite.execute).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not roll back when BEGIN EXCLUSIVE fails', async () => {
+    jest
       .mocked(HybridNitroSQLite.executeAsync)
       .mockRejectedValue(new Error('begin failed'))
     const callback = jest.fn()
-    await expect(transaction(dbName, callback)).rejects.toThrow('begin failed')
+    await expect(transaction(dbName, callback, true)).rejects.toThrow(
+      'begin failed',
+    )
     expect(callback).not.toHaveBeenCalled()
     expect(HybridNitroSQLite.execute).not.toHaveBeenCalled()
   })

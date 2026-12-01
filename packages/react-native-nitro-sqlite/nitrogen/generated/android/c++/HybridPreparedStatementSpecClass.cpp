@@ -14,6 +14,7 @@
 #include <optional>
 #include <vector>
 #include <NitroModules/Promise.hpp>
+#include <RNNitroSQLite/NativeRawQueryResult.hpp>
 
 
 namespace margelo::nitro::rnnitrosqlite {
@@ -25,6 +26,8 @@ namespace margelo::nitro::rnnitrosqlite {
       clazz.registerHybridProperty("isFinalized", &HybridPreparedStatementSpec::getIsFinalized);
       clazz.registerHybridMethod("execute", &HybridPreparedStatementSpec::execute);
       clazz.registerHybridMethod("executeAsync", &HybridPreparedStatementSpec::executeAsync);
+      clazz.registerHybridMethod("executeRaw", &HybridPreparedStatementSpec::executeRaw);
+      clazz.registerHybridMethod("executeRawAsync", &HybridPreparedStatementSpec::executeRawAsync);
       clazz.registerHybridMethod("finalize", &HybridPreparedStatementSpec::finalize);
     });
     return hybridClass;

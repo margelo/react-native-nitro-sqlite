@@ -17,7 +17,7 @@ export default function registerQueryResultUnitTests() {
           const result = await execute(
             selectRows(
               `? AS text, ? AS payload, zeroblob(0) AS empty,
-              ? AS tiny, ? AS huge, ? AS precise, ? AS negative_zero,
+              ? AS tiny, ? AS huge, ? AS precise, ? AS small_fraction, ? AS negative_zero,
               ? AS positive_infinity, ? AS negative_infinity, ? AS missing,
               12345.0 AS whole_real, -7.0 AS negative_whole_real,
               CAST(9007199254740994 AS REAL) AS large_whole_real,
@@ -30,6 +30,7 @@ export default function registerQueryResultUnitTests() {
               Number.MIN_VALUE,
               Number.MAX_VALUE,
               1.0000000000000002,
+              -3.1656550389409077e-137,
               -0,
               Infinity,
               -Infinity,
@@ -53,6 +54,7 @@ export default function registerQueryResultUnitTests() {
             expect(row.tiny).toBe(Number.MIN_VALUE)
             expect(row.huge).toBe(Number.MAX_VALUE)
             expect(row.precise).toBe(1.0000000000000002)
+            expect(row.small_fraction).toBe(-3.1656550389409077e-137)
             expect(row.negative_zero).toBe(0)
             expect(row.positive_infinity).toBe(Infinity)
             expect(row.negative_infinity).toBe(-Infinity)
@@ -112,6 +114,19 @@ export default function registerQueryResultUnitTests() {
               maximum: Number('9223372036854775807'),
               minimum: Number('-9223372036854775808'),
             })
+          }
+        })
+
+        it('returns __proto__ as an own column property', async () => {
+          const { results } = await execute(
+            selectRows('NULL AS "__proto__"', rowCount),
+          )
+          expect(results).toHaveLength(rowCount)
+          for (const row of results) {
+            expect(Object.getPrototypeOf(row)).toBe(Object.prototype)
+            expect(
+              Object.getOwnPropertyDescriptor(row, '__proto__')?.value,
+            ).toBe(null)
           }
         })
 

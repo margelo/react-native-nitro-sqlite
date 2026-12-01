@@ -1,4 +1,4 @@
-import { open, type Connection } from 'react-native-nitro-sqlite'
+import { open, type NitroSQLiteConnection } from 'react-native-nitro-sqlite'
 import type { BenchmarkCase, BenchmarkFixture } from './runner'
 import { assertBenchmark, disposeBenchmarkDatabase } from './database'
 import {
@@ -62,7 +62,7 @@ export const chatCases: BenchmarkCase[] = [
 export function createChatCases(
   id: string,
   label: string,
-  createClient: (db: Connection) => ChatClient,
+  createClient: (db: NitroSQLiteConnection) => ChatClient,
 ): BenchmarkCase[] {
   return [
     {
@@ -78,7 +78,7 @@ export function createChatCases(
   ]
 }
 
-function sqlClient(db: Connection): ChatClient {
+function sqlClient(db: NitroSQLiteConnection): ChatClient {
   return {
     inbox: async () => (await db.executeAsync<InboxRow>(INBOX_SQL)).rows._array,
     page: async (conversationId, before) =>
@@ -106,7 +106,7 @@ function sqlClient(db: Connection): ChatClient {
 
 async function setupSync(
   name: string,
-  createClient: (db: Connection) => ChatClient,
+  createClient: (db: NitroSQLiteConnection) => ChatClient,
 ): Promise<BenchmarkFixture> {
   const db = await createChatDatabase(name)
   try {
@@ -147,7 +147,7 @@ async function setupSync(
 
 async function setupBrowse(
   name: string,
-  createClient: (db: Connection) => ChatClient,
+  createClient: (db: NitroSQLiteConnection) => ChatClient,
 ): Promise<BenchmarkFixture> {
   const db = await createChatDatabase(name)
   try {
@@ -220,7 +220,7 @@ async function browse(
 }
 
 // The statements an app runs before its first screen.
-async function loadFirstScreen(db: Connection): Promise<number> {
+async function loadFirstScreen(db: NitroSQLiteConnection): Promise<number> {
   db.execute('PRAGMA journal_mode = WAL')
   db.execute('PRAGMA synchronous = NORMAL')
   const version = db

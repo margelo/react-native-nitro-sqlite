@@ -22,6 +22,7 @@ namespace margelo::nitro {
       JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "rowsAffected"))),
       JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "insertId"))),
       JSIConverter<margelo::nitro::rnnitrosqlite::SQLiteQueryResults>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "results"))),
+      JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "batchedRowCount"))),
       JSIConverter<std::optional<std::unordered_map<std::string, margelo::nitro::rnnitrosqlite::QueryColumnMetadata>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "metadata"))),
       JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "rowBatchCount")))
     );
@@ -32,6 +33,7 @@ namespace margelo::nitro {
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "rowsAffected"), JSIConverter<double>::toJSI(runtime, arg.rowsAffected));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "insertId"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.insertId));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "results"), JSIConverter<margelo::nitro::rnnitrosqlite::SQLiteQueryResults>::toJSI(runtime, arg.results));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "batchedRowCount"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.batchedRowCount));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "metadata"), JSIConverter<std::optional<std::unordered_map<std::string, margelo::nitro::rnnitrosqlite::QueryColumnMetadata>>>::toJSI(runtime, arg.metadata));
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "rowBatchCount"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.rowBatchCount));
     return obj;
@@ -48,6 +50,7 @@ namespace margelo::nitro {
     if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "rowsAffected")))) return false;
     if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "insertId")))) return false;
     if (!JSIConverter<margelo::nitro::rnnitrosqlite::SQLiteQueryResults>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "results")))) return false;
+    if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "batchedRowCount")))) return false;
     if (!JSIConverter<std::optional<std::unordered_map<std::string, margelo::nitro::rnnitrosqlite::QueryColumnMetadata>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "metadata")))) return false;
     if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "rowBatchCount")))) return false;
     return true;
