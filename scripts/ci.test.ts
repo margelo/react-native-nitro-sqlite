@@ -33,6 +33,16 @@ test('Expo example changes select the prebuild check without rebuilding native a
   assert.equal(checks.ios, false)
 })
 
+test('release configuration changes only select release automation checks', () => {
+  for (const file of [
+    'release-please-config.json',
+    '.release-please-manifest.json',
+    'tsconfig.release.json',
+  ]) {
+    assert.deepEqual(enabled(selectChecks([file], false)), ['release'], file)
+  }
+})
+
 test('platform changes only select their platform', () => {
   assert.deepEqual(
     enabled(selectChecks(['example/android/app/build.gradle'], false)),
@@ -240,7 +250,7 @@ test('the CLI routes real Git commits', () => {
   }
 })
 
-test('the routine iOS matrix uses Xcode 27', () => {
+test('the iOS SwiftPM matrix uses Xcode 27 and builds before booting the simulator', () => {
   const workflow = readFileSync(
     join(root, '.github/workflows/test-harness-ios.yml'),
     'utf8',
@@ -248,9 +258,15 @@ test('the routine iOS matrix uses Xcode 27', () => {
   const match = workflow.match(
     /fromJSON\(inputs.full && '([^']+)' \|\| '([^']+)'\)/,
   )
-  assert.ok(match?.[2])
-  const matrix: unknown = JSON.parse(match[2])
-  assert.deepEqual(matrix, [{ xcode: '27.0' }])
+  assert.ok(match)
+  assert.deepEqual(JSON.parse(match[1]), [{ xcode: '27.0' }, { xcode: '27.1' }])
+  assert.deepEqual(JSON.parse(match[2]), [{ xcode: '27.0' }])
+  assert.match(workflow, /runs-on: xcode-27/)
+  assert.match(workflow, /-project NitroSQLiteExample\.xcodeproj/)
+  assert.match(
+    workflow,
+    /name: Generate Swift packages\b[\s\S]*name: Build App\b[\s\S]*name: Start iOS simulator\b/,
+  )
 })
 
 function enabled(checks: ReturnType<typeof selectChecks>): string[] {
