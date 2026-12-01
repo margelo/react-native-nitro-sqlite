@@ -24,7 +24,8 @@
     "access": "public"
   },
   "dependencies": {
-    "kysely-generic-sqlite": "^2.0.1"
+    "kysely-generic-sqlite": "^2.0.1",
+    "react-native-nitro-sqlite-kysely": "10.4.0"
   },
   "peerDependencies": {
     "@mikro-orm/sql": "~7.2.13",

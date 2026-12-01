@@ -40,6 +40,7 @@ test('publishing validates all packages and publishers before publishing in depe
       'npm:react-native-nitro-sqlite:publish --access public --provenance --tag latest --workspaces=false',
       'npm:react-native-nitro-sqlite-vec:publish --access public --provenance --tag latest --workspaces=false',
       'npm:react-native-nitro-sqlite-drizzle:publish --access public --provenance --tag latest --workspaces=false',
+      'npm:react-native-nitro-sqlite-kysely:publish --access public --provenance --tag latest --workspaces=false',
       'npm:react-native-nitro-sqlite-mikro-orm:publish --access public --provenance --tag latest --workspaces=false',
     ],
   )
@@ -68,10 +69,11 @@ test('retry skips a package already published from the selected commit', () => {
   const result = runPublication({ PUBLISH_TEST_CORE_EXISTS: '1' })
   assert.equal(result.status, 0, result.stderr)
   const published = result.calls.filter((line) => line.startsWith('npm:'))
-  assert.equal(published.length, 3)
+  assert.equal(published.length, 4)
   assert.match(published[0]!, /^npm:react-native-nitro-sqlite-vec:/)
   assert.match(published[1]!, /^npm:react-native-nitro-sqlite-drizzle:/)
-  assert.match(published[2]!, /^npm:react-native-nitro-sqlite-mikro-orm:/)
+  assert.match(published[2]!, /^npm:react-native-nitro-sqlite-kysely:/)
+  assert.match(published[3]!, /^npm:react-native-nitro-sqlite-mikro-orm:/)
 })
 
 test('a retry continues when npm still processes a version from the same commit', () => {
@@ -86,6 +88,7 @@ test('a retry continues when npm still processes a version from the same commit'
       'react-native-nitro-sqlite',
       'react-native-nitro-sqlite-vec',
       'react-native-nitro-sqlite-drizzle',
+      'react-native-nitro-sqlite-kysely',
       'react-native-nitro-sqlite-mikro-orm',
     ],
   )
@@ -113,6 +116,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
       'packages/react-native-nitro-sqlite',
       'packages/react-native-nitro-sqlite-vec',
       'packages/react-native-nitro-sqlite-drizzle',
+      'packages/react-native-nitro-sqlite-kysely',
       'packages/react-native-nitro-sqlite-mikro-orm',
     ]) {
       mkdirSync(join(project, path), { recursive: true })
@@ -125,6 +129,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
             'react-native-nitro-sqlite': '1.0.0',
             'react-native-nitro-sqlite-vec': '1.0.0',
             'react-native-nitro-sqlite-drizzle': '1.0.0',
+            'react-native-nitro-sqlite-kysely': '1.0.0',
             'react-native-nitro-sqlite-mikro-orm': '1.0.0',
           },
         }),
@@ -167,7 +172,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
         'globalThis.fetch = async (input) => {',
         '  const url = String(input)',
         "  if (url.startsWith('https://oidc.example.invalid')) return Response.json({ value: 'fixture-identity' })",
-        "  const name = ['react-native-nitro-sqlite-vec', 'react-native-nitro-sqlite-drizzle', 'react-native-nitro-sqlite-mikro-orm'].find((addon) => url.includes(addon)) ?? 'react-native-nitro-sqlite'",
+        "  const name = ['react-native-nitro-sqlite-vec', 'react-native-nitro-sqlite-drizzle', 'react-native-nitro-sqlite-kysely', 'react-native-nitro-sqlite-mikro-orm'].find((addon) => url.includes(addon)) ?? 'react-native-nitro-sqlite'",
         "  if (url.includes('/token/exchange/')) {",
         "    appendFileSync(process.env.PUBLISH_TEST_LOG, 'trusted:' + name + '\\n')",
         "    if (name.endsWith('-mikro-orm') && process.env.PUBLISH_TEST_FAIL_OIDC) return new Response('', { status: 403 })",

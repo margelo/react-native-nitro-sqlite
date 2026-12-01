@@ -78,8 +78,16 @@ export function validateReleaseVersions(version: string): void {
       ['version', 'devDependencies.react-native-nitro-sqlite'],
     ],
     [
-      'packages/react-native-nitro-sqlite-mikro-orm/package.json',
+      'packages/react-native-nitro-sqlite-kysely/package.json',
       ['version', 'devDependencies.react-native-nitro-sqlite'],
+    ],
+    [
+      'packages/react-native-nitro-sqlite-mikro-orm/package.json',
+      [
+        'version',
+        'devDependencies.react-native-nitro-sqlite',
+        'dependencies.react-native-nitro-sqlite-kysely',
+      ],
     ],
     [
       'example/package.json',
@@ -88,6 +96,7 @@ export function validateReleaseVersions(version: string): void {
         'dependencies.react-native-nitro-sqlite',
         'dependencies.react-native-nitro-sqlite-vec',
         'dependencies.react-native-nitro-sqlite-drizzle',
+        'dependencies.react-native-nitro-sqlite-kysely',
         'dependencies.react-native-nitro-sqlite-mikro-orm',
       ],
     ],
