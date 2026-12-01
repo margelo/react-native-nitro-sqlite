@@ -254,16 +254,14 @@ namespace {
     }
 
     const auto& columnNames = rows->columnNames();
-    std::optional<SQLiteQueryTableMetadata> metadata = std::nullopt;
-    for (int i = 0; i < static_cast<int>(columnNames.size()); i++) {
-      const std::string& columnName = columnNames[i];
-      ColumnType columnDeclaredType = mapSQLiteTypeToColumnType(sqlite3_column_decltype(statement, i));
-      auto columnMeta = QueryColumnMetadata(columnName, std::move(columnDeclaredType), i);
-
-      if (!metadata) {
-        metadata = std::make_optional<SQLiteQueryTableMetadata>();
+    std::optional<SQLiteQueryTableMetadata> metadata;
+    if (!columnNames.empty()) {
+      metadata.emplace();
+      for (int i = 0; i < static_cast<int>(columnNames.size()); i++) {
+        const auto& columnName = columnNames[i];
+        const auto columnType = mapSQLiteTypeToColumnType(sqlite3_column_decltype(statement, i));
+        metadata->try_emplace(columnName, columnName, columnType, i);
       }
-      metadata->insert({columnName, std::move(columnMeta)});
     }
 
     return NativeQueryResult(sqlite3_changes(db), static_cast<double>(sqlite3_last_insert_rowid(db)), rows->takeRows(/*isFinalBatch=*/true),
