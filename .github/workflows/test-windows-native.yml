@@ -49,6 +49,9 @@ jobs:
             "$package\cpp\NitroSQLiteDatabaseMigration.cpp" "$package\tests\cpp\databaseMigration.test.cpp" `
             sqlite3.obj /FedatabaseMigrationTests.exe
           .\databaseMigrationTests.exe
+          cl /nologo /std:c++20 /EHsc /O2 /DNDEBUG /utf-8 "/I$package\cpp" `
+            "$package\tests\cpp\statementCache.test.cpp" sqlite3.obj /FestatementCacheTests.exe
+          .\statementCacheTests.exe
           Set-Location $env:GITHUB_WORKSPACE
           node scripts/prepare-cpp-test-headers.cjs "$env:RUNNER_TEMP/headers"
           $includes = @("/I$env:RUNNER_TEMP\headers", "/I$env:RUNNER_TEMP\headers\NitroModules", "/I$env:GITHUB_WORKSPACE\node_modules\react-native\ReactCommon\jsi", "/I$package\cpp", "/I$package\cpp\sqlite", "/I$package\cpp\hybridObjects", "/I$package\nitrogen\generated\shared\c++")
