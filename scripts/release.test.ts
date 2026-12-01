@@ -136,6 +136,52 @@ test('a prerelease lane starts from an exact version and continues with prerelea
   })
 })
 
+test('TypeORM package, core dependency and example dependencies must match the release version', () => {
+  for (const [path, metadata] of [
+    [
+      'packages/react-native-nitro-sqlite-typeorm/package.json',
+      {
+        version: '0.9.0',
+        devDependencies: { 'react-native-nitro-sqlite': '1.0.0' },
+      },
+    ],
+    [
+      'packages/react-native-nitro-sqlite-typeorm/package.json',
+      {
+        version: '1.0.0',
+        devDependencies: { 'react-native-nitro-sqlite': '0.9.0' },
+      },
+    ],
+    [
+      'example/package.json',
+      {
+        version: '1.0.0',
+        dependencies: {
+          'react-native-nitro-sqlite': '1.0.0',
+          'react-native-nitro-sqlite-vec': '1.0.0',
+          'react-native-nitro-sqlite-drizzle': '1.0.0',
+          'react-native-nitro-sqlite-kysely': '1.0.0',
+          'react-native-nitro-sqlite-mikro-orm': '1.0.0',
+          'react-native-nitro-sqlite-typeorm': '0.9.0',
+        },
+      },
+    ],
+    [
+      'example/macos/package.json',
+      { dependencies: { 'react-native-nitro-sqlite-typeorm': '0.9.0' } },
+    ],
+  ] satisfies [string, object][]) {
+    fixture(() => {
+      validateReleaseVersions('1.0.0')
+      writeFileSync(path, JSON.stringify(metadata))
+      assert.throws(
+        () => validateReleaseVersions('1.0.0'),
+        /typeorm.*does not match/,
+      )
+    })
+  }
+})
+
 test('a release waits for optional native checks and fails on unsuccessful CI', () => {
   const success = { status: 'COMPLETED', conclusion: 'SUCCESS' }
   assert.equal(
@@ -432,7 +478,9 @@ function fixture(run: (directory: string) => void): void {
       'packages/react-native-nitro-sqlite-drizzle/package.json',
       'packages/react-native-nitro-sqlite-kysely/package.json',
       'packages/react-native-nitro-sqlite-mikro-orm/package.json',
+      'packages/react-native-nitro-sqlite-typeorm/package.json',
       'example/package.json',
+      'example/macos/package.json',
     ]) {
       mkdirSync(join(directory, path, '..'), { recursive: true })
       writeFileSync(
@@ -445,6 +493,7 @@ function fixture(run: (directory: string) => void): void {
             'react-native-nitro-sqlite-drizzle': '1.0.0',
             'react-native-nitro-sqlite-kysely': '1.0.0',
             'react-native-nitro-sqlite-mikro-orm': '1.0.0',
+            'react-native-nitro-sqlite-typeorm': '1.0.0',
           },
           devDependencies: { 'react-native-nitro-sqlite': '1.0.0' },
         }),

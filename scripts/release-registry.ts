@@ -11,6 +11,7 @@ export const releasePackages = [
   'react-native-nitro-sqlite-drizzle',
   'react-native-nitro-sqlite-kysely',
   'react-native-nitro-sqlite-mikro-orm',
+  'react-native-nitro-sqlite-typeorm',
 ]
 
 /** Select the channel without moving latest backwards on maintenance releases.

@@ -27,11 +27,8 @@ export async function publishRelease(version: string): Promise<void> {
     const cwd = `packages/${name}`
     execFileSync('bun', ['run', 'typecheck'], { cwd, stdio: 'inherit' })
     execFileSync('bun', ['run', 'lint'], { cwd, stdio: 'inherit' })
+    execFileSync('bun', ['run', 'prepublishOnly'], { cwd, stdio: 'inherit' })
   }
-  execFileSync('bun', ['run', 'build'], {
-    cwd: 'packages/react-native-nitro-sqlite',
-    stdio: 'inherit',
-  })
   if (git('status', '--porcelain', '--untracked-files=no'))
     throw new Error(
       'Package checks changed tracked files. Fix and commit them before publishing.',
@@ -51,6 +48,8 @@ export async function publishRelease(version: string): Promise<void> {
         '--tag',
         tag,
         '--workspaces=false',
+        // Every package's prepublishOnly hook ran before the first registry write.
+        '--ignore-scripts',
       ],
       {
         cwd: `packages/${name}`,
