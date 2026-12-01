@@ -1,7 +1,5 @@
-import { execFileSync } from 'node:child_process'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { Application, Converter } from 'typedoc'
 import {
@@ -11,19 +9,23 @@ import {
   MemberRouter,
 } from 'typedoc-plugin-markdown'
 import { addPackageIntro } from './api-package-intros.mjs'
-
-const gitRevision =
-  process.env.VERCEL_GIT_COMMIT_SHA ??
-  execFileSync('git', ['rev-parse', 'HEAD'], {
-    cwd: fileURLToPath(new URL('..', import.meta.url)),
-    encoding: 'utf8',
-  }).trim()
+import {
+  getRepositorySourceUrl,
+  gitRevision,
+  repositoryDirectory,
+  repositoryUrl,
+} from './site-repository.mjs'
 
 export function load(app) {
   app.renderer.defineRouter('nitro-member', NitroMemberRouter)
   app.renderer.defineTheme('nitro-markdown', NitroMarkdownTheme)
   app.on(Application.EVENT_BOOTSTRAP_END, () => {
     app.options.setValue('theme', 'nitro-markdown')
+    app.options.setValue('packageOptions', {
+      ...app.options.getValue('packageOptions'),
+      basePath: repositoryDirectory,
+      sourceLinkTemplate: `${repositoryUrl}/blob/${gitRevision}/{path}#L{line}`,
+    })
   })
 
   app.converter.on(
@@ -77,7 +79,10 @@ export function load(app) {
     const withSourceHeader = addSourceHeader(page, withHybridSection)
     const withSignatures = styleSignatures(withSourceHeader)
     const withSourceLinks = addMissingSourceLinks(page, withSignatures)
-    const withDefinitionSection = addDefinitionSection(withSourceLinks)
+    const withDefinitionSection = addDefinitionSection(withSourceLinks).replace(
+      /https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^/]+\/(packages\/[^\s)#]+)(?:#L(\d+))?/g,
+      (_, path, line) => getRepositorySourceUrl(path, line),
+    )
 
     page.contents = withDefinitionSection.replace(
       /\]\(([^)]+)\)/g,
@@ -230,8 +235,7 @@ function addSourceHeader(page, contents) {
   const language = languages[extension]
   if (!language) return contents
 
-  const sourceUrl =
-    source.url ?? getSourceUrl(page, source.fileName, source.line)
+  const sourceUrl = getSourceUrl(page, source.fileName, source.line)
   const nativeLink = isHybridObject(model)
     ? getNativeImplementationLink({ url: sourceUrl })
     : undefined
@@ -275,18 +279,18 @@ function getSourceUrl(page, fileName, line) {
       ? `packages/${fileName}`
       : `packages/${packageName}/${fileName.startsWith('src/') ? fileName : `src/${fileName}`}`
 
-  return `https://github.com/margelo/react-native-nitro-sqlite/blob/${gitRevision}/${sourcePath}#L${line}`
+  return getRepositorySourceUrl(sourcePath, line)
 }
 
 function getNativeImplementationLink(source) {
   const match = source.url?.match(
-    /^(https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^/]+)\/(packages\/[^/]+)\/src\/specs\/([^/]+)\.nitro\.ts#L\d+$/,
+    /^(https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^/]+)\/(packages\/[^/]+(?:\/platform)?)\/src\/specs\/([^/]+)\.nitro\.ts#L\d+$/,
   )
   if (!match) return undefined
 
-  const [, baseUrl, packagePath, specName] = match
+  const [, , packagePath, specName] = match
   const nativePath = `${packagePath}/cpp/hybridObjects/Hybrid${specName}.hpp`
   return existsSync(new URL(`../${nativePath}`, import.meta.url))
-    ? `${baseUrl}/${nativePath}`
+    ? getRepositorySourceUrl(nativePath)
     : undefined
 }

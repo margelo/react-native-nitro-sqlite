@@ -78,13 +78,60 @@ test('shared native sources retain lifecycle and platform coverage', () => {
 
 test('native result conversion sources select the C++ tests', () => {
   for (const file of [
-    'packages/react-native-nitro-sqlite/cpp/NativeQueryResult.cpp',
-    'packages/react-native-nitro-sqlite/cpp/results/NativeQueryResult.hpp',
-    'packages/react-native-nitro-sqlite/cpp/results/QueryColumnMetadata.hpp',
-    'packages/react-native-nitro-sqlite/cpp/results/ColumnType.hpp',
+    'NativeQueryResult.cpp',
+    'results/NativeQueryResult.hpp',
+    'results/QueryColumnMetadata.hpp',
+    'results/ColumnType.hpp',
   ]) {
-    assert.ok(existsSync(join(root, file)), file)
-    assert.equal(selectChecks([file], false).cpp_tests, true, file)
+    const sourcePath = `packages/nitro-sqlite-core/cpp/${file}`
+    assert.ok(existsSync(join(root, sourcePath)), sourcePath)
+    for (const path of [
+      sourcePath,
+      `packages/react-native-nitro-sqlite/cpp/${file}`,
+    ]) {
+      assert.equal(selectChecks([path], false).cpp_tests, true, path)
+    }
+  }
+})
+
+test('canonical engine and platform overlays retain the existing RN checks', () => {
+  for (const [original, extracted] of [
+    [
+      'packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseConnections.cpp',
+      'packages/nitro-sqlite-core/cpp/SQLiteDatabaseConnections.cpp',
+    ],
+    [
+      'packages/react-native-nitro-sqlite/src/operations/execute.ts',
+      'packages/nitro-sqlite-core/src/operations/execute.ts',
+    ],
+    [
+      'packages/react-native-nitro-sqlite/src/specs/PlatformContext.nitro.ts',
+      'packages/react-native-nitro-sqlite/platform/src/specs/PlatformContext.nitro.ts',
+    ],
+    [
+      'packages/react-native-nitro-sqlite/src/__tests__/execute.test.ts',
+      'packages/react-native-nitro-sqlite/platform/src/__tests__/execute.test.ts',
+    ],
+  ] satisfies [string, string][]) {
+    assert.deepEqual(
+      selectChecks([extracted], false),
+      selectChecks([original], false),
+    )
+  }
+})
+
+test('source preparation changes run wrapper, documentation, and native checks', () => {
+  for (const file of [
+    'packages/nitro-sqlite-core/scripts/materialize-sources.mjs',
+    'scripts/prepare-workspace-sources.mjs',
+  ]) {
+    const checks = selectChecks([file], false)
+    assert.equal(checks.typescript, true)
+    assert.equal(checks.docs, true)
+    assert.equal(checks.cpp_tests, true)
+    assert.equal(checks.android, true)
+    assert.equal(checks.ios, true)
+    assert.equal(checks.macos, true)
   }
 })
 

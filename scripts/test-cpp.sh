@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+node packages/react-native-nitro-sqlite/scripts/prepare-sources.mjs
+
 python3 scripts/generate-sqlite-symbol-prefix.py --check
 sh scripts/test-private-sqlite-symbols.sh
 

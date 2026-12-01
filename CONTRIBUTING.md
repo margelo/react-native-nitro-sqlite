@@ -10,6 +10,22 @@ To get started with the project, run `bun` in the root directory to install the 
 bun
 ```
 
+The shared SQLite implementation lives in `packages/nitro-sqlite-core/src` and
+`packages/nitro-sqlite-core/cpp`. React Native platform files and wrapper tests
+live in `packages/react-native-nitro-sqlite/platform`. Installation, package
+builds, and tests combine these sources into the React Native package's `src`
+and `cpp` directories. Edit the shared sources or platform files; generated
+files are replaced on the next preparation run.
+
+To regenerate sources while editing, run:
+
+```sh
+bun --cwd packages/react-native-nitro-sqlite watch:sources
+```
+
+Packed packages include their complete generated sources and build helper, so
+consumers do not need the workspace's shared package.
+
 While developing, you can run the [example app](/example/) to test your changes.
 
 To start the packager:

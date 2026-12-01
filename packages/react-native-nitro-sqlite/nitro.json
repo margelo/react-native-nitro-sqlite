@@ -9,5 +9,5 @@
     "namespace": ["rnnitrosqlite"],
     "cxxLibName": "RNNitroSQLite"
   },
-  "ignorePaths": ["node_modules", "example", "lib"]
+  "ignorePaths": ["node_modules", "example", "lib", "platform"]
 }

@@ -1,7 +1,8 @@
 #!/bin/bash
 
 CPP_DIRS=(
-  "packages/react-native-nitro-sqlite/cpp"
+  "packages/nitro-sqlite-core/cpp"
+  "packages/react-native-nitro-sqlite/platform/cpp"
   "packages/react-native-nitro-sqlite/tests/cpp"
 )
 

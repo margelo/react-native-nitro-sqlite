@@ -78,3 +78,9 @@ android/.gradle
 # Yalc
 .yalc
 yalc.lock
+
+# Materialized from the shared SQLite package and platform overlays.
+/src/
+/cpp/
+/THIRD_PARTY_NOTICES.md
+/scripts/materialize-sources.mjs
