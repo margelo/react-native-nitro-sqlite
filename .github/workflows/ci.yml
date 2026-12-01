@@ -14,6 +14,7 @@ on:
       - 'package.json'
       - 'bun.lock'
       - 'tsconfig.json'
+      - '*release*.json'
       - '.clang-format'
       - '.prettierrc.js'
   pull_request:
@@ -108,6 +109,7 @@ jobs:
         run: |
           node --test scripts/ci-dependencies.test.ts
           bun run test:release
+          bun run typecheck:release
       - name: Test Harness Metro cache handoff
         if: steps.select.outputs.dependencies == 'true'
         run: node --test scripts/ci-harness-cache.test.ts
@@ -178,22 +180,10 @@ jobs:
           bun --cwd example/expo typecheck
           bun --cwd example/expo prebuild
 
-  lockfiles:
-    name: Native lockfiles
-    needs: checks
-    # The macOS CocoaPods lane requires a Nitro V1-compatible React Native macOS.
-    if: >-
-      false &&
-      github.event_name != 'push' && !github.event.pull_request.draft &&
-      needs.checks.outputs.macos_pods == 'true'
-    uses: ./.github/workflows/update-lockfiles.yml
-
   android:
     name: Android
-    needs: [checks, lockfiles]
+    needs: checks
     if: >-
-      !cancelled() && needs.checks.result == 'success' &&
-      (needs.lockfiles.result == 'success' || needs.lockfiles.result == 'skipped') &&
       (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
       needs.checks.outputs.android == 'true'
     uses: ./.github/workflows/test-harness-android.yml
@@ -220,10 +210,8 @@ jobs:
 
   ios:
     name: iOS
-    needs: [checks, lockfiles]
+    needs: checks
     if: >-
-      !cancelled() && needs.checks.result == 'success' &&
-      (needs.lockfiles.result == 'success' || needs.lockfiles.result == 'skipped') &&
       (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
       needs.checks.outputs.ios == 'true'
     uses: ./.github/workflows/test-harness-ios.yml
@@ -232,12 +220,12 @@ jobs:
 
   macos:
     name: macOS
-    needs: [checks, lockfiles]
+    needs: checks
     # Paused until Nitro V1 supports React Native macOS. Remove `false &&` to resume it.
     if: >-
       false &&
-      !cancelled() && needs.checks.result == 'success' &&
-      (needs.lockfiles.result == 'success' || needs.lockfiles.result == 'skipped') &&
       (github.event_name != 'push' || inputs.full) && !github.event.pull_request.draft &&
-      needs.checks.outputs.macos == 'true'
+      (needs.checks.outputs.macos == 'true' || needs.checks.outputs.macos_pods == 'true')
     uses: ./.github/workflows/test-macos.yml
+    with:
+      lockfile: ${{ needs.checks.outputs.macos_pods == 'true' }}
