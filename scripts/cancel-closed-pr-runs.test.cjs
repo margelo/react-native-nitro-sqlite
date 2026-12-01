@@ -116,6 +116,7 @@ function fixture({
   history = [merged],
   event = 'pull_request_target',
   livePr,
+  beforeCancel,
   afterCancel,
   onCancel,
 } = {}) {
@@ -130,6 +131,9 @@ function fixture({
       requests.push(['force', run_id])
     },
     async getWorkflowRun({ run_id }) {
+      if (!requests.some(([, id]) => id === run_id)) {
+        return { data: beforeCancel || runs.find((r) => r.id === run_id) }
+      }
       return {
         data: afterCancel || {
           ...runs.find((r) => r.id === run_id),
@@ -230,6 +234,17 @@ test('cancels manually dispatched PR CI only with a unique, explicit PR associat
     await sweep.execute()
     assert.deepEqual(sweep.requests, [['cancel', run.id]])
   }
+  const noLongerAssociated = { ...dispatched, pull_requests: [] }
+  const stuck = fixture({
+    runs: [dispatched],
+    beforeCancel: noLongerAssociated,
+    afterCancel: noLongerAssociated,
+  })
+  await stuck.execute()
+  assert.deepEqual(stuck.requests, [
+    ['cancel', run.id],
+    ['force', run.id],
+  ])
   for (const candidate of [
     { ...dispatched, pull_requests: [] },
     { ...dispatched, pull_requests: [{ number: 123 }] },
@@ -276,4 +291,56 @@ test('only escalates when the same attempt is still active and the PR is still c
   })
   await reopened.execute()
   assert.deepEqual(reopened.requests, [['cancel', run.id]])
+})
+
+test('null and missing associations do not interrupt a scheduled sweep', async () => {
+  const runs = [null, undefined].map((pull_requests, id) => ({
+    ...run,
+    id,
+    referenced_workflows: [],
+    pull_requests,
+  }))
+  const sweep = fixture({ event: 'schedule', runs })
+  await sweep.execute()
+  assert.deepEqual(sweep.requests, [
+    ['cancel', 0],
+    ['cancel', 1],
+  ])
+})
+
+test('manual CI keeps its declared PR after GitHub drops the association', async () => {
+  const dispatched = {
+    ...run,
+    event: 'workflow_dispatch',
+    display_title: 'CI for PR #576',
+    pull_requests: null,
+    referenced_workflows: [],
+  }
+  for (const event of ['pull_request_target', 'schedule']) {
+    const sweep = fixture({
+      runs: [dispatched],
+      event,
+      afterCancel: dispatched,
+    })
+    await sweep.execute()
+    assert.deepEqual(sweep.requests, [
+      ['cancel', run.id],
+      ['force', run.id],
+    ])
+  }
+  for (const overrides of [
+    { display_title: 'CI for PR #575' },
+    { display_title: 'CI (manual)', pull_requests: [{ number: 576 }] },
+    { pull_requests: [{ number: 575 }] },
+  ]) {
+    const sweep = fixture({ runs: [{ ...dispatched, ...overrides }] })
+    await sweep.execute()
+    assert.deepEqual(sweep.requests, [])
+  }
+})
+
+test('a replaced attempt is skipped before graceful cancellation', async () => {
+  const sweep = fixture({ beforeCancel: { ...run, run_attempt: 2 } })
+  await sweep.execute()
+  assert.deepEqual(sweep.requests, [])
 })

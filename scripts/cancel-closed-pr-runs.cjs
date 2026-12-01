@@ -82,37 +82,39 @@ async function cancelClosedPrRuns({ github, context, core, wait = delay }) {
     if (!pr || (closed && pr.number !== closed.number)) continue
 
     const params = { ...repo, run_id: run.id }
-    async function stillClosed() {
+    async function stillEligible() {
+      const { data: current } = await actions.getWorkflowRun(params)
+      if (
+        !isPrBuild(current, defaultBranch) ||
+        current.run_attempt !== run.run_attempt
+      )
+        return false
+      if (current.pull_requests?.some((item) => item.number !== pr.number))
+        return false
       const { data } = await pulls.get({ ...repo, pull_number: pr.number })
       return data.state === 'closed' && data.closed_at === pr.closed_at
     }
-    if (!(await stillClosed())) continue
+    if (!(await stillEligible())) continue
     core.info(`Cancelling run ${run.id} for closed PR #${pr.number}`)
     await requestCancellation(actions.cancelWorkflowRun, params)
-    requested.push({ params, stillClosed, attempt: run.run_attempt })
+    requested.push({ params, stillEligible })
   }
 
   if (!requested.length) return
   // GitHub accepts cancellation before runners stop. Jobs using always() can keep running.
   await wait(60_000)
-  for (const { params, stillClosed, attempt } of requested) {
-    const { data: run } = await actions.getWorkflowRun(params)
-    if (
-      isPrBuild(run, defaultBranch) &&
-      run.run_attempt === attempt &&
-      (await stillClosed())
-    ) {
-      core.info(`Force-cancelling run ${run.id} after graceful cancellation`)
+  for (const { params, stillEligible } of requested) {
+    if (await stillEligible()) {
+      core.info(
+        `Force-cancelling run ${params.run_id} after graceful cancellation`,
+      )
       const accepted = await requestCancellation(
         actions.forceCancelWorkflowRun,
         params,
       )
-      if (
-        !accepted &&
-        isPrBuild((await actions.getWorkflowRun(params)).data, defaultBranch)
-      ) {
+      if (!accepted && (await stillEligible())) {
         core.setFailed(
-          `GitHub declined force-cancellation for active run ${run.id}`,
+          `GitHub declined force-cancellation for active run ${params.run_id}`,
         )
       }
     }
@@ -128,7 +130,7 @@ function isPrBuild(run, defaultBranch) {
     run.event === 'workflow_dispatch' &&
     run.path === '.github/workflows/ci.yml' &&
     run.head_branch !== defaultBranch &&
-    run.pull_requests?.length === 1
+    run.display_title !== 'CI (manual)'
   )
 }
 
@@ -150,15 +152,23 @@ async function findClosedPr(run, history, repo, hasEarlierCommit) {
   )
     return
 
-  const numbers = new Set(run.pull_requests.map((item) => item.number))
+  const numbers = new Set((run.pull_requests ?? []).map((item) => item.number))
+  if (run.event === 'workflow_dispatch') {
+    // Older manual runs have no durable PR label. Require GitHub to identify their PR.
+    const declared = /^CI for PR #([1-9]\d*)$/.exec(run.display_title ?? '')
+    if (declared) numbers.add(Number(declared[1]))
+    if (!numbers.size) return
+  }
   const prefix = `${repo.owner}/${repo.repo}/.github/workflows/`.toLowerCase()
   for (const workflow of run.referenced_workflows || []) {
     if (!workflow.path.toLowerCase().startsWith(prefix)) continue
     const match = /^refs\/pull\/(\d+)\/merge$/.exec(workflow.ref)
     if (match) numbers.add(Number(match[1]))
   }
-  if (numbers.size)
-    return numbers.size === 1 && numbers.has(pr.number) ? pr : undefined
+  if (numbers.size) {
+    if (numbers.size !== 1 || !numbers.has(pr.number)) return
+    if (run.event !== 'workflow_dispatch') return pr
+  }
   if (run.head_sha === pr.head.sha || (await hasEarlierCommit(pr.number)))
     return pr
 }
