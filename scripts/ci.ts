@@ -40,6 +40,13 @@ export function selectChecks(files: string[], full: boolean) {
     ]),
     ios: selected(patterns.ios),
     macos: selected(patterns.macos),
+    release: selected([
+      '.github/workflows/**',
+      'scripts/**',
+      '*release*.json',
+      'package.json',
+      'bun.lock',
+    ]),
   }
 }
 
@@ -79,7 +86,8 @@ function main(): void {
     checks.docs ||
     checks.android ||
     checks.ios ||
-    checks.macos
+    checks.macos ||
+    checks.release
   appendFileSync(
     output,
     Object.entries({ ...checks, dependencies })
