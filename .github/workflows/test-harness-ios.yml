@@ -6,6 +6,10 @@ on:
       full:
         type: boolean
         default: false
+      # Runs without frameworks too, for changes that can break only one linkage mode.
+      linkage:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,7 +21,7 @@ jobs:
     timeout-minutes: 40
     strategy:
       matrix:
-        config: ${{ fromJSON(inputs.full && '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"},{"name":"no_frameworks","frameworks":"","xcode":"26.5"},{"name":"static_frameworks","frameworks":"static","xcode":"26.2"}]' || '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"},{"name":"no_frameworks","frameworks":"","xcode":"26.5"}]') }}
+        config: ${{ fromJSON(inputs.full && '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"},{"name":"no_frameworks","frameworks":"","xcode":"26.5"},{"name":"static_frameworks","frameworks":"static","xcode":"26.2"}]' || inputs.linkage && '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"},{"name":"no_frameworks","frameworks":"","xcode":"26.5"}]' || '[{"name":"static_frameworks","frameworks":"static","xcode":"26.5"}]') }}
     env:
       USE_CCACHE: 1
       USE_FRAMEWORKS: ${{ matrix.config.frameworks }}
