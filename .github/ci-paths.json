@@ -83,6 +83,11 @@
     "packages/integrations/nitro-ui/vec/cpp/**"
   ],
   "cpp_tests": [
+    "package.json",
+    "bun.lock",
+    "bunfig.toml",
+    "example/package.json",
+    "packages/react-native-nitro-sqlite/package.json",
     ".github/workflows/**",
     ".github/actions/**",
     ".github/ci-paths.json",
@@ -109,6 +114,8 @@
     "patches/react-native-nitro-modules*",
     "packages/react-native-nitro-sqlite/cpp/NitroSQLiteUtils.hpp",
     "packages/react-native-nitro-sqlite/cpp/NitroSQLiteStatementGroup.hpp",
+    "packages/react-native-nitro-sqlite/cpp/NitroSQLiteStatementCache.hpp",
+    "packages/react-native-nitro-sqlite/cpp/NitroSQLiteException.hpp",
     "packages/react-native-nitro-sqlite/cpp/NitroSQLiteStatementTail.hpp",
     "packages/react-native-nitro-sqlite/cpp/sqlite/sqlite3.*",
     "packages/react-native-nitro-sqlite/cpp/sqlite/sqlite3-symbol-prefix.h",

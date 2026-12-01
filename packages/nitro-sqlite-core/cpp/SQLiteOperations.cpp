@@ -31,10 +31,10 @@ static constexpr double kInt64UpperBoundAsDouble = -kInt64MinAsDouble;
 namespace {
 
   std::string normalizeDatabaseAlias(const std::string& alias) {
-    const auto first = alias.find_first_not_of(" \t\r\n\f");
+    const auto first = alias.find_first_not_of(" \t\r\n\f\v");
     if (first == std::string::npos)
       return alias;
-    const auto last = alias.find_last_not_of(" \t\r\n\f");
+    const auto last = alias.find_last_not_of(" \t\r\n\f\v");
     const std::string_view token(alias.data() + first, last - first + 1);
     if (token.size() < 2)
       return alias;

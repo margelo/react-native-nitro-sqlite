@@ -250,6 +250,13 @@ test('UTF-8 path helpers select native C++ regressions', () => {
 
 test('host C++ dependency headers and Nitro patches select regressions', () => {
   for (const file of [
+    'package.json',
+    'bun.lock',
+    'bunfig.toml',
+    'example/package.json',
+    'packages/react-native-nitro-sqlite/package.json',
+    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteStatementCache.hpp',
+    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteException.hpp',
     'packages/react-native-nitro-sqlite/cpp/NitroSQLiteLogs.hpp',
     'packages/react-native-nitro-sqlite/cpp/NitroSQLiteTypes.hpp',
     'packages/react-native-nitro-sqlite/cpp/NitroSQLiteQueryResults.hpp',
