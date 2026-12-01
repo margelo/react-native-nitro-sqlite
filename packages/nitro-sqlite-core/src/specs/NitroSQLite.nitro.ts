@@ -219,7 +219,9 @@ export declare class NitroSQLite extends HybridObject {
   prepare(dbName: string, query: string): PreparedStatement
   /** Prepare a cursor on a private read-only connection to the source's main database file.
    * The cursor can outlive its source, and blocks file deletion while open.
-   * Opening waits for earlier async work on the source. Page reads use the reader's worker.
+   * Opening waits for operations already submitted to the native source worker.
+   * Await writes or transactions whose results the cursor must include; work queued
+   * in JavaScript is not covered by this ordering. Page reads use the reader's worker.
    * A partial read can make writes fail with SQLITE_BUSY in rollback-journal mode.
    * The reader has no busy timeout and does not inherit temp tables, attachments, or connection settings.
    * @param dbName Name or ID of an open source connection.

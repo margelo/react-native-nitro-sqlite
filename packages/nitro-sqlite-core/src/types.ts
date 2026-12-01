@@ -82,7 +82,9 @@ export interface Connection {
    * outlive this connection and prevents file deletion while open. Requires a thread-safe build.
    * @param query SQL query that returns rows, with optional positional placeholders.
    * @param options Bound values and maximum rows per page.
-   * Opening waits for earlier async work on the source. Page reads then use a private worker.
+   * Opening waits for operations already submitted to the native source worker.
+   * Await writes or transactions whose results the cursor must include; work queued
+   * in JavaScript is not covered by this ordering. Page reads then use a private worker.
    * In rollback-journal mode, a partial read can make writes fail with SQLITE_BUSY.
    * A managed connection retains its original SEE key. Reopen with the new key after rekeying.
    * @returns A cursor. Call `close()` in a `finally` block to release a partial read.
