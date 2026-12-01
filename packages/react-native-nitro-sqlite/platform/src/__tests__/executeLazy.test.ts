@@ -68,6 +68,9 @@ it('uses the native transaction connection for lazy queries', async () => {
       expect(() => tx.executeLazy(query, [7])).toThrow(
         'while async queries are pending',
       )
+      for (const finalize of [tx.commit, tx.rollback]) {
+        expect(finalize).toThrow('tx.executeLazyAsync')
+      }
       await expect(pending).resolves.toBe(native)
     })
   } finally {

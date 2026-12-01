@@ -24,7 +24,7 @@ export async function runTransaction<Result>(
     assertActive()
     if (pending.size > 0) {
       throw new SQLiteError(
-        'Await all tx.executeAsync calls before a synchronous transaction operation.',
+        'Await all tx.executeAsync, tx.executeRawAsync, and tx.executeLazyAsync calls before a synchronous transaction operation.',
       )
     }
   }

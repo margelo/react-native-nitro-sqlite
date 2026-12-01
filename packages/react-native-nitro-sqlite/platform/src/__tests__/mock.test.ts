@@ -440,8 +440,10 @@ describe('Node SQLite mock', () => {
     const database = open({ name: 'pending.sqlite' })
     database.execute('CREATE TABLE notes (title TEXT)')
     await database.transaction(async (tx) => {
-      const insert = tx.executeAsync('INSERT INTO notes VALUES (?)', ['Draft'])
-      expect(() => tx.commit()).toThrow('Await all')
+      const insert = tx.executeLazyAsync('INSERT INTO notes VALUES (?)', [
+        'Draft',
+      ])
+      expect(() => tx.commit()).toThrow('tx.executeLazyAsync')
       expect(() => tx.rollback()).toThrow('Await all')
       expect(() => tx.execute('SELECT 1')).toThrow('Await all')
       await insert

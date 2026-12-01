@@ -103,6 +103,8 @@ export const readCases: BenchmarkCase[] = [
     label: '10k narrow rows · raw arrays read + access',
     setup: setupNarrowRawRead,
   },
+  // Unread native rows survive until GC. Memory peaks can include earlier runs,
+  // especially for first/partial access, because this comparison does not force GC.
   ...(['first', 'partial', 'full'] as const).flatMap((access) =>
     (['eager', 'lazy'] as const).map((mode) => ({
       id: `read-${mode}-${access}`,

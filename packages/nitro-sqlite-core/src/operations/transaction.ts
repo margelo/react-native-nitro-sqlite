@@ -47,7 +47,7 @@ export const transaction = <Result = void>(
   const throwIfAsyncPending = () => {
     if (pendingAsyncStatements.size > 0) {
       throw new SQLiteError(
-        `Cannot run synchronous operation on transaction ${dbName} while async queries are pending. Await all tx.executeAsync calls first.`,
+        `Cannot run synchronous operation on transaction ${dbName} while async queries are pending. Await all tx.executeAsync, tx.executeRawAsync, and tx.executeLazyAsync calls first.`,
       )
     }
   }

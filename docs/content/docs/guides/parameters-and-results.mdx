@@ -49,7 +49,14 @@ const firstPerson = rows.item(0)
 
 `rows.length` counts the rows without converting them. `rows.item(index)` converts and caches a row on first access. It returns `undefined` for an invalid index. Use `rows.toArray()` to convert all remaining rows and get a new array in query order. Each element is the same object you get from `rows.item(index)`. The result also carries `rowsAffected`, `insertId`, and column `metadata`.
 
-SQLite steps through the entire result before `executeLazy()` returns or `executeLazyAsync()` resolves. Unconverted rows occupy native memory while you hold the rows object or either accessor. After conversion, each cached row occupies JavaScript memory and keeps any BLOB buffers it references. You can read the rows after closing the connection or finalizing a prepared statement. Use SQL filters or pagination when you need to bound the number of rows SQLite reads and stores.
+Lazy `rows` only exposes `length`, `item()` and `toArray()`. It has no numeric index access or `_array`, and it cannot be iterated with `for...of` or spread. `JSON.stringify(result)` includes `rows.length` but omits row values. Convert the rows explicitly when serializing them:
+
+```ts
+const result = db.executeLazy('SELECT id, name FROM people')
+const json = JSON.stringify({ ...result, rows: result.rows.toArray() })
+```
+
+SQLite steps through the entire result before `executeLazy()` returns or `executeLazyAsync()` resolves. Unconverted rows occupy native memory while you hold the rows object or either accessor. Conversion releases each native row. Converting every row also releases the outer positional storage. Each cached row occupies JavaScript memory and keeps any BLOB buffers it references. If you drop a partially read result, garbage collection determines when its remaining native storage is released. You can read the rows after closing the connection or finalizing a prepared statement. Use SQL filters or pagination when you need to bound the number of rows SQLite reads and stores.
 
 Both lazy methods accept the same positional values as the eager methods. They are available on managed connections, transaction handles, prepared statements, and the name-based `NitroSQLite` helpers. For the exact managed result type, see [`LazyQueryResult`](/api/react-native-nitro-sqlite/type-aliases/LazyQueryResult).
 

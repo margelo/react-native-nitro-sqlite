@@ -3,7 +3,7 @@ title: Prepared statements
 description: Reuse a compiled SQL statement with different bound values.
 ---
 
-Call `db.prepare(query)` to reuse SQL with different parameter values. It returns a statement with `execute(params)`, `executeAsync(params)`, `isFinalized`, and `finalize()`, plus `executeRaw(params)` and `executeRawAsync(params)` for [rows as arrays](/docs/guides/parameters-and-results#rows-as-arrays). Preparation is synchronous and throws if the connection has work pending or running. For a query that runs only once, use `db.execute()` or `db.executeAsync()`. See [parameters and prepared statements](/docs/concepts/queries-and-indexes#parameters-and-prepared-statements) for the SQLite concept.
+Call `db.prepare(query)` to reuse SQL with different parameter values. It returns a statement with `execute(params)`, `executeAsync(params)`, `isFinalized`, and `finalize()`, plus `executeRaw(params)` and `executeRawAsync(params)` for [rows as arrays](/docs/guides/parameters-and-results#rows-as-arrays). Use `executeLazy(params)` or `executeLazyAsync(params)` for [on-demand row conversion](/docs/guides/parameters-and-results#convert-rows-on-demand). Preparation is synchronous and throws if the connection has work pending or running. For a query that runs only once, use `db.execute()` or `db.executeAsync()`. See [parameters and prepared statements](/docs/concepts/queries-and-indexes#parameters-and-prepared-statements) for the SQLite concept.
 
 Examples use `react-native-nitro-sqlite` for React Native. In NitroUI, import from `nitro-sqlite` with the same APIs. See [supported platforms](/docs/supported-platforms).
 
@@ -30,7 +30,7 @@ Pass a positional array for the SQL's `?` placeholders on each execution. The [p
 
 ## Read rows and run asynchronously
 
-Both execution methods return the same [query result](/docs/guides/parameters-and-results) as the connection's `execute` methods. Give a row type when you want typed access to `rows._array` or `rows.item()`; the type does not validate SQLite values at runtime.
+`execute()` and `executeAsync()` return the same [query result](/docs/guides/parameters-and-results) as the connection's `execute` methods. Give a row type when you want typed access to `rows._array` or `rows.item()`; the type does not validate SQLite values at runtime.
 
 ```ts
 const findNote = db.prepare('SELECT id, body FROM notes WHERE id = ?')
@@ -48,11 +48,13 @@ try {
 
 `execute()` blocks its JavaScript caller until SQLite finishes. `executeAsync()` runs native database work on a background thread and resolves with the result. Await each execution when a later one depends on its write. The statement can be reused after an execution error, provided the error has not made the database unusable.
 
+The lazy methods finish reading SQLite before returning the completed result. `executeLazyAsync()` resolves before JavaScript row conversion, which happens synchronously through `rows.item()` or `rows.toArray()`. Rows remain readable after statement reuse or finalization.
+
 ## Connection ordering and cleanup
 
-On a managed connection, `executeAsync()` runs in submission order with the connection's other async calls. It waits for earlier work, and later work starts only after it completes. While async work is pending, synchronous `prepare()`, `execute()`, `finalize()`, and `close()` on that connection throw a busy error. Await the last execution before finalizing, then finalize before closing the connection. `isFinalized` reports whether the statement has been finalized; executing it afterward throws.
+On a managed connection, `executeAsync()`, `executeRawAsync()` and `executeLazyAsync()` run in submission order with the connection's other async calls. Each call waits for earlier work, and later work starts only after it completes. While async work is pending, synchronous `prepare()`, `execute()`, `executeRaw()`, `executeLazy()`, `finalize()`, and `close()` on that connection throw a busy error. Await the last execution before finalizing, then finalize before closing the connection. `isFinalized` reports whether the statement has been finalized; executing it afterward throws.
 
-Do not await a prepared statement's `executeAsync()` from inside `db.transaction()` on the same connection. It waits behind the transaction, while the transaction waits for your callback. Use the callback's `tx.execute()` or `tx.executeAsync()` instead. See [transactions](/docs/guides/transactions) and [connection ordering](/docs/guides/sync-and-async#connection-ordering).
+Do not await a prepared statement's async execution methods from inside `db.transaction()` on the same connection. Those calls wait behind the transaction, while the transaction waits for your callback. Use the callback's `tx.execute()` or `tx.executeAsync()` instead. See [transactions](/docs/guides/transactions) and [connection ordering](/docs/guides/sync-and-async#connection-ordering).
 
 ## Choose the right query form
 
