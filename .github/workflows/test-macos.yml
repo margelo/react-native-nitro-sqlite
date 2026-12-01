@@ -2,6 +2,10 @@ name: Build and test macOS
 
 on:
   workflow_call:
+    inputs:
+      lockfile:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -63,6 +67,21 @@ jobs:
         run: rm -rf example/macos/build/generated
       - name: Install Pods
         run: bun --cwd example pods:macos
+
+      - name: Attach refreshed native lockfiles
+        if: always() && inputs.lockfile
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-lockfiles-macos
+          path: |
+            example/macos/Podfile.lock
+            example/Gemfile.lock
+          retention-days: 1
+      - name: Require committed native dependency resolutions
+        if: inputs.lockfile
+        run: |
+          ruby scripts/ci-pod-lockfiles.rb example/macos/Podfile.lock
+          git diff --exit-code -- example/Gemfile.lock
 
       - name: Build App
         working-directory: example/macos
