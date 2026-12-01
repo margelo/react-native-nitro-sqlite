@@ -5,6 +5,8 @@ reviews:
   auto_review:
     # Stacked PRs target the preceding branch, which can have any name.
     base_branches: ['.*']
+    # release-please PRs only bump versions and changelogs.
+    ignore_title_keywords: ['chore: release']
   path_filters:
     - '!packages/react-native-nitro-sqlite/nitrogen/generated/**'
     - '!packages/react-native-nitro-sqlite/cpp/sqlite/sqlite3.{c,h}'
