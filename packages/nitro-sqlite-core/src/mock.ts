@@ -120,8 +120,8 @@ export function open(options: ConnectionOptions): MockConnection {
       if (!prepared.readonly) {
         rejectRead('Cancellation is only supported for read-only queries')
       }
-      // Inspect SQLite's compiled functions so views and quoted function names
-      // receive the same load_extension restriction as the native authorizer.
+      // This backend has no authorizer hook. Compiled functions cover views and
+      // quoted names, but omit expressions SQLite removed during optimization.
       const instructions = database
         .prepare<
           unknown[],

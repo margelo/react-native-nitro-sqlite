@@ -24,6 +24,27 @@ async function failureOf(promise: Promise<unknown>): Promise<SQLiteError> {
 }
 
 export default function registerReadCancellationUnitTests() {
+  it('authorizes resolved expressions before SQLite optimizes the query', async () => {
+    const options = { signal: new AbortController().signal }
+    for (const sql of [
+      'SELECT 1 FROM (SELECT load_extension(NULL))',
+      'EXPLAIN SELECT 1 FROM (SELECT load_extension(NULL))',
+    ]) {
+      expect(
+        (await failureOf(testDb.executeRawAsync(sql, undefined, options))).type,
+      ).toBe(NitroSQLiteExceptionType.SqlExecutionError)
+    }
+    expect(
+      (
+        await testDb.executeRawAsync(
+          'WITH unused AS (SELECT load_extension(NULL)) SELECT 1',
+          undefined,
+          options,
+        )
+      ).rows,
+    ).toEqual([[1]])
+  })
+
   it('cancels reads in the native FIFO and interrupts only the active operation', async () => {
     const native = NitroSQLite.native
     const activeToken = native.createReadCancellation()

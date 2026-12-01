@@ -61,6 +61,7 @@ describe('Node SQLite mock', () => {
       '; -- comment\n SELECT 1',
       'VALUES(1)',
       'WITH value AS (SELECT 1) SELECT * FROM value',
+      'WITH unused AS (SELECT load_extension(NULL)) SELECT 1',
       'EXPLAIN /* comment */ SELECT 1',
       'EXPLAIN QUERY PLAN SELECT 1',
       "SELECT 'load_extension(1)'",
