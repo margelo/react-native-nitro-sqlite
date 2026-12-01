@@ -66,7 +66,11 @@ try {
 
 An aborted read leaves whichever queue is holding it. If SQLite is already running the read, it stops when it next checks for interruption. Work such as a long-running function or a wait for a database lock may delay that check. If native execution has already finished, the result still wins. Wait for the promise to settle before closing the managed connection.
 
-The options argument also works with `executeRawAsync()`, both global async query helpers, and [prepared statement executions](/docs/guides/prepared-statements). Queries with a signal support `SELECT`, `VALUES`, and read-only common table expressions. Run PRAGMAs, writes, and transaction commands without a signal. Transaction callback methods, batches, and imports have no cancellation option.
+Cancellation rejects with `OperationCancelled` and preserves `signal.reason` as `error.cause`. This includes reads cancelled before submission or while queued. A timeout reason remains available to distinguish a deadline from a user abort. A result or SQL error committed before cancellation still wins.
+
+A read with a signal rejects with `SqlExecutionError` if the connection already has an explicit transaction, including one opened through `execute('BEGIN')`. That rejection leaves the transaction open and its changes intact. Commit or roll back the transaction before submitting the cancellable read. Managed connection calls queued behind a callback transaction wait for it to finish first.
+
+The options argument also works with `executeRawAsync()`, both global async query helpers, and [prepared statement executions](/docs/guides/prepared-statements). Queries with a signal support `SELECT`, `VALUES`, and read-only common table expressions. Read-only `EXPLAIN` queries are also supported. PRAGMAs, writes, transaction commands, and `load_extension()` reject with `SqlExecutionError` when a signal is supplied. This restriction also applies to previously prepared statements. Run those operations without a signal. Transaction callback methods, batches, and imports have no cancellation option.
 
 ## Connection ordering
 

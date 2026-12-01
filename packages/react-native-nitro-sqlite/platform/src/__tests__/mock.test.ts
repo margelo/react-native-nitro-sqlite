@@ -10,8 +10,12 @@ describe('Node SQLite mock', () => {
     const prepared = database.prepare(query)
     const controller = new AbortController()
     const pending = prepared.executeAsync([1], { signal: controller.signal })
-    controller.abort()
-    await expect(pending).rejects.toMatchObject({ type: 'OperationCancelled' })
+    const reason = new Error('obsolete query')
+    controller.abort(reason)
+    await expect(pending).rejects.toMatchObject({
+      type: 'OperationCancelled',
+      cause: reason,
+    })
 
     const options = { signal: new AbortController().signal }
     await expect(
@@ -22,6 +26,63 @@ describe('Node SQLite mock', () => {
       { rows: [[2]] },
     )
     prepared.finalize()
+  })
+
+  it('matches read restrictions before prepare-time effects and preserves SQL error categories', async () => {
+    const database = open({ name: 'read-policy' })
+    database.execute('CREATE TABLE notes(value)')
+    database.execute(
+      "CREATE VIEW extension_call AS SELECT load_extension('missing')",
+    )
+    const options = { signal: new AbortController().signal }
+    database.execute('PRAGMA cache_size=2000')
+    for (const sql of [
+      '(SELECT 1)',
+      'PRAGMA user_version',
+      'PRAGMA cache_size=17',
+      'EXPLAIN /* comment */ PRAGMA cache_size=17',
+      'EXPLAIN QUERY PLAN PRAGMA cache_size=17',
+      'EXPLAIN INSERT INTO notes VALUES(1)',
+      'WITH value AS (SELECT 1) INSERT INTO notes SELECT * FROM value',
+      'BEGIN',
+      "SELECT load_extension('missing')",
+      'SELECT * FROM extension_call',
+      'EXPLAIN SELECT * FROM extension_call',
+    ]) {
+      await expect(
+        database.executeRawAsync(sql, undefined, options),
+      ).rejects.toMatchObject({ type: 'SqlExecutionError' })
+    }
+    expect(database.executeRaw('PRAGMA cache_size').rows).toEqual([[2000]])
+    expect(database.executeRaw('SELECT count(*) FROM notes').rows).toEqual([
+      [0],
+    ])
+    for (const sql of [
+      '; -- comment\n SELECT 1',
+      'VALUES(1)',
+      'WITH value AS (SELECT 1) SELECT * FROM value',
+      'EXPLAIN /* comment */ SELECT 1',
+      'EXPLAIN QUERY PLAN SELECT 1',
+      "SELECT 'load_extension(1)'",
+    ]) {
+      await expect(
+        database.executeRawAsync(sql, undefined, options),
+      ).resolves.toHaveProperty('rows')
+    }
+    const preparedControl = database.prepare('PRAGMA cache_size=17')
+    database.execute('PRAGMA cache_size=2000')
+    await expect(
+      preparedControl.executeAsync(undefined, options),
+    ).rejects.toMatchObject({ type: 'SqlExecutionError' })
+    expect(database.executeRaw('PRAGMA cache_size').rows).toEqual([[2000]])
+    preparedControl.finalize()
+    database.execute('BEGIN')
+    database.execute('INSERT INTO notes VALUES(2)')
+    await expect(
+      database.executeAsync('SELECT 1', undefined, options),
+    ).rejects.toMatchObject({ type: 'SqlExecutionError' })
+    database.execute('COMMIT')
+    expect(database.executeRaw('SELECT value FROM notes').rows).toEqual([[2]])
   })
 
   it('runs queries and returns Nitro-shaped rows', async () => {

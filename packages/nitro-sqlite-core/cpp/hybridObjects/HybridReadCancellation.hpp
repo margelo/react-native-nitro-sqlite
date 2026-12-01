@@ -23,7 +23,11 @@ getReadCancellation(const std::optional<std::shared_ptr<HybridReadCancellationSp
   if (!cancellation) {
     return nullptr;
   }
-  return std::static_pointer_cast<HybridReadCancellation>(*cancellation)->state;
+  const auto nativeCancellation = std::dynamic_pointer_cast<HybridReadCancellation>(*cancellation);
+  if (!nativeCancellation) {
+    throw SQLiteException::SqlExecution("Expected a read cancellation token created by NitroSQLite");
+  }
+  return nativeCancellation->state;
 }
 
 } // namespace margelo::nitro::nitrosqlite

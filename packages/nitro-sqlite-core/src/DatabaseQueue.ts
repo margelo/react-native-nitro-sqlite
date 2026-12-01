@@ -100,7 +100,8 @@ function enqueueOperation<Result>(
   callback: () => Promise<Result>,
   signal?: AbortSignal,
 ): Promise<Result> {
-  if (signal?.aborted) return Promise.reject(readCancellationError())
+  if (signal?.aborted)
+    return Promise.reject(readCancellationError(signal?.reason))
   let databaseQueue: DatabaseQueue
   try {
     databaseQueue = getDatabaseQueue(dbName)
@@ -152,7 +153,7 @@ function enqueueOperation<Result>(
       const index = databaseQueue.queue.indexOf(operation)
       if (index === -1) return
       databaseQueue.queue.splice(index, 1)
-      reject(readCancellationError())
+      reject(readCancellationError(signal?.reason))
       startNextOperations(databaseQueue)
     }
     signal?.addEventListener('abort', cancelQueuedOperation, { once: true })

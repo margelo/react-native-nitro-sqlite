@@ -58,7 +58,9 @@ export default function registerReadCancellationUnitTests() {
       const queued = failureOf(
         prepared.executeRawAsync([2], { signal: controller.signal }),
       )
-      const following = prepared.executeAsync([3])
+      const following = prepared.executeAsync([3], {
+        signal: new AbortController().signal,
+      })
       next = following
       controller.abort()
       expect((await queued).type).toBe(
@@ -108,10 +110,61 @@ export default function registerReadCancellationUnitTests() {
       expect((await pending).type).toBe(
         SQLiteExceptionType.OperationCancelled,
       )
-      expect((await prepared.executeRawAsync([4])).rows).toEqual([[10]])
+      expect(
+        (
+          await prepared.executeRawAsync([4], {
+            signal: new AbortController().signal,
+          })
+        ).rows,
+      ).toEqual([[10]])
     } finally {
       clearTimeout(abort)
       prepared.finalize()
+    }
+  })
+
+  it('can close during native cancellation and reopen for another cancellable read', async () => {
+    const native = NitroSQLite.native
+    const name = 'read-cancellation-close.sqlite'
+    native.open(name)
+    let isOpen = true
+    const token = native.createReadCancellation()
+    let notifyStarted: () => void = () => {}
+    const started = new Promise<void>((resolve) => {
+      notifyStarted = resolve
+    })
+    const active = failureOf(
+      native.executeAsync(
+        name,
+        slowRead,
+        undefined,
+        notifyStarted,
+        undefined,
+        token,
+      ),
+    )
+    try {
+      await Promise.race([
+        started,
+        active.then((error) => Promise.reject(error)),
+      ])
+      token.cancel()
+      native.close(name)
+      isOpen = false
+      expect((await active).type).toBe(
+        NitroSQLiteExceptionType.OperationCancelled,
+      )
+      token.cancel()
+      native.open(name)
+      isOpen = true
+      const next = native.createReadCancellation()
+      expect(
+        (await native.executeRawAsync(name, 'SELECT 42', undefined, next)).rows,
+      ).toEqual([[42]])
+    } finally {
+      token.cancel()
+      await active
+      if (isOpen) native.close(name)
     }
   })
 

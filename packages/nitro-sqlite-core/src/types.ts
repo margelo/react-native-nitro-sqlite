@@ -183,7 +183,11 @@ export type SQLiteQueryParams = SQLiteValue[]
 export interface ExecuteAsyncOptions {
   /** Cancels this execution. When supplied, only read queries outside an explicit
    * transaction are allowed. Cancellation rejects with a `SQLiteError` of
-   * type `OperationCancelled`. An abort after native completion has no effect.
+   * type `OperationCancelled`, with `signal.reason` as its `cause`. A signal
+   * supplied to writes, PRAGMAs, transaction commands, or `load_extension()`
+   * rejects with `SqlExecutionError`. A read inside an explicit transaction
+   * also rejects with `SqlExecutionError` and leaves that transaction intact.
+   * An abort after native completion has no effect.
    */
   signal?: AbortSignal
 }

@@ -1,6 +1,6 @@
 import { HybridNitroSQLite } from '../nitro'
 import { callNativeAsync } from '../nativePromise'
-import SQLiteError from '../SQLiteError'
+import SQLiteError, { SQLiteExceptionType } from '../SQLiteError'
 import { readCancellationError } from '../readCancellationError'
 import type { ReadCancellation } from '../specs/ReadCancellation.nitro'
 
@@ -8,7 +8,8 @@ export function runWithReadCancellation<Result>(
   signal: AbortSignal,
   run: (cancellation: ReadCancellation) => Promise<Result>,
 ): Promise<Result> {
-  if (signal.aborted) return Promise.reject(readCancellationError())
+  if (signal.aborted)
+    return Promise.reject(readCancellationError(signal.reason))
   if (typeof HybridNitroSQLite.createReadCancellation !== 'function') {
     return Promise.reject(
       new SQLiteError(
@@ -27,5 +28,14 @@ export function runWithReadCancellation<Result>(
       signal.removeEventListener('abort', onAbort)
       throw error
     }
+  }).catch((error: unknown) => {
+    if (
+      signal.aborted &&
+      error instanceof SQLiteError &&
+      error.type === SQLiteExceptionType.OperationCancelled
+    ) {
+      throw readCancellationError(signal.reason)
+    }
+    throw error
   })
 }

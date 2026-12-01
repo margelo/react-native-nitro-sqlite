@@ -15,8 +15,12 @@ import {
   queueStatementAsync,
   startOperationSync,
 } from './DatabaseQueue'
-import SQLiteError from './SQLiteError'
-import type { ConnectionOptions, PreparedStatement } from './types'
+import SQLiteError, { SQLiteExceptionType } from './SQLiteError'
+import type {
+  ConnectionOptions,
+  PreparedStatement,
+  SQLiteQueryParams,
+} from './types'
 import type { MockConnection } from './mock/MockConnection'
 import {
   executeBatch,
@@ -24,6 +28,7 @@ import {
   executePreparedRaw,
   executeQuery,
   executeRawQuery,
+  getBindings,
 } from './mock/query'
 import { runTransaction } from './mock/transaction'
 import { readCancellationError } from './readCancellationError'
@@ -80,35 +85,67 @@ export function open(options: ConnectionOptions): MockConnection {
       queueKey,
       () =>
         Promise.resolve().then(() => {
-          if (signal?.aborted) throw readCancellationError()
+          if (signal?.aborted) throw readCancellationError(signal.reason)
           return callback()
         }),
       signal,
     )
   }
-  const checkRead = (query: string, statement?: Statement) => {
+  const checkRead = (
+    query: string,
+    params?: SQLiteQueryParams,
+    statement?: Statement,
+  ) => {
+    const rejectRead = (message: string): never => {
+      throw new SQLiteError(message, {
+        type: SQLiteExceptionType.SqlExecutionError,
+      })
+    }
     if (database.inTransaction) {
-      throw new NitroSQLiteError(
-        'Cancellable reads require a connection outside a transaction',
-      )
+      rejectRead('Cancellable reads require a connection outside a transaction')
     }
-    // better-sqlite3 does not expose SQLite's authorizer. Check the first keyword
-    // before preparation because some PRAGMAs take effect during prepare().
-    const readPrefix =
-      /^(?:\s|;|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*(?:SELECT|VALUES|WITH|EXPLAIN)\b/i
-    if (!readPrefix.test(query)) {
-      throw new NitroSQLiteError(
-        'Cancellation is only supported for read-only queries',
-      )
+    // EXPLAIN still prepares its underlying SQL, including PRAGMA side effects.
+    const trivia = String.raw`(?:\s|--[^\n]*(?:\n|$)|/\*[\s\S]*?\*/)`
+    const prefix = new RegExp(
+      `^(?:${trivia}|;)*(?:EXPLAIN${trivia}+(?:QUERY${trivia}+PLAN${trivia}+)?)?`,
+      'i',
+    )
+    const readSql = query.replace(prefix, '')
+    if (!/^(?:SELECT|VALUES|WITH)\b/i.test(readSql)) {
+      rejectRead('Cancellation is only supported for read-only queries')
     }
-    const prepared =
-      statement ?? database.prepare<unknown[], Record<string, unknown>>(query)
-    if (!prepared.readonly) {
-      throw new NitroSQLiteError(
-        'Cancellation is only supported for read-only queries',
-      )
+    try {
+      const prepared =
+        statement ?? database.prepare<unknown[], Record<string, unknown>>(query)
+      if (!prepared.readonly) {
+        rejectRead('Cancellation is only supported for read-only queries')
+      }
+      // Inspect SQLite's compiled functions so views and quoted function names
+      // receive the same load_extension restriction as the native authorizer.
+      const instructions = database
+        .prepare<
+          unknown[],
+          { opcode: string; p4: string | null }
+        >(`EXPLAIN ${readSql}`)
+        .all(...getBindings(readSql, params))
+      if (
+        instructions.some(
+          ({ opcode, p4 }) =>
+            (opcode === 'Function' || opcode === 'PureFunc') &&
+            p4?.toLowerCase().startsWith('load_extension('),
+        )
+      ) {
+        rejectRead('Cancellation does not support load_extension')
+      }
+      return prepared
+    } catch (error) {
+      const failure = SQLiteError.fromError(error)
+      if (failure.type !== undefined) throw failure
+      throw new SQLiteError(failure.message, {
+        type: SQLiteExceptionType.SqlExecutionError,
+        cause: error,
+      })
     }
-    return prepared
   }
   const close = () => {
     runSync(() => database.close())
@@ -153,7 +190,7 @@ export function open(options: ConnectionOptions): MockConnection {
         () =>
           queryOptions?.signal === undefined
             ? executeQuery(database, query, params)
-            : executePrepared(database, checkRead(query), params),
+            : executePrepared(database, checkRead(query, params), params),
         false,
         queryOptions?.signal,
       ),
@@ -164,7 +201,7 @@ export function open(options: ConnectionOptions): MockConnection {
         () =>
           queryOptions?.signal === undefined
             ? executeRawQuery(database, query, params)
-            : executePreparedRaw(database, checkRead(query), params),
+            : executePreparedRaw(database, checkRead(query, params), params),
         false,
         queryOptions?.signal,
       ),
@@ -194,7 +231,7 @@ export function open(options: ConnectionOptions): MockConnection {
           runAsync(
             () => {
               if (queryOptions?.signal !== undefined && statement !== undefined)
-                checkRead(query, statement)
+                checkRead(query, params, statement)
               return execute(params)
             },
             true,
@@ -205,7 +242,7 @@ export function open(options: ConnectionOptions): MockConnection {
           runAsync(
             () => {
               if (queryOptions?.signal !== undefined && statement !== undefined)
-                checkRead(query, statement)
+                checkRead(query, params, statement)
               return executeRaw(params)
             },
             true,

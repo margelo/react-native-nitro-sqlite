@@ -42,16 +42,17 @@ beforeEach(() => {
 
 it('rejects a pre-aborted read before native work, with or without a managed connection', async () => {
   const controller = new AbortController()
-  controller.abort()
+  const reason = new Error('search replaced')
+  controller.abort(reason)
   const options = { signal: controller.signal }
 
   await expect(
     NitroSQLite.executeAsync(dbName, query, undefined, options),
-  ).rejects.toMatchObject(cancelled)
+  ).rejects.toMatchObject({ ...cancelled, cause: reason })
   const db = NitroSQLite.open({ name: dbName })
   await expect(
     db.executeRawAsync(query, undefined, options),
-  ).rejects.toMatchObject(cancelled)
+  ).rejects.toMatchObject({ ...cancelled, cause: reason })
   expect(HybridNitroSQLite.createReadCancellation).not.toHaveBeenCalled()
   expect(HybridNitroSQLite.executeAsync).not.toHaveBeenCalled()
   expect(HybridNitroSQLite.executeRawAsync).not.toHaveBeenCalled()
@@ -72,9 +73,10 @@ it('removes a JS-queued read and rejects while the transaction is still open', a
   const pending = NitroSQLite.executeAsync(dbName, query, undefined, {
     signal: controller.signal,
   })
-  controller.abort()
+  const reason = { requestId: 7 }
+  controller.abort(reason)
   try {
-    await expect(pending).rejects.toMatchObject(cancelled)
+    await expect(pending).rejects.toMatchObject({ ...cancelled, cause: reason })
     expect(HybridNitroSQLite.createReadCancellation).not.toHaveBeenCalled()
     expect(HybridNitroSQLite.executeAsync).not.toHaveBeenCalled()
   } finally {
@@ -132,7 +134,9 @@ it('passes the abort to the exact native token and detaches once the read reject
   const pending = db.executeRawAsync(query, undefined, {
     signal: controller.signal,
   })
-  controller.abort()
+  const reason = new Error('deadline exceeded')
+  reason.name = 'TimeoutError'
+  controller.abort(reason)
   expect(HybridNitroSQLite.executeRawAsync).toHaveBeenCalledWith(
     dbName,
     query,
@@ -145,7 +149,7 @@ it('passes the abort to the exact native token and detaches once the read reject
       '[NativeNitroSQLiteException][OperationCancelled] SQLite read was cancelled',
     ),
   )
-  await expect(pending).rejects.toMatchObject(cancelled)
+  await expect(pending).rejects.toMatchObject({ ...cancelled, cause: reason })
   expect(removeListener).toHaveBeenCalledWith('abort', expect.any(Function))
   await expect(db.executeRawAsync(query)).resolves.toMatchObject({
     rows: [[1]],
@@ -229,4 +233,23 @@ it('does not silently drop a signal on an older native build', async () => {
       value: factory,
     })
   }
+})
+
+it('preserves a native failure if completion beats an abort', async () => {
+  const controller = new AbortController()
+  const result = deferred<ReturnType<typeof nativeRawResult>>()
+  jest
+    .mocked(HybridNitroSQLite.executeRawAsync)
+    .mockReturnValueOnce(result.promise)
+  const pending = NitroSQLite.executeRawAsync(dbName, query, undefined, {
+    signal: controller.signal,
+  })
+  controller.abort(new Error('late abort'))
+  result.reject(
+    new Error('[NativeNitroSQLiteException][SqlExecutionError] invalid SQL'),
+  )
+  await expect(pending).rejects.toMatchObject({
+    type: 'SqlExecutionError',
+    cause: undefined,
+  })
 })

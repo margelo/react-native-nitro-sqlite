@@ -27,7 +27,7 @@ export const SQLiteExceptionType = {
   CouldNotLoadFile: 'CouldNotLoadFile',
   /** An empty batch was submitted. */
   NoBatchCommandsProvided: 'NoBatchCommandsProvided',
-  /** The caller cancelled an asynchronous read. */
+  /** The caller cancelled an asynchronous read. Managed AbortSignal calls preserve signal.reason as the error's cause. */
   OperationCancelled: 'OperationCancelled',
 } as const
 
