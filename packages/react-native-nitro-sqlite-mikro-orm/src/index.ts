@@ -11,16 +11,9 @@ import {
   type AbortableOperationOptions,
   type Kysely,
 } from 'kysely'
-import {
-  BaseSqliteDialect,
-  GenericSqliteDriver,
-  type IGenericSqlite,
-} from 'kysely-generic-sqlite'
-import {
-  open,
-  type NitroSQLiteConnectionOptions,
-  type SQLiteValue,
-} from 'react-native-nitro-sqlite'
+import { BaseSqliteDialect, GenericSqliteDriver } from 'kysely-generic-sqlite'
+import type { NitroSQLiteConnectionOptions } from 'react-native-nitro-sqlite'
+import { openNitroSQLiteExecutor } from 'react-native-nitro-sqlite-kysely'
 import { readDumpStatements } from './sqlDump'
 
 /**
@@ -154,47 +147,15 @@ class NitroSQLiteConnection extends BaseSqliteConnection {
     const onCreateConnection =
       this.#replicaOptions?.onCreateConnection ??
       this.config.get('onCreateConnection')
-    const createExecutor = (): IGenericSqlite => {
-      const db = open({
-        name: dbName,
-        location,
-        readOnly,
-        encryptionKey,
-        connection: 'independent',
-      })
-
-      return {
-        db,
-        close: () => db.close(),
-        query: async (_isSelect, sql, parameters) => {
-          const result = await db.executeAsync(sql, parameters.map(bindValue))
-          const rows = result.results.map((row) =>
-            Object.fromEntries(
-              Object.entries(row).map(([column, value]) => [
-                column,
-                value instanceof ArrayBuffer ? new Uint8Array(value) : value,
-              ]),
-            ),
-          )
-
-          // Row-producing statements can leave SQLite's change and rowid counters untouched.
-          // MikroORM uses the row count for writes with RETURNING.
-          if (result.metadata) return { rows }
-
-          return {
-            rows,
-            numAffectedRows: BigInt(result.rowsAffected),
-            insertId:
-              result.insertId == null ? undefined : BigInt(result.insertId),
-          }
-        },
-      }
-    }
-
     return new NitroSQLiteDialect(() => {
       const driver = new NitroSQLiteKyselyDriver(() => {
         driver.assertCanAcquire()
-        return createExecutor()
+        return openNitroSQLiteExecutor({
+          name: dbName,
+          location,
+          readOnly,
+          encryptionKey,
+        })
       }, onCreateConnection)
       this.#dialectDriver = driver
       return driver
@@ -474,27 +435,4 @@ async function executeDumpStatements(
   if (ownsTransaction && (await rollbackDumpTransaction())) {
     throw new Error('SQLite dump left an unfinished transaction or savepoint.')
   }
-}
-
-function bindValue(value: unknown): SQLiteValue {
-  if (
-    value == null ||
-    typeof value === 'boolean' ||
-    typeof value === 'number' ||
-    typeof value === 'string' ||
-    value instanceof ArrayBuffer
-  ) {
-    return value
-  }
-
-  if (ArrayBuffer.isView(value)) {
-    return new Uint8Array(
-      value.buffer,
-      value.byteOffset,
-      value.byteLength,
-    ).slice().buffer
-  }
-
-  const type = value instanceof Date ? 'Date' : typeof value
-  throw new TypeError(`Unsupported Nitro SQLite query parameter type: ${type}`)
 }

@@ -23,6 +23,7 @@ test('publishing validates all packages and publishers before publishing in depe
     'react-native-nitro-sqlite',
     'react-native-nitro-sqlite-vec',
     'react-native-nitro-sqlite-drizzle',
+    'react-native-nitro-sqlite-kysely',
     'react-native-nitro-sqlite-mikro-orm',
     'react-native-nitro-sqlite-typeorm',
   ]) {
@@ -38,6 +39,7 @@ test('publishing validates all packages and publishers before publishing in depe
       'npm:react-native-nitro-sqlite:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
       'npm:react-native-nitro-sqlite-vec:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
       'npm:react-native-nitro-sqlite-drizzle:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
+      'npm:react-native-nitro-sqlite-kysely:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
       'npm:react-native-nitro-sqlite-mikro-orm:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
       'npm:react-native-nitro-sqlite-typeorm:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
     ],
@@ -92,11 +94,12 @@ test('retry skips a package already published from the selected commit', () => {
   })
   assert.equal(result.status, 0, result.stderr)
   const published = result.calls.filter((line) => line.startsWith('npm:'))
-  assert.equal(published.length, 4)
+  assert.equal(published.length, 5)
   assert.match(published[0]!, /^npm:react-native-nitro-sqlite-vec:/)
   assert.match(published[1]!, /^npm:react-native-nitro-sqlite-drizzle:/)
-  assert.match(published[2]!, /^npm:react-native-nitro-sqlite-mikro-orm:/)
-  assert.match(published[3]!, /^npm:react-native-nitro-sqlite-typeorm:/)
+  assert.match(published[2]!, /^npm:react-native-nitro-sqlite-kysely:/)
+  assert.match(published[3]!, /^npm:react-native-nitro-sqlite-mikro-orm:/)
+  assert.match(published[4]!, /^npm:react-native-nitro-sqlite-typeorm:/)
 })
 
 test('retry skips TypeORM publication and its publisher check when already published from the selected commit', () => {
@@ -105,7 +108,7 @@ test('retry skips TypeORM publication and its publisher check when already publi
     PUBLISH_TEST_FAIL_OIDC: 'react-native-nitro-sqlite-typeorm',
   })
   assert.equal(result.status, 0, result.stderr)
-  assert.equal(result.calls.filter((line) => line.startsWith('npm:')).length, 4)
+  assert.equal(result.calls.filter((line) => line.startsWith('npm:')).length, 5)
   assert.equal(
     result.calls.some((line) =>
       line.startsWith('npm:react-native-nitro-sqlite-typeorm:'),
@@ -146,6 +149,7 @@ test('a retry continues when npm still processes a version from the same commit'
       'react-native-nitro-sqlite',
       'react-native-nitro-sqlite-vec',
       'react-native-nitro-sqlite-drizzle',
+      'react-native-nitro-sqlite-kysely',
       'react-native-nitro-sqlite-mikro-orm',
       'react-native-nitro-sqlite-typeorm',
     ],
@@ -175,6 +179,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
       'packages/react-native-nitro-sqlite',
       'packages/react-native-nitro-sqlite-vec',
       'packages/react-native-nitro-sqlite-drizzle',
+      'packages/react-native-nitro-sqlite-kysely',
       'packages/react-native-nitro-sqlite-mikro-orm',
       'packages/react-native-nitro-sqlite-typeorm',
     ]) {
@@ -188,6 +193,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
             'react-native-nitro-sqlite': '1.0.0',
             'react-native-nitro-sqlite-vec': '1.0.0',
             'react-native-nitro-sqlite-drizzle': '1.0.0',
+            'react-native-nitro-sqlite-kysely': '1.0.0',
             'react-native-nitro-sqlite-mikro-orm': '1.0.0',
             'react-native-nitro-sqlite-typeorm': '1.0.0',
           },
@@ -234,7 +240,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
         'globalThis.fetch = async (input) => {',
         '  const url = String(input)',
         "  if (url.startsWith('https://oidc.example.invalid')) return Response.json({ value: 'fixture-identity' })",
-        "  const name = ['react-native-nitro-sqlite-vec', 'react-native-nitro-sqlite-drizzle', 'react-native-nitro-sqlite-mikro-orm', 'react-native-nitro-sqlite-typeorm'].find((addon) => url.includes(addon)) ?? 'react-native-nitro-sqlite'",
+        "  const name = ['react-native-nitro-sqlite-vec', 'react-native-nitro-sqlite-drizzle', 'react-native-nitro-sqlite-kysely', 'react-native-nitro-sqlite-mikro-orm', 'react-native-nitro-sqlite-typeorm'].find((addon) => url.includes(addon)) ?? 'react-native-nitro-sqlite'",
         "  if (url.includes('/token/exchange/')) {",
         "    appendFileSync(process.env.PUBLISH_TEST_LOG, 'trusted:' + name + '\\n')",
         "    if (name === process.env.PUBLISH_TEST_FAIL_OIDC) return new Response('', { status: 403 })",

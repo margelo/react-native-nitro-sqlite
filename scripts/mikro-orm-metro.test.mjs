@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const require = createRequire(import.meta.url)
 const { resolve } = require('metro-resolver')
 const guide = readFileSync(
-  join(root, 'docs/content/docs/integrations/mikro-orm.mdx'),
+  join(root, 'docs/content/docs/integrations/orms/mikro-orm.mdx'),
   'utf8',
 )
 const snippets = [...guide.matchAll(/```js\n([\s\S]*?)```/g)].map(

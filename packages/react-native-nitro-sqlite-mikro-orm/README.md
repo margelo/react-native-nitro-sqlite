@@ -2,7 +2,7 @@
 
 `NitroSQLiteDriver` runs MikroORM 7.2 queries against a local Nitro SQLite database in React Native.
 
-See the [MikroORM setup guide](https://github.com/margelo/react-native-nitro-sqlite/blob/2b3154ea828bc236c5bf2f6180715c0f2a26f53e/docs/content/docs/integrations/mikro-orm.mdx) for Metro setup, entity discovery, and transactions.
+See the [MikroORM setup guide](https://sqlite.margelo.com/docs/integrations/orms/mikro-orm) for Metro setup, entity discovery, and transactions.
 
 Use MikroORM's `onCreateConnection` to configure each SQLite handle before its first query. Set `PRAGMA busy_timeout` in the hook to configure how long SQLite waits for locks, in milliseconds. The hook runs again after reconnecting. A replica keeps its explicit `dbName`, `driverOptions`, and hook across reconnects. A replica uses the current ORM default for each omitted setting.
 
