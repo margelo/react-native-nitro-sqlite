@@ -40,6 +40,13 @@ test('release configuration changes only select release automation checks', () =
   )
 })
 
+test('a release manifest change alone runs release automation checks', () => {
+  assert.deepEqual(
+    enabled(selectChecks(['.release-please-manifest.json'], false)),
+    ['release'],
+  )
+})
+
 test('platform changes only select their platform', () => {
   assert.deepEqual(
     enabled(selectChecks(['example/android/app/build.gradle'], false)),
