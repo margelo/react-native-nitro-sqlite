@@ -72,11 +72,10 @@ export function openNitroSQLiteExecutor(
 
 class StandaloneDriver extends GenericSqliteDriver {
   #acquired = false
-  #closed = false
 
   override async acquireConnection(): Promise<DatabaseConnection> {
-    // Kysely's SQLite mutex grants one lease at a time, including transactions.
-    if (this.#closed) throw new Error('The Nitro SQLite connection is closed.')
+    // Kysely already holds its SQLite mutex here. If destroy won during init,
+    // executeQuery rejects on the closed handle and Kysely releases the lease.
     this.#acquired = true
     return super.acquireConnection()
   }
@@ -90,13 +89,7 @@ class StandaloneDriver extends GenericSqliteDriver {
       throw new Error(
         'Cannot close the Nitro SQLite connection while it is busy.',
       )
-    this.#closed = true
-    try {
-      await super.destroy()
-    } catch (error) {
-      this.#closed = false
-      throw error
-    }
+    await super.destroy()
   }
 }
 

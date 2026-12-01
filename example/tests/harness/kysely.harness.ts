@@ -88,6 +88,35 @@ describe('Kysely with Nitro SQLite', () => {
     })
   })
 
+  it('settles all first-use queries that race with destroy', async () => {
+    const name = `kysely-shutdown-${Date.now()}.sqlite`
+    const db = new Kysely<Database>({
+      dialect: createNitroSQLiteDialect({ name }),
+    })
+    try {
+      const queries = Promise.allSettled(
+        [1, 2, 3].map((value) =>
+          sql<{ value: number }>`select ${value} as value`.execute(db),
+        ),
+      )
+      try {
+        await db.destroy()
+      } catch (error) {
+        expect(String(error)).toContain('busy')
+      }
+      for (const [index, result] of (await queries).entries()) {
+        if (result.status === 'fulfilled') {
+          expect(result.value.rows).toEqual([{ value: index + 1 }])
+        } else {
+          expect(String(result.reason)).toMatch(/closed|not open|destroyed/i)
+        }
+      }
+    } finally {
+      await db.destroy()
+      open({ name }).delete()
+    }
+  })
+
   it('owns its handle independently and propagates binding and SQLite errors', async () => {
     await withDatabase(async (db, name) => {
       await db.insertInto('notes').values({ title: 'Read me' }).execute()
