@@ -12,6 +12,8 @@ ws_dir = ws_dir.parent until
   File.exist?("#{ws_dir}/node_modules/react-native-macos-local/scripts/react_native_pods.rb") ||
   ws_dir.expand_path.to_s == '/'
 require "#{ws_dir}/node_modules/react-native-macos-local/scripts/react_native_pods.rb"
+require Pod::Executable.execute_command('node', ['-p',
+  'require.resolve("react-native-nitro-modules/cocoapods.rb", { paths: [process.argv[1]] })', __dir__]).strip
 
 react_native_macos_path = ws_dir.join('node_modules', 'react-native-macos-local').relative_path_from(Pathname.new(__dir__))
 
@@ -20,6 +22,7 @@ prepare_react_native_project!
 target 'NitroSQLiteExample-macOS' do
   platform :macos, '14.0'
   use_native_modules!(['node', File.join(__dir__, 'scripts', 'react-native-macos-config.js')])
+  use_nitro_modules!
 
   use_react_native!(
     :path => react_native_macos_path.to_s,
@@ -30,5 +33,6 @@ target 'NitroSQLiteExample-macOS' do
 
   post_install do |installer|
     react_native_post_install(installer, react_native_macos_path.to_s)
+    nitro_post_install(installer)
   end
 end

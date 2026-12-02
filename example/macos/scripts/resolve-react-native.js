@@ -28,7 +28,7 @@ Module._resolveFilename = function resolveMacOSReactNative(
   return resolveFilename.call(this, request, parent, isMain, options)
 }
 
-// React Native macOS 0.81.9 uses its project resolver for dependencies. Use
+// React Native macOS 0.83.0 uses its project resolver for dependencies. Use
 // the Apple dependency resolver so explicit macOS exclusions stay effective.
 const macosConfig = require('react-native-macos-local/react-native.config.js')
 const {

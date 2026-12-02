@@ -17,11 +17,11 @@
     "expo-status-bar": "^1.12.1",
     "mocha": "^10.1.0",
     "readable-stream": "^4.7.0",
-    "react": "19.1.4",
-    "react-native": "0.81.6",
+    "react": "19.2.0",
+    "react-native": "0.83.10",
     "react-native-get-random-values": "^2.0.0",
-    "react-native-macos-local": "npm:react-native-macos@0.81.9",
-    "react-native-nitro-modules": "0.37.2",
+    "react-native-macos-local": "npm:react-native-macos@0.83.0",
+    "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
     "react-native-nitro-sqlite": "workspace:*",
     "react-native-nitro-sqlite-drizzle": "workspace:*",
     "react-native-nitro-sqlite-vec": "workspace:*",
@@ -32,13 +32,13 @@
   },
   "devDependencies": {
     "@babel/plugin-transform-class-static-block": "^7.28.3",
-    "@react-native-community/cli": "19.1.2",
-    "@react-native-community/cli-platform-android": "19.1.2",
-    "@react-native-community/cli-platform-apple": "19.1.2",
-    "@react-native-community/cli-platform-ios": "19.1.2",
-    "@react-native/babel-preset": "0.81.6",
+    "@react-native-community/cli": "20.0.0",
+    "@react-native-community/cli-platform-android": "20.0.0",
+    "@react-native-community/cli-platform-apple": "20.0.0",
+    "@react-native-community/cli-platform-ios": "20.0.0",
+    "@react-native/babel-preset": "0.83.10",
     "babel-plugin-inline-import": "3.0.0",
-    "@react-native/community-cli-plugin": "0.81.6",
-    "@react-native/metro-config": "0.81.6"
+    "@react-native/community-cli-plugin": "0.83.10",
+    "@react-native/metro-config": "0.83.10"
   }
 }
