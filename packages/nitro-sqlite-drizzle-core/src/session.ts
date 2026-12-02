@@ -162,8 +162,8 @@ export class NitroSQLiteSession<
  * Use it for queries and nested transactions only while the callback is active.
  * Await each nested call before using its parent handle again. Descendants must
  * nest through the handle supplied to their own callback, not an ancestor handle.
- * Queries and prepared queries through a child reject after its callback ends,
- * even while the parent transaction remains active.
+ * Queries and prepared queries through a child reject after its callback or an
+ * ancestor's callback ends, even while the outer transaction remains active.
  * Inherited `rollback()` throws Drizzle's `TransactionRollbackError`; an error
  * escaping the outer callback becomes a `NitroSQLiteError` with message `Rollback`.
  * @typeParam TFullSchema Full schema object supplied to Drizzle.
@@ -181,9 +181,9 @@ export class NitroSQLiteTransaction<
   /** @internal Drizzle entity discriminator. */
   static override readonly [entityKind]: string = 'NitroSQLiteTransaction'
 
-  private nestedState:
-    | { kind: 'ready' | 'closed' }
-    | { kind: 'running'; completion: Promise<unknown> } = { kind: 'ready' }
+  private nestedState: 'ready' | 'running' | 'closed' = 'ready'
+
+  private parent?: NitroSQLiteTransaction<TFullSchema, TSchema>
 
   // Savepoint failures leave the stack uncertain, so the outer transaction must fail.
   private context: { failure?: { error: unknown } } = {}
@@ -210,7 +210,7 @@ export class NitroSQLiteTransaction<
       resultType,
       dialect,
       transactionSession.withScope(() => {
-        if (this.nestedState.kind === 'closed') {
+        if (this.isFinished()) {
           throw new Error(
             'Cannot execute query on a finished transaction handle.',
           )
@@ -231,35 +231,38 @@ export class NitroSQLiteTransaction<
    * @param transaction Callback whose changes roll back to the savepoint if it throws.
    * @returns The callback result after releasing the savepoint.
    * @throws Rejects on overlap, a finished handle, or a callback that returns with
-   * an active child. Callback errors roll back and release the savepoint, then
-   * reject with the original error. Catch these errors in the parent to continue.
-   * Savepoint failures also force the outer transaction to roll back, even if
-   * caught. A cleanup failure preserves both errors in an AggregateError cause.
+   * an active child. That child's handle finishes with the parent callback, so its
+   * later queries and its call reject. Callback errors roll back and release the
+   * savepoint, then reject with the original error. Catch these errors in the
+   * parent to continue. Savepoint failures also force the outer transaction to
+   * roll back, even if caught. A cleanup failure preserves both errors in an AggregateError cause.
    */
   override async transaction<T>(
     transaction: (
       tx: NitroSQLiteTransaction<TFullSchema, TSchema>,
     ) => Promise<T>,
   ): Promise<T> {
-    if (this.nestedState.kind !== 'ready') {
+    if (this.isFinished()) {
       throw new Error(
-        this.nestedState.kind === 'closed'
-          ? 'Cannot start a nested transaction on a finished transaction handle.'
-          : 'Overlapping nested transactions are not supported. Await the previous transaction call on this handle; use the child handle for deeper nesting.',
+        'Cannot start a nested transaction on a finished transaction handle.',
+      )
+    }
+    if (this.nestedState === 'running') {
+      throw new Error(
+        'Overlapping nested transactions are not supported. Await the previous transaction call on this handle; use the child handle for deeper nesting.',
       )
     }
     if (this.context.failure) throw this.context.failure.error
 
     // Reserve the handle before SQL logging or execution can reenter caller code.
-    const completion = Promise.resolve().then(() =>
-      this.runNestedTransaction(transaction),
-    )
-    this.nestedState = { kind: 'running', completion }
+    this.nestedState = 'running'
     try {
-      return await completion
+      return await Promise.resolve().then(() =>
+        this.runNestedTransaction(transaction),
+      )
     } finally {
-      if (this.nestedState.kind === 'running') {
-        this.nestedState = { kind: 'ready' }
+      if (this.nestedState === 'running') {
+        this.nestedState = 'ready'
       }
     }
   }
@@ -270,12 +273,12 @@ export class NitroSQLiteTransaction<
   ): Promise<T> {
     try {
       const result = await callback(this)
-      await this.finishCallback()
+      this.finishCallback()
       if (this.context.failure) throw this.context.failure.error
       return result
     } catch (error) {
       try {
-        await this.finishCallback()
+        this.finishCallback()
       } catch (cleanupError) {
         throw new Error(
           'Transaction callback and nested transaction cleanup failed',
@@ -288,19 +291,19 @@ export class NitroSQLiteTransaction<
     }
   }
 
-  private async finishCallback(): Promise<void> {
-    const state = this.nestedState
-    this.nestedState = { kind: 'closed' }
-    if (state.kind === 'running') {
-      // Drain descendants before the parent rolls back or releases their savepoints.
-      const [outcome] = await Promise.allSettled([state.completion])
+  private finishCallback(): void {
+    const hasActiveChild = this.nestedState === 'running'
+    // Closing this scope also finishes every descendant, so cleanup need not wait for them.
+    this.nestedState = 'closed'
+    if (hasActiveChild) {
       throw new Error(
         'Await every nested transaction call before its parent callback finishes.',
-        {
-          cause: outcome?.status === 'rejected' ? outcome.reason : undefined,
-        },
       )
     }
+  }
+
+  private isFinished(): boolean {
+    return this.nestedState === 'closed' || (this.parent?.isFinished() ?? false)
   }
 
   private async runNestedTransaction<T>(
@@ -317,12 +320,15 @@ export class NitroSQLiteTransaction<
       this.nestedIndex + 1,
     )
     tx.context = this.context
+    tx.parent = this
     await this.runSavepoint(`savepoint ${savepointName}`)
     try {
       const result = await tx.runCallback(transaction)
       await this.runSavepoint(`release savepoint ${savepointName}`)
       return result
     } catch (error) {
+      // A finished parent already ended or will roll back past this savepoint.
+      if (this.isFinished()) throw error
       try {
         await this.runSavepoint(`rollback to savepoint ${savepointName}`)
         await this.runSavepoint(`release savepoint ${savepointName}`)
@@ -336,6 +342,9 @@ export class NitroSQLiteTransaction<
   }
 
   private async runSavepoint(query: string): Promise<void> {
+    if (this.isFinished()) {
+      throw new Error('Cannot execute query on a finished transaction handle.')
+    }
     try {
       await this.transactionSession.run(sql.raw(query))
     } catch (error) {
@@ -482,6 +491,7 @@ export class NitroSQLitePreparedQuery<
   private bindParams(
     placeholderValues: Record<string, unknown> | undefined,
   ): SQLiteQueryParams {
+    this.assertActive?.()
     const params = fillPlaceholders(
       this.query.params,
       placeholderValues ?? {},
@@ -495,6 +505,7 @@ export class NitroSQLitePreparedQuery<
         : value,
     )
     this.logger.logQuery(this.query.sql, params)
+    // The logger can reenter caller code that finishes the scope.
     this.assertActive?.()
     return params as SQLiteQueryParams
   }
