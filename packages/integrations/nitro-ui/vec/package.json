@@ -37,6 +37,7 @@
     "typecheck": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
     "build": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
     "prepack": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
+    "prepublishOnly": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
     "pack": "bun pm pack",
     "test:materialize": "node scripts/materialize.mjs && node --test scripts/materialize.test.mjs"
   },

@@ -4,7 +4,7 @@ import {
   prereleaseIdentifiers,
 } from './release-plan.ts'
 
-/** Packages published together, in dependency order. */
+/** Packages published together, in dependency order: the React Native family, then the NitroUI family. */
 export const releasePackages = [
   'react-native-nitro-sqlite',
   'react-native-nitro-sqlite-vec',
@@ -12,6 +12,12 @@ export const releasePackages = [
   'react-native-nitro-sqlite-kysely',
   'react-native-nitro-sqlite-mikro-orm',
   'react-native-nitro-sqlite-typeorm',
+  'nitro-sqlite',
+  'nitro-sqlite-vec',
+  'nitro-sqlite-drizzle',
+  'nitro-sqlite-kysely',
+  'nitro-sqlite-mikro-orm',
+  'nitro-sqlite-typeorm',
 ]
 
 /** Select the channel without moving latest backwards on maintenance releases.

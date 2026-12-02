@@ -208,7 +208,7 @@
         "@types/node": "^25.0.0",
         "better-sqlite3": "^12.11.1",
         "kysely": "0.29.9",
-        "nitro-sqlite": "workspace:*",
+        "nitro-sqlite": "11.0.0",
         "typescript": "^6.0.3",
       },
       "peerDependencies": {
@@ -228,7 +228,7 @@
         "@types/node": "^25.0.0",
         "better-sqlite3": "^12.11.1",
         "kysely": "0.29.9",
-        "nitro-sqlite": "workspace:*",
+        "nitro-sqlite": "11.0.0",
         "typescript": "^6.0.3",
       },
       "peerDependencies": {
@@ -241,7 +241,7 @@
       "name": "nitro-sqlite-typeorm",
       "version": "11.0.0",
       "devDependencies": {
-        "nitro-sqlite": "workspace:*",
+        "nitro-sqlite": "11.0.0",
         "typeorm": "1.1.2",
         "typescript": "^6.0.3",
       },

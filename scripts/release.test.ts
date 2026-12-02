@@ -87,6 +87,30 @@ test('validates internal dependency versions before publication', () => {
   })
 })
 
+test('NitroUI package versions and internal pins must match the release version', () => {
+  for (const [path, field] of [
+    ['packages/nitro-sqlite/package.json', 'version'],
+    ['packages/integrations/nitro-ui/vec/package.json', 'version'],
+    ['packages/integrations/nitro-ui/kysely/package.json', 'devDependencies'],
+    ['packages/integrations/nitro-ui/mikro-orm/package.json', 'dependencies'],
+  ] as const) {
+    fixture((directory) => {
+      validateReleaseVersions('1.0.0')
+      const manifestPath = join(directory, path)
+      const metadata = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      if (field === 'version') metadata.version = '0.9.0'
+      else if (field === 'devDependencies')
+        metadata.devDependencies['nitro-sqlite'] = '0.9.0'
+      else metadata.dependencies['nitro-sqlite-kysely'] = '0.9.0'
+      writeFileSync(manifestPath, JSON.stringify(metadata))
+      assert.throws(
+        () => validateReleaseVersions('1.0.0'),
+        new RegExp(`${path}: .*does not match`),
+      )
+    })
+  }
+})
+
 test('version parsing accepts prereleases and rejects build metadata and unsafe components', () => {
   assert.deepEqual(parseVersion('10.1.0'), [10, 1, 0])
   assert.deepEqual(parseVersion('11.0.0-nitro-v1.0'), [11, 0, 0])
@@ -355,7 +379,7 @@ test('Release Please updates every public version and keeps the configured chang
     },
   )
   try {
-    for (const version of ['2.0.0', '2.0.0-nitro-v1.0']) {
+    for (const version of ['2.0.0', '2.0.0-nitro-v1.0', '11.0.0-alpha.0']) {
       const strategy = new Node({
         github: client,
         targetBranch: 'maintenance',
@@ -481,6 +505,12 @@ function fixture(run: (directory: string) => void): void {
       'packages/integrations/react-native/typeorm/package.json',
       'examples/react-native/package.json',
       'examples/react-native/macos/package.json',
+      'packages/nitro-sqlite/package.json',
+      'packages/integrations/nitro-ui/vec/package.json',
+      'packages/integrations/nitro-ui/drizzle/package.json',
+      'packages/integrations/nitro-ui/kysely/package.json',
+      'packages/integrations/nitro-ui/mikro-orm/package.json',
+      'packages/integrations/nitro-ui/typeorm/package.json',
     ]) {
       mkdirSync(join(directory, path, '..'), { recursive: true })
       writeFileSync(
@@ -494,8 +524,12 @@ function fixture(run: (directory: string) => void): void {
             'react-native-nitro-sqlite-kysely': '1.0.0',
             'react-native-nitro-sqlite-mikro-orm': '1.0.0',
             'react-native-nitro-sqlite-typeorm': '1.0.0',
+            'nitro-sqlite-kysely': '1.0.0',
           },
-          devDependencies: { 'react-native-nitro-sqlite': '1.0.0' },
+          devDependencies: {
+            'react-native-nitro-sqlite': '1.0.0',
+            'nitro-sqlite': '1.0.0',
+          },
         }),
       )
     }

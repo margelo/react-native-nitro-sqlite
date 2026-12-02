@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "kysely": "0.29.9",
-    "nitro-sqlite": "workspace:*",
+    "nitro-sqlite": "11.0.0",
     "better-sqlite3": "^12.11.1",
     "@types/node": "^25.0.0",
     "typescript": "^6.0.3"

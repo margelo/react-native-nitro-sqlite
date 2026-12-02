@@ -109,6 +109,25 @@ export function validateReleaseVersions(version: string): void {
       'examples/react-native/macos/package.json',
       ['dependencies.react-native-nitro-sqlite-typeorm'],
     ],
+    ['packages/nitro-sqlite/package.json', ['version']],
+    ['packages/integrations/nitro-ui/vec/package.json', ['version']],
+    ['packages/integrations/nitro-ui/drizzle/package.json', ['version']],
+    [
+      'packages/integrations/nitro-ui/kysely/package.json',
+      ['version', 'devDependencies.nitro-sqlite'],
+    ],
+    [
+      'packages/integrations/nitro-ui/mikro-orm/package.json',
+      [
+        'version',
+        'devDependencies.nitro-sqlite',
+        'dependencies.nitro-sqlite-kysely',
+      ],
+    ],
+    [
+      'packages/integrations/nitro-ui/typeorm/package.json',
+      ['version', 'devDependencies.nitro-sqlite'],
+    ],
   ] satisfies [string, string[]][]) {
     const manifest: unknown = JSON.parse(readFileSync(path, 'utf8'))
     for (const field of fields) {
