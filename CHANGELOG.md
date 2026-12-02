@@ -1,5 +1,41 @@
 # Changelog
 
+## [11.0.0-alpha.0](https://github.com/margelo/nitro-sqlite/compare/v10.5.0...v11.0.0-alpha.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* Requires React Native 0.88 and Nitro V1.
+
+### ✨ Features
+
+* add Nitro V1 support ([#605](https://github.com/margelo/nitro-sqlite/issues/605)) ([1fd4e28](https://github.com/margelo/nitro-sqlite/commit/1fd4e280b4ba7d6207339bd22750a65f634b817e))
+* add the NitroUI SQLite adapter ([#611](https://github.com/margelo/nitro-sqlite/issues/611)) ([6696ceb](https://github.com/margelo/nitro-sqlite/commit/6696ceb2f5649031103764b7fca191bdab6de777))
+* add the NitroUI SQLite example app ([#614](https://github.com/margelo/nitro-sqlite/issues/614)) ([b94d204](https://github.com/margelo/nitro-sqlite/commit/b94d20495386538cbdca8e709c70e2a26f7a59d7))
+* add Vec, Drizzle, Kysely, MikroORM and TypeORM for NitroUI ([#613](https://github.com/margelo/nitro-sqlite/issues/613)) ([d4fd983](https://github.com/margelo/nitro-sqlite/commit/d4fd983a7c8d256f65defc9a7f7cc898ac7da5bb))
+
+
+### 🐛 Bug Fixes
+
+* require core 11 in the vec and Drizzle peer ranges ([#620](https://github.com/margelo/nitro-sqlite/issues/620)) ([3e36f58](https://github.com/margelo/nitro-sqlite/commit/3e36f58ab97fdbe2369c3cd290443900540ea497))
+
+
+### 🔄 Code Refactoring
+
+* organize React Native packages and examples by runtime ([#612](https://github.com/margelo/nitro-sqlite/issues/612)) ([e173e7f](https://github.com/margelo/nitro-sqlite/commit/e173e7fae4cdfd0798aaca06f31e0cd155fcdf01))
+* share SQLite sources across hosts ([#610](https://github.com/margelo/nitro-sqlite/issues/610)) ([10612cb](https://github.com/margelo/nitro-sqlite/commit/10612cb98a92c817a4d4108eeb6d6b8efd4fd0e8))
+
+
+### 🏗️ Project configuration and build flow
+
+* point package metadata and links to margelo/nitro-sqlite ([#617](https://github.com/margelo/nitro-sqlite/issues/617)) ([9c448f0](https://github.com/margelo/nitro-sqlite/commit/9c448f09b7b5aa361683590a5d880f33a06b8b20))
+
+
+### 📚 Documentation
+
+* cover React Native and NitroUI installation and usage ([#615](https://github.com/margelo/nitro-sqlite/issues/615)) ([8357e7d](https://github.com/margelo/nitro-sqlite/commit/8357e7d7e0cdde9dcf066874cf1d2c84012ca027))
+* install the 11.0.0 alpha from the alpha tag ([#621](https://github.com/margelo/nitro-sqlite/issues/621)) ([da6cd27](https://github.com/margelo/nitro-sqlite/commit/da6cd27cc0e526097e91b4aa16bfa39a468c4be4))
+
 ## [10.5.0](https://github.com/margelo/react-native-nitro-sqlite/compare/v10.4.0...v10.5.0) (2026-12-01)
 
 

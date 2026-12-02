@@ -1,6 +1,6 @@
 {
   "name": "react-native-nitro-sqlite-drizzle",
-  "version": "10.5.0",
+  "version": "11.0.0-alpha.0",
   "description": "Drizzle ORM driver for react-native-nitro-sqlite.",
   "source": "./src/index.ts",
   "react-native": "./src/index.ts",
@@ -52,7 +52,7 @@
     "drizzle-kit": "0.31.11",
     "drizzle-orm": "0.45.4",
     "react": "19.3.1",
-    "react-native-nitro-sqlite": "10.5.0",
+    "react-native-nitro-sqlite": "11.0.0-alpha.0",
     "typescript": "^5.8.3"
   },
   "jest": {

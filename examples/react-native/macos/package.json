@@ -28,7 +28,7 @@
     "util": "^0.12.5",
     "drizzle-orm": "0.45.4",
     "react-native-nitro-sqlite-drizzle": "workspace:*",
-    "react-native-nitro-sqlite-typeorm": "10.5.0"
+    "react-native-nitro-sqlite-typeorm": "11.0.0-alpha.0"
   },
   "devDependencies": {
     "@babel/plugin-transform-class-static-block": "^7.28.3",
