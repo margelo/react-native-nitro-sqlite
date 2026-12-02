@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { resolveSourcePath } from '../site-repository.mjs'
 
 const api = JSON.parse(
   readFileSync(
@@ -46,6 +47,7 @@ const requiredExports = {
     'NativeSQLite',
     'NativePreparedStatement',
     'NativeQueryResult',
+    'NativeQueryResultBinding',
     'NativeQueryRows',
     'NativeRawQueryResult',
     'NitroSQLiteRawQueryResult',
@@ -244,6 +246,13 @@ for (const page of pages) {
     const sourcePath = href.match(
       /^https:\/\/github\.com\/margelo\/nitro-sqlite\/blob\/[^/]+\/(packages\/[^#]+)#L\d+$/,
     )?.[1]
+    if (sourcePath) {
+      assert.equal(
+        resolveSourcePath(sourcePath),
+        sourcePath,
+        `API source link points to materialized output: ${sourcePath}`,
+      )
+    }
     if (sourcePath?.startsWith('packages/react-native-nitro-sqlite-typeorm/')) {
       assert.ok(
         existsSync(new URL(`../../${sourcePath}`, import.meta.url)),

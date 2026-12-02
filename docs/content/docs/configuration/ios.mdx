@@ -26,22 +26,30 @@ React Native 0.88 refuses a plain SwiftPM update while CocoaPods is integrated. 
 Databases use Documents by default. To use `Library/Application Support`, add this to your app's `Info.plist`:
 
 ```xml
-<key>RNNitroSQLite_DatabaseLocation</key>
+<key>NitroSQLite_DatabaseLocation</key>
 <string>ApplicationSupport</string>
 ```
 
 Existing databases and their sidecar files move when next opened or attached. Switching back to `Documents` does not move them back. See [file locations](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases) for the `location` option.
+
+`RNNitroSQLite_DatabaseLocation` remains supported when `NitroSQLite_DatabaseLocation` is absent. If both keys exist, `NitroSQLite_DatabaseLocation` wins. Renaming the key without changing its value uses the same directory and does not move databases.
+
+The selected value must be a string. A non-string value throws an error that names the key, including when the legacy key has a valid value.
 
 ## App groups
 
 Enable the App Groups capability for your app and extension, then add the group identifier to `Info.plist`:
 
 ```xml
-<key>RNNitroSQLite_AppGroup</key>
+<key>NitroSQLite_AppGroup</key>
 <string>group.example.shared</string>
 ```
 
 The group container takes precedence over the database location setting. An invalid or inaccessible container causes initialization to throw.
+
+`RNNitroSQLite_AppGroup` remains supported when `NitroSQLite_AppGroup` is absent. If both keys exist, `NitroSQLite_AppGroup` wins. Both key names resolve the same group identifier to the same container.
+
+The selected group identifier must be a string. A non-string value throws an error that names the key.
 
 ## Build settings
 
