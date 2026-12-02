@@ -1,7 +1,17 @@
 {
   "extends": "nitro-ui-cli/tsconfig.json",
-  "include": ["src", "Modules/*/src", "tests"],
+  // The bundler uses the nearest tsconfig that includes a file, so this covers every bundled app file.
+  // Otherwise generated files fall back to the repository's root tsconfig and its React Native presets.
+  "include": [
+    "src",
+    "Modules/*/src",
+    "Modules/*/nitrogen",
+    "generated",
+    ".nitro/vendor",
+    "tests"
+  ],
   "compilerOptions": {
+    "allowJs": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "types": ["mocha", "chai", "chance"]
