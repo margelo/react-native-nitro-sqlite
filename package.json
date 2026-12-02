@@ -12,12 +12,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/margelo/react-native-nitro-sqlite.git"
+    "url": "git+https://github.com/margelo/nitro-sqlite.git"
   },
   "author": "Margelo <hello@margelo.com> (https://github.com/margelo)",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/margelo/react-native-nitro-sqlite/issues"
+    "url": "https://github.com/margelo/nitro-sqlite/issues"
   },
   "homepage": "https://sqlite.margelo.com",
   "scripts": {

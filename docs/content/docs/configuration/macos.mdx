@@ -18,10 +18,10 @@ Databases use an app-specific Application Support directory. See [file locations
 
 ## Apple build options
 
-Use [Configuration](/docs/configuration) for shared `package.json` settings. For system SQLite, environment overrides, and additional compile flags, use the [10.x CocoaPods options](https://github.com/margelo/react-native-nitro-sqlite/blob/v10.4.0/docs/content/docs/configuration/ios.mdx#bundled-or-system-sqlite) from `macos`.
+Use [Configuration](/docs/configuration) for shared `package.json` settings. For system SQLite, environment overrides, and additional compile flags, use the [10.x CocoaPods options](https://github.com/margelo/nitro-sqlite/blob/v10.4.0/docs/content/docs/configuration/ios.mdx#bundled-or-system-sqlite) from `macos`.
 
 For vector search, install `react-native-nitro-sqlite-vec@10` and run `NITRO_SQLITE_VEC=1 pod install` from `macos`. Rebuild and follow the [vector search guide](/docs/integrations/vector-search).
 
 ## Run the example
 
-Use the [example from the 10.4.0 tag](https://github.com/margelo/react-native-nitro-sqlite/tree/v10.4.0/example/macos). It requires macOS 14 or later. Install its workspace and Ruby dependencies, then run the `pods:macos` and `macos` scripts. To run Metro separately, use the `start` script and pass `--no-packager` to `macos`. For a release build, pass `--mode Release --no-packager`.
+Use the [example from the 10.4.0 tag](https://github.com/margelo/nitro-sqlite/tree/v10.4.0/example/macos). It requires macOS 14 or later. Install its workspace and Ruby dependencies, then run the `pods:macos` and `macos` scripts. To run Metro separately, use the `start` script and pass `--no-packager` to `macos`. For a release build, pass `--mode Release --no-packager`.

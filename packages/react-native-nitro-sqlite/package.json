@@ -86,12 +86,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/margelo/react-native-nitro-sqlite.git"
+    "url": "git+https://github.com/margelo/nitro-sqlite.git"
   },
   "author": "Christoph Pader",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/margelo/react-native-nitro-sqlite/issues"
+    "url": "https://github.com/margelo/nitro-sqlite/issues"
   },
   "homepage": "https://sqlite.margelo.com",
   "publishConfig": {
