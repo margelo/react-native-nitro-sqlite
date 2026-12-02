@@ -1,0 +1,9 @@
+{
+  "extends": "nitro-ui-cli/tsconfig.json",
+  "include": ["src", "Modules/*/src", "tests"],
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "types": ["mocha", "chai", "chance"]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "applicationId": "com.margelo.nitrouisqlite.example",
+  "ios": {
+    "databaseLocation": "Documents"
+  }
+}

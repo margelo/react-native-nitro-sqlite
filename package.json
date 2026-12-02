@@ -39,7 +39,9 @@
     "prepare": "node scripts/prepare-workspace-sources.mjs",
     "test:orm": "bun run --cwd packages/react-native-nitro-sqlite build && node --test shared/orm/materialize.test.mjs && bun run --filter '*-kysely' --filter '*-mikro-orm' --filter '*-typeorm' test",
     "example:react-native": "bun --cwd examples/react-native",
-    "test:materialize": "node --test scripts/materialize-sqlite-sources.test.mjs"
+    "test:materialize": "node --test scripts/materialize-sqlite-sources.test.mjs",
+    "standalone": "bun --cwd examples/nitro-ui",
+    "example:nitro-ui": "bun --cwd examples/nitro-ui"
   },
   "engines": {
     "node": ">=22.13.0"
