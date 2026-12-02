@@ -35,3 +35,8 @@ native-ci:
           - '.github/workflows/test-harness-android.yml'
           - '.github/workflows/test-harness-ios.yml'
           - '.github/workflows/test-macos.yml'
+          # Only the native jobs build the NitroUI example and its packages.
+          - 'examples/nitro-ui/**'
+          - 'packages/nitro-sqlite/**'
+          - 'packages/integrations/nitro-ui/**'
+          - '.github/workflows/build-nitro-ui.yml'

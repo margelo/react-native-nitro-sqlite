@@ -110,7 +110,7 @@ test('shared query result sources and headers select C++ and native platform che
   ]) {
     assert.deepEqual(
       enabled(selectChecks([`packages/nitro-sqlite-core/cpp/${file}`], false)),
-      ['cpp_format', 'cpp_tests', 'android', 'ios', 'macos'],
+      ['cpp_format', 'cpp_tests', 'android', 'ios', 'macos', 'nitro_ui'],
       file,
     )
   }
@@ -124,7 +124,22 @@ test('shared in-app tests select TypeScript and native platform checks', () => {
         false,
       ),
     ),
-    ['typescript', 'android', 'ios', 'macos'],
+    ['typescript', 'android', 'ios', 'macos', 'nitro_ui'],
+  )
+})
+
+test('NitroUI example changes select its type checks and native build only', () => {
+  assert.deepEqual(
+    enabled(selectChecks(['examples/nitro-ui/src/App.tsx'], false)),
+    ['typescript', 'nitro_ui'],
+  )
+  assert.deepEqual(
+    enabled(selectChecks(['examples/nitro-ui/native-settings.json'], false)),
+    ['typescript', 'nitro_ui'],
+  )
+  assert.equal(
+    selectChecks(['examples/react-native/src/App.tsx'], false).nitro_ui,
+    false,
   )
 })
 
@@ -189,8 +204,9 @@ test('canonical engine and platform overlays retain the existing RN checks', () 
         ] satisfies [string, string],
     ),
   ] satisfies [string, string][]) {
+    // The shared core also builds into the NitroUI example.
     assert.deepEqual(
-      selectChecks([extracted], false),
+      { ...selectChecks([extracted], false), nitro_ui: false },
       selectChecks([original], false),
     )
   }
