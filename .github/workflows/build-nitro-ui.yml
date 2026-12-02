@@ -1,0 +1,89 @@
+name: Build the NitroUI example
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: NitroUI iOS Release build
+    # Nitro V1 requires Swift 6.4, which GitHub provides in its Xcode 27 image.
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # The example has its own lockfile and Bun version, separate from the repository root.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: examples/nitro-ui/package.json
+
+      - name: Select Xcode 27.0
+        run: sudo xcode-select -s /Applications/Xcode_27.0.app/Contents/Developer
+
+      - name: Install dependencies and generate the native projects
+        working-directory: examples/nitro-ui
+        run: bun install --frozen-lockfile
+
+      # Release builds also bundle the JavaScript in Xcode, so this covers the app code too.
+      - name: Build the app for the iOS simulator
+        working-directory: examples/nitro-ui
+        run: bun run ios --build-only --release
+
+  android:
+    name: NitroUI Android Release build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: examples/nitro-ui/package.json
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 17
+          java-package: jdk
+
+      - name: Restore Gradle dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          # The Gradle project is generated during installation, so the lockfile pins its inputs.
+          key: ${{ runner.os }}-gradle-nitro-ui-${{ hashFiles('examples/nitro-ui/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-nitro-ui-
+
+      - name: Install dependencies and generate the native projects
+        working-directory: examples/nitro-ui
+        run: bun install --frozen-lockfile
+
+      - name: Build the release APK
+        working-directory: examples/nitro-ui
+        run: bun run android --build-only --release --abi x86_64
+
+      - name: Stop Gradle Daemon
+        if: always() && hashFiles('examples/nitro-ui/android/gradlew') != ''
+        working-directory: examples/nitro-ui/android
+        run: ./gradlew --stop

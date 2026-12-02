@@ -40,6 +40,7 @@ export function selectChecks(files: string[], full: boolean) {
     ]),
     ios: selected(patterns.ios),
     macos: selected(patterns.macos),
+    nitro_ui: selected(patterns.nitro_ui),
     release: selected([
       '.github/workflows/**',
       'scripts/**',

@@ -370,5 +370,18 @@
     "packages/integrations/react-native/{drizzle,vec}/scripts/**",
     "packages/nitro-sqlite-core/scripts/**",
     "packages/nitro-sqlite-core/package.json"
+  ],
+  "nitro_ui": [
+    ".github/workflows/**",
+    ".github/actions/**",
+    ".github/ci-paths.json",
+    "scripts/ci*",
+    "examples/nitro-ui/**",
+    "examples/shared/**",
+    "packages/nitro-sqlite/**",
+    "packages/nitro-sqlite-core/**",
+    "packages/nitro-sqlite-drizzle-core/**",
+    "packages/integrations/nitro-ui/**",
+    "shared/orm/**"
   ]
 }

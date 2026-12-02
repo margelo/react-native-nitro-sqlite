@@ -73,6 +73,7 @@ jobs:
       android_configuration: ${{ steps.select.outputs.android_configuration }}
       ios: ${{ steps.select.outputs.ios }}
       macos: ${{ steps.select.outputs.macos }}
+      nitro_ui: ${{ steps.select.outputs.nitro_ui }}
       macos_pods: ${{ steps.pods.outputs.macos_pods }}
     steps:
       - uses: actions/checkout@v7
@@ -310,13 +311,21 @@ jobs:
       ref: ${{ inputs.ref }}
       lockfile: ${{ needs.checks.outputs.macos_pods == 'true' }}
 
+  nitro-ui:
+    name: NitroUI example
+    needs: checks
+    if: needs.checks.outputs.native == 'true' && needs.checks.outputs.nitro_ui == 'true'
+    uses: ./.github/workflows/build-nitro-ui.yml
+    with:
+      ref: ${{ inputs.ref }}
+
   report:
     name: Report native failures to the merged PR
-    needs: [checks, hermes, android, swiftpm, ios, macos]
+    needs: [checks, hermes, android, swiftpm, ios, macos, nitro-ui]
     if: >-
       always() && needs.checks.outputs.pull_request != '' &&
       (needs.hermes.result == 'failure' || needs.android.result == 'failure' || needs.swiftpm.result == 'failure' ||
-      needs.ios.result == 'failure' || needs.macos.result == 'failure')
+      needs.ios.result == 'failure' || needs.macos.result == 'failure' || needs.nitro-ui.result == 'failure')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
