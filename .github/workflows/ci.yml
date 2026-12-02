@@ -278,6 +278,9 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      # The React Native package copies its C++ and SQLite sources from nitro-sqlite-core.
+      - name: Copy the shared core sources into the React Native package
+        run: node packages/react-native-nitro-sqlite/scripts/prepare-sources.mjs
       - name: Test SQLite Swift package configuration
         env:
           DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
