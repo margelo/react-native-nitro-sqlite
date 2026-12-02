@@ -10,7 +10,7 @@ import { Platform } from 'react-native'
 import {
   createReaderWorkload,
   type ReaderWorkload,
-} from '@/benchmarks/readerConnectionWorkload'
+} from '../../../shared/benchmarks/readerConnectionWorkload'
 import { measureReaderConnectionSample } from '@/benchmarks/readerConnections'
 
 describe('reader connection benchmark', () => {

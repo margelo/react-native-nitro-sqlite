@@ -113,10 +113,7 @@ function createReadBursts(workload: ReaderWorkloadName): ReadQuery[][] {
   ])
 }
 
-async function searchHistory(
-  db: Connection,
-  term: string,
-): Promise<unknown[]> {
+async function searchHistory(db: Connection, term: string): Promise<unknown[]> {
   const result = await db.executeAsync(
     `SELECT m.id, m.body, m.sent_at, u.name AS authorName
      FROM messages m JOIN users u ON u.id = m.author_id

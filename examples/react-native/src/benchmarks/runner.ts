@@ -20,7 +20,8 @@ export function runBenchmarkCases(
 }
 
 function getBenchmarkRuntime() {
-  const model = 'Model' in Platform.constants ? Platform.constants.Model : undefined
+  const model =
+    'Model' in Platform.constants ? Platform.constants.Model : undefined
   return {
     appVersion: version,
     platform: Platform.OS,
@@ -32,8 +33,14 @@ function getBenchmarkRuntime() {
   }
 }
 
-export { percentile, readSQLiteSettings, sleep } from '../../../shared/benchmarks/runCases'
+export {
+  percentile,
+  readSQLiteSettings,
+  sleep,
+} from '../../../shared/benchmarks/runCases'
 
-export function readEnvironment(buildLabel: string): Promise<BenchmarkReport['environment']> {
+export function readEnvironment(
+  buildLabel: string,
+): Promise<BenchmarkReport['environment']> {
   return readSharedEnvironment(buildLabel, getBenchmarkRuntime())
 }
