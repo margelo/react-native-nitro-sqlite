@@ -19,7 +19,7 @@ const script = fileURLToPath(
 
 test('combines the announcement, configured changelog, and new contributors from the selected release branch', () => {
   const githubNotes =
-    "## What's Changed\n* unrelated generated list\n\n## New Contributors\n* @newcomer made their first contribution in https://github.com/margelo/react-native-nitro-sqlite/pull/1\n\n**Full Changelog**: contributor-section-end"
+    "## What's Changed\n* unrelated generated list\n\n## New Contributors\n* @newcomer made their first contribution in https://github.com/margelo/nitro-sqlite/pull/1\n\n**Full Changelog**: contributor-section-end"
   withFixture(githubNotes, (directory) => {
     const notes = generate(directory)
     assert.match(notes, /^Custom announcement\.\n\n---\n\n/)
@@ -28,7 +28,7 @@ test('combines the announcement, configured changelog, and new contributors from
     assert.match(notes, /v1\.0\.0\.\.\.v1\.0\.1/)
     assert.match(
       notes,
-      /## New Contributors\n\* @newcomer made their first contribution in https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/pull\/1/,
+      /## New Contributors\n\* @newcomer made their first contribution in https:\/\/github\.com\/margelo\/nitro-sqlite\/pull\/1/,
     )
     assert.doesNotMatch(
       notes,
@@ -145,7 +145,7 @@ function withFixture(
     )
     writeFileSync(
       join(directory, 'CHANGELOG.md'),
-      '# Changelog\n\n## [1.0.1](https://github.com/margelo/react-native-nitro-sqlite/compare/v1.0.0...v1.0.1)\n\n### 🐛 Bug Fixes\n\n* repair runtime connections\n\n## 1.0.0\n\n* initial release fixture\n',
+      '# Changelog\n\n## [1.0.1](https://github.com/margelo/nitro-sqlite/compare/v1.0.0...v1.0.1)\n\n### 🐛 Bug Fixes\n\n* repair runtime connections\n\n## 1.0.0\n\n* initial release fixture\n',
     )
     mkdirSync(join(directory, 'docs/releases'), { recursive: true })
     writeFileSync(

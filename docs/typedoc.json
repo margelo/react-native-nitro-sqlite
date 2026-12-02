@@ -17,7 +17,7 @@
     "excludePrivate": true,
     "excludeProtected": true,
     "disableSources": false,
-    "sourceLinkTemplate": "https://github.com/margelo/react-native-nitro-sqlite/blob/{gitRevision}/{path}#L{line}",
+    "sourceLinkTemplate": "https://github.com/margelo/nitro-sqlite/blob/{gitRevision}/{path}#L{line}",
     "sanitizeComments": true
   },
   "outputs": [

@@ -271,12 +271,12 @@ function getSourceUrl(page, fileName, line) {
   const packageName = page.url.split('/')[0]
   const sourcePath = fileName.startsWith('src/') ? fileName : `src/${fileName}`
 
-  return `https://github.com/margelo/react-native-nitro-sqlite/blob/${gitRevision}/packages/${packageName}/${sourcePath}#L${line}`
+  return `https://github.com/margelo/nitro-sqlite/blob/${gitRevision}/packages/${packageName}/${sourcePath}#L${line}`
 }
 
 function getNativeImplementationLink(source) {
   const match = source.url?.match(
-    /^(https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^/]+)\/(packages\/[^/]+)\/src\/specs\/([^/]+)\.nitro\.ts#L\d+$/,
+    /^(https:\/\/github\.com\/margelo\/nitro-sqlite\/blob\/[^/]+)\/(packages\/[^/]+)\/src\/specs\/([^/]+)\.nitro\.ts#L\d+$/,
   )
   if (!match) return undefined
 

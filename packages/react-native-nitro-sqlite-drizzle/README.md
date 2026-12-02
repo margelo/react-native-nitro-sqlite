@@ -1,6 +1,6 @@
 # react-native-nitro-sqlite-drizzle
 
-[Drizzle ORM](https://orm.drizzle.team) driver for [`react-native-nitro-sqlite`](https://github.com/margelo/react-native-nitro-sqlite).
+[Drizzle ORM](https://orm.drizzle.team) driver for [`react-native-nitro-sqlite`](https://github.com/margelo/nitro-sqlite).
 
 ## Installation
 

@@ -319,7 +319,7 @@ test('Release Please updates every public version and keeps the configured chang
   assert.ok(options)
   const client = await GitHub.create({
     owner: 'margelo',
-    repo: 'react-native-nitro-sqlite',
+    repo: 'nitro-sqlite',
     token: 'fixture',
     defaultBranch: 'maintenance',
   })

@@ -11,7 +11,7 @@ Pod::Spec.new do |s|
   s.homepage     = package["homepage"]
   s.license      = package["license"]
   s.authors      = package["author"]
-  s.source       = { :git => "https://github.com/margelo/react-native-nitro-sqlite.git", :tag => "#{s.version}" }
+  s.source       = { :git => "https://github.com/margelo/nitro-sqlite.git", :tag => "#{s.version}" }
   s.platforms    = {
     :ios => "16.0",
     :visionos => "1.0",

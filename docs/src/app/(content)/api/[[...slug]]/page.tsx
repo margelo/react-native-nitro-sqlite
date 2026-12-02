@@ -27,7 +27,7 @@ export default async function Page({ params }: Props) {
   const toc = page.data.toc?.filter((item) => item.depth <= 3)
   const rawMarkdown = await page.data.getText('raw')
   const sourceLink = rawMarkdown.match(
-    /\*\*Source files:\*\* \[[^\]]+\]\((https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^)]+)\)/,
+    /\*\*Source files:\*\* \[[^\]]+\]\((https:\/\/github\.com\/margelo\/nitro-sqlite\/blob\/[^)]+)\)/,
   )?.[1]
   const actions = (
     <ArticleActions
