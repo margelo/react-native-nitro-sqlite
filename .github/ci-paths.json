@@ -117,6 +117,7 @@
     "packages/react-native-nitro-sqlite/platform/cpp/SQLiteQueryResults.*",
     "packages/nitro-sqlite-core/cpp/SQLiteStatementGroup.hpp",
     "packages/react-native-nitro-sqlite/platform/cpp/SQLiteStatementGroup.hpp",
+    "packages/nitro-sqlite-core/cpp/SQLiteReadCursor.*",
     "packages/nitro-sqlite-core/cpp/SQLiteStatementTail.hpp",
     "packages/react-native-nitro-sqlite/platform/cpp/SQLiteStatementTail.hpp",
     "packages/nitro-sqlite-core/cpp/sqlite/sqlite3.*",

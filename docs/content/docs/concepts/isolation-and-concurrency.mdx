@@ -46,7 +46,7 @@ still prevent a checkpoint from truncating the WAL. Choose the journal mode for
 your application's concurrency needs and close partial reads promptly.
 
 Cursor preparation and page errors expose SQLite's result code as
-`NitroSQLiteError.sqliteCode`. Use `error.sqliteCode & 0xff` to read the primary
+`SQLiteError.sqliteCode`. Use `error.sqliteCode & 0xff` to read the primary
 code. Code 5 is `SQLITE_BUSY` and code 6 is `SQLITE_LOCKED`. Not all native
 operations report a code, so check for `undefined`. A failed page closes its
 cursor. After releasing the conflicting lock, open a new cursor to retry the

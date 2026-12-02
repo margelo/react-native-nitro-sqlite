@@ -163,7 +163,7 @@ clang++ \
   -Ipackages/nitro-sqlite-core/cpp \
   -Ipackages/nitro-sqlite-core/cpp/sqlite \
   packages/nitro-sqlite-core/cpp/SQLiteDatabaseConnections.cpp \
-  packages/nitro-sqlite-core/cpp/NitroSQLiteDatabaseMigration.cpp \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseMigration.cpp \
   packages/nitro-sqlite-core/cpp/SQLiteReadCursor.cpp \
   packages/react-native-nitro-sqlite/tests/cpp/readCursor.test.cpp \
   /tmp/sqlite3.o \

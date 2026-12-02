@@ -238,15 +238,20 @@ test('platform test overlays do not rebuild native apps', () => {
   assert.equal(checks.android, false)
   assert.equal(checks.ios, false)
   assert.equal(checks.macos, false)
+})
+
 test('cursor implementation and declaration edits retain host C++ regression coverage', () => {
   for (const extension of ['cpp', 'hpp']) {
-    const checks = selectChecks(
-      [
-        `packages/react-native-nitro-sqlite/cpp/SQLiteReadCursor.${extension}`,
-      ],
-      false,
-    )
-    assert.equal(checks.cpp_tests, true)
+    for (const root of [
+      'packages/nitro-sqlite-core/cpp',
+      'packages/react-native-nitro-sqlite/cpp',
+    ]) {
+      const checks = selectChecks(
+        [`${root}/SQLiteReadCursor.${extension}`],
+        false,
+      )
+      assert.equal(checks.cpp_tests, true)
+    }
   }
 })
 

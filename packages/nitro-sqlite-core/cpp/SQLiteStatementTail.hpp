@@ -1,8 +1,8 @@
 #pragma once
 
 #include "SQLiteException.hpp"
-#include <memory>
 #include "sqlite/sqlite3.h"
+#include <memory>
 
 namespace margelo::nitro::nitrosqlite {
 

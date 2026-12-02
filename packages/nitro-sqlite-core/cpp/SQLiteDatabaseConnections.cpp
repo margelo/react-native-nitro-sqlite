@@ -156,8 +156,7 @@ namespace {
     if (status != SQLITE_ROW) {
       const int code = sqlite3_extended_errcode(database);
       const bool isLockContention = (code & 0xff) == SQLITE_BUSY || (code & 0xff) == SQLITE_LOCKED;
-      const auto type =
-          isLockContention ? SQLiteExceptionType::SqlExecutionError : SQLiteExceptionType::DatabaseCannotBeDecrypted;
+      const auto type = isLockContention ? SQLiteExceptionType::SqlExecutionError : SQLiteExceptionType::DatabaseCannotBeDecrypted;
       throw SQLiteException(type, sqlite3_errmsg(database), code);
     }
 #else

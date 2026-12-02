@@ -112,9 +112,7 @@ function parseNativeException(message: string):
   const type = message.slice(typeStart, typeEnd)
   const code = message.slice(typeEnd + 1).match(/^\[SQLiteCode=(\d+)\]/)
   return {
-    type: Object.values(SQLiteExceptionType).find(
-      (value) => value === type,
-    ),
+    type: Object.values(SQLiteExceptionType).find((value) => value === type),
     sqliteCode: code ? Number(code[1]) : undefined,
   }
 }
