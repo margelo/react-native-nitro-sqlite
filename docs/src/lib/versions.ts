@@ -3,16 +3,19 @@ export type Section = 'docs' | 'api'
 export type DocsVersion = {
   id: string
   label: string
+  channel?: string
   unsupported?: boolean
 }
 
 export const stableVersion: DocsVersion = {
   id: '10.5.x',
-  label: '10.5.x (stable)',
+  label: '10.5.x',
+  channel: 'latest',
 }
 export const workingVersion: DocsVersion = {
   id: '11.0-alpha',
-  label: '11.0.0 alpha',
+  label: '11.0.0',
+  channel: 'alpha',
 }
 
 export const versions: DocsVersion[] = [

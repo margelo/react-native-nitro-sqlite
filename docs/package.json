@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@r4ai/remark-callout": "^0.6.2",
+    "@radix-ui/react-select": "2.4.1",
     "fumadocs-core": "16.15.8",
     "fumadocs-mdx": "15.0.9",
     "fumadocs-ui": "16.15.8",
