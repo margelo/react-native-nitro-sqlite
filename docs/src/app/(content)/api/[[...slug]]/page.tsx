@@ -7,23 +7,22 @@ import {
 import { createRelativeLink } from 'fumadocs-ui/mdx'
 import defaultMdxComponents from 'fumadocs-ui/mdx'
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
 import { ArticleActions } from '@/components/article-actions'
 import { ApiSymbolHeader } from '@/components/api-symbol-header'
 import { MargeloCallout } from '@/lib/layout'
 import { absoluteUrl, site } from '@/lib/site'
-import { apiSource } from '@/lib/source'
+import { resolvePage, sectionParams } from '@/lib/source'
+import { VersionBanner } from '@/components/version-banner'
 import { getMDXComponents } from '@/mdx-components'
 
 type Props = { params: Promise<{ slug?: string[] }> }
 
 export default async function Page({ params }: Props) {
   const { slug } = await params
-  const page = apiSource.getPage(slug)
-  if (!page) notFound()
+  const { page, source: apiSource, version } = resolvePage('api', slug)
 
   const MDX = page.data.body
-  const isOverview = !slug?.length
+  const isOverview = page.slugs.length === 0
   const toc = page.data.toc?.filter((item) => item.depth <= 3)
   const rawMarkdown = await page.data.getText('raw')
   const sourceLink = rawMarkdown.match(
@@ -44,6 +43,7 @@ export default async function Page({ params }: Props) {
       tableOfContent={{ footer: <MargeloCallout /> }}
       tableOfContentPopover={{ footer: <MargeloCallout /> }}
     >
+      <VersionBanner version={version} />
       {isOverview && <DocsTitle>{page.data.title}</DocsTitle>}
       {isOverview && (
         <DocsDescription className="mb-2">
@@ -75,13 +75,12 @@ export default async function Page({ params }: Props) {
 }
 
 export function generateStaticParams() {
-  return apiSource.generateParams()
+  return sectionParams('api')
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const page = apiSource.getPage(slug)
-  if (!page) notFound()
+  const { page } = resolvePage('api', slug)
 
   return {
     title: page.data.title,

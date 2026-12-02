@@ -1,0 +1,54 @@
+---
+title: Install on React Native
+description: Install Nitro SQLite 10.5 in a React Native or Expo native app.
+---
+
+This guide adds `react-native-nitro-sqlite` 10.5 to a React Native app. The native module opens SQLite files inside the app's storage directory. After installation, [run your first query](/docs/react-native/first-query).
+
+## Requirements
+
+Nitro SQLite 10.5 requires React Native 0.75 or newer, React 17 or newer, and `react-native-nitro-modules` 0.37.1 or newer. It runs on iOS, macOS, visionOS, and Android. See [supported platforms](/docs/supported-platforms) for details.
+
+## 1. Install the packages
+
+```sh
+npm install react-native-nitro-sqlite@~10.5.0 react-native-nitro-modules@~0.37.2
+```
+
+## 2. Set up the native project
+
+If your project has an `ios` directory, install the native pods after adding the packages:
+
+```sh
+npx pod-install
+```
+
+Android needs no additional Nitro SQLite configuration for the default setup. For a React Native macOS project, install CocoaPods from its `macos` directory. The [configuration pages](/docs/configuration) cover build options and platform storage settings.
+
+## 3. Build the native app
+
+An existing binary cannot load a native module added only to JavaScript. In a standard React Native CLI project, build the app for your platform:
+
+```sh
+npm run ios
+# or
+npm run android
+```
+
+If the app uses different scripts, run its equivalent native build.
+
+### Expo native builds
+
+Expo Go cannot load this native module. Build a development app for your platform:
+
+```sh
+npx expo run:ios
+# or
+npx expo run:android
+```
+
+For optional features such as FTS5, vector search, or iOS App Groups, use the [Expo config plugin](/docs/configuration/expo).
+
+## 4. Run a query
+
+Continue with [your first React Native query](/docs/react-native/first-query). It creates a table, saves a note, and reads the note back.

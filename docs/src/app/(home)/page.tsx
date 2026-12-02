@@ -20,11 +20,10 @@ export default function HomePage() {
             <span>Nitro apps.</span>
           </h1>
           <p className="hero-description">
-            Use the same SQLite implementation and TypeScript API in React
-            Native and NitroUI. Run synchronous queries for immediate results or
-            asynchronous queries to keep longer work off the JavaScript thread.
-            Choose your runtime to check platform support and setup
-            requirements.
+            Use SQLite in React Native on iOS, Android, macOS, and visionOS. Run
+            synchronous queries for immediate results or asynchronous queries to
+            keep longer work off the JavaScript thread. NitroUI support is
+            available in the 11.0 alpha.
           </p>
           <div className="hero-actions">
             <Link
@@ -61,16 +60,16 @@ export default function HomePage() {
           </span>
         </Link>
         <Link
-          href="/docs/nitro-ui"
+          href="/docs/11.0-alpha/nitro-ui"
           className="home-link"
         >
           <span className="home-link-number">NitroUI</span>
           <span className="home-link-title">
-            Set up the private preview <ArrowIcon />
+            Try the 11.0 alpha <ArrowIcon />
           </span>
           <span className="home-link-description">
-            Use the pinned SDK, prepare the local adapter, and register it with
-            the host.
+            NitroUI support is first available in the 11.0.0 alpha. Install the
+            nitro-sqlite package and run a query.
           </span>
         </Link>
         <Link
@@ -82,8 +81,8 @@ export default function HomePage() {
             Explore the SQLite API <ArrowIcon />
           </span>
           <span className="home-link-description">
-            Use the React Native reference for shared methods, and check the
-            runtime guide for differences.
+            Look up connection methods, query results, transactions, and error
+            types.
           </span>
         </Link>
         <Link
@@ -95,8 +94,8 @@ export default function HomePage() {
             Choose a database integration <ArrowIcon />
           </span>
           <span className="home-link-description">
-            Use Drizzle, TypeORM, MikroORM, or Kysely with the SQLite adapter
-            for your host.
+            Use Drizzle, TypeORM, MikroORM, or Kysely with Nitro SQLite in React
+            Native.
           </span>
         </Link>
       </section>

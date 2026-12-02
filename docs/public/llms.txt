@@ -1,19 +1,26 @@
 # Nitro SQLite
 
-> Nitro SQLite is a Nitro library for React Native and NitroUI. Both packages expose the same TypeScript API for working with SQLite.
+> Nitro SQLite is a SQLite library for React Native on iOS, Android, macOS, and visionOS, built with Nitro Modules. The stable release line is 10.5, installed as react-native-nitro-sqlite from the `latest` npm tag. NitroUI support, through the separate nitro-sqlite package, is first available in the 11.0.0 alpha.
 
-## Documentation
+## Documentation (10.5, stable)
 
+- [Getting started](/docs) installs react-native-nitro-sqlite and runs a first query.
 - [Supported platforms](/docs/supported-platforms) lists runtime versions and operating systems.
-- [React Native](/docs/react-native) covers installing react-native-nitro-sqlite and running a first query.
-- [NitroUI](/docs/nitro-ui) covers installing nitro-sqlite from the checkout and running a first query.
-- [Shared API reference](/api) documents methods and types.
+- [React Native](/docs/react-native) covers installing react-native-nitro-sqlite and running a [first query](/docs/react-native/first-query).
+- [API reference](/api) documents methods and types.
 - [AI coding agents](/docs/guides/ai-agents) explains what to check in generated SQLite code.
 - [NitroSQLite skill](https://github.com/margelo/react-native-skills/blob/main/skills/react-native-nitro-sqlite/SKILL.md) covers React Native usage and migration.
-
-- [ORMs and query builders](/docs/integrations/orms) lists local companion installation for both hosts.
-- [Kysely](/docs/integrations/orms/kysely) covers typed queries, transaction leases, and migrations.
-- [MikroORM](/docs/integrations/orms/mikro-orm) covers entities, bundler setup, and SQL dumps.
-- [TypeORM](/docs/integrations/orms/typeorm) covers the separate companion and deprecated SQLite-root import.
+- [ORMs and query builders](/docs/integrations/orms) covers Drizzle, TypeORM, MikroORM, and Kysely companions.
 - [Expo configuration](/docs/configuration/expo) covers config plugins and native builds.
-- [Migrate from react-native-quick-sqlite](https://sqlite.margelo.com/docs/guides/migrate-from-quick-sqlite): `react-native-quick-sqlite` is deprecated and NitroSQLite is its successor. Covers the package swap, connection API changes, and keeping existing database files.
+- [Migrate from react-native-quick-sqlite](/docs/guides/migrate-from-quick-sqlite): `react-native-quick-sqlite` is deprecated and NitroSQLite is its successor. Covers the package swap, connection API changes, and keeping existing database files.
+
+## 11.0.0 alpha
+
+- [Getting started](/docs/11.0-alpha) chooses between React Native and NitroUI on the 11.0.0 alpha.
+- [NitroUI](/docs/11.0-alpha/nitro-ui) covers installing nitro-sqlite and running a [first query](/docs/11.0-alpha/nitro-ui/first-query).
+- [React Native on Nitro V1](/docs/11.0-alpha/react-native) covers the alpha install and the [migration guide](/docs/11.0-alpha/guides/migrate-to-nitro-v1).
+- [API reference](/api/11.0-alpha) documents the alpha API shared by both packages.
+
+## Older releases
+
+- Documentation for 10.0 through 10.4 is archived on this site. Releases 9.x and earlier are legacy.

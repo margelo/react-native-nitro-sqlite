@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "releases": [
+    {
+      "version": "10.1.x",
+      "tag": "v10.1.0",
+      "commit": "680c3053dad3b1d2fa51342a3bc7594757d30cc0",
+      "sha256": "d42d8897ca3dc33008cad87eed99ea330ac6833eb79f65c068b7bfc4aeb05ae1",
+      "bytes": 15015,
+      "files": 49,
+      "pages": 45
+    },
+    {
+      "version": "10.2.x",
+      "tag": "v10.2.0",
+      "commit": "24843956e4ef203345798ce39411cd8cf290b83e",
+      "sha256": "57ccc2c95bf9c6b3170ad227d3758bc5b21017a3b027e31fb16d527118e051b6",
+      "bytes": 15790,
+      "files": 51,
+      "pages": 47
+    },
+    {
+      "version": "10.3.x",
+      "tag": "v10.3.1",
+      "commit": "23c3278137a4311ee6239f97f0e115cafbcfa72b",
+      "sha256": "e6d9970690228ffd3ed387926420a02386fed67d81ac010a805161de0d09b5cc",
+      "bytes": 20550,
+      "files": 69,
+      "pages": 64
+    },
+    {
+      "version": "10.4.x",
+      "tag": "v10.4.0",
+      "commit": "0d712a2172272ac26e5ae1a80e88de6f49b1fc35",
+      "sha256": "1d37e067268ea5dc30653cedc9b7bdeda28fbb71fe925afbee9e9dd390b164a2",
+      "bytes": 23578,
+      "files": 79,
+      "pages": 73
+    },
+    {
+      "version": "10.5.x",
+      "tag": "v10.5.0",
+      "commit": "19f14421493c55da30d1e307546173f17689e96a",
+      "sha256": "4dfad29baf35b13fa3a3798c2d702c22a91a89477a26d19a6047609ade11b921",
+      "bytes": 25816,
+      "files": 92,
+      "pages": 83
+    }
+  ]
+}

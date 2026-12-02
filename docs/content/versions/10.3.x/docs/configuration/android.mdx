@@ -1,0 +1,49 @@
+---
+title: Android
+description: Database storage, batch atomic writes, and Gradle overrides.
+---
+
+<span id="threading" />
+<span id="rtree-support" />
+
+See [Configuration](/docs/configuration) for shared `package.json` settings.
+
+## Database location
+
+Databases use the app's internal `filesDir`. See [file locations](/docs/guides/database-lifecycle#file-location-and-prepopulated-databases) for the `location` option and prepopulated databases.
+
+## Commit I/O
+
+To disable batch atomic writes, set this in your app's `package.json`:
+
+```json
+{
+  "nitroSQLite": {
+    "enableBatchAtomicWrite": false
+  }
+}
+```
+
+`enableBatchAtomicWrite` defaults to `true` on Android, independently of `performanceMode`. It uses atomic filesystem commits when supported and otherwise falls back to SQLite's journal. Rebuild after changing it.
+
+## SQLite compile flags
+
+Use `nitroSqliteFlags` in `android/gradle.properties` for additional SQLite features or to override individual build defaults. For example, to enable FTS5:
+
+```properties
+nitroSqliteFlags="-DSQLITE_ENABLE_FTS5=1"
+```
+
+Custom definitions take precedence over `package.json` defaults. To disable batch atomic writes, use `enableBatchAtomicWrite: false` and remove custom `SQLITE_ENABLE_BATCH_ATOMIC_WRITE` definitions; setting that flag to `0` still enables it.
+
+Android flushes data with `fdatasync()`. To use `fsync()`, add `-DHAVE_FDATASYNC=0`. Rebuild after changing flags.
+
+## Vector search
+
+Install `react-native-nitro-sqlite-vec@~10.3.1` and add this to `android/gradle.properties`:
+
+```properties
+nitroSqliteVec=true
+```
+
+Rebuild and follow the [vector search guide](/docs/integrations/vector-search). For SEE build settings, see [encryption](/docs/guides/encryption).

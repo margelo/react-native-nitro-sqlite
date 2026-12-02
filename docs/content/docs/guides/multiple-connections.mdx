@@ -5,7 +5,7 @@ description: Open independent SQLite handles for reads and writes against one da
 
 `open({ name })` creates the default connection for a database name. Opening a second default connection with that name throws until the first closes. Use `connection: 'independent'` to open another native SQLite handle to the same file. Each returned connection has its own operation queue and transactions; closing one leaves the others open.
 
-Independent connections require SQLite thread safety. Keep React Native's [`threadSafe` setting](/docs/configuration#thread-safety) enabled. The [NitroUI build](/docs/configuration#nitro-ui-build-settings) enables thread safety by default.
+Independent connections require SQLite thread safety. Keep React Native's [`threadSafe` setting](/docs/configuration#thread-safety) enabled. The [NitroUI build](/docs/configuration#nitroui-build-settings) enables thread safety by default.
 
 Examples use `react-native-nitro-sqlite` for React Native. In NitroUI, import from `nitro-sqlite` with the same APIs. See [supported platforms](/docs/supported-platforms).
 

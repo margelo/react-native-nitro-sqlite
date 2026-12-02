@@ -1,0 +1,70 @@
+---
+title: Sync and async
+description: Pick the query form that fits your workload and understand connection ordering.
+---
+
+Use `db.execute()` for a small query that needs an immediate result, and `await db.executeAsync()` for work that may take longer. A synchronous call blocks its JavaScript caller until SQLite finishes. An asynchronous call returns a promise and lets JavaScript continue while the database work runs in the background.
+
+`executeRaw`, `executeBatch`, and `loadFile` also have matching `Async` methods. A [prepared statement](/docs/guides/prepared-statements) has `execute()` and `executeAsync()` for repeated SQL.
+
+```ts
+import { open } from 'react-native-nitro-sqlite'
+
+const db = open({ name: 'app.sqlite' })
+db.execute('CREATE TABLE IF NOT EXISTS notes (body TEXT NOT NULL)')
+
+const smallResult = db.execute('SELECT 1 AS value')
+const largerResult = await db.executeAsync('SELECT * FROM notes')
+
+console.log(smallResult.results, largerResult.results)
+```
+
+Use synchronous calls when immediate results are useful and the work is small. Prefer async calls for queries that may scan many rows, batches, or file imports. [Performance guidance](/docs/guides/performance) covers other ways to keep work bounded.
+
+`executeAsync()` resolves once with the complete result in row order. Returning many rows still costs JavaScript work, so paginate large results.
+
+## Connection ordering
+
+<span id="ordering-on-one-connection" />
+
+Calls on one `open()` connection run one at a time in submission order. Await a write before a read that depends on it so you can handle write errors. Batches, transactions, and prepared statement executions wait for preceding work and reserve the connection until complete. A synchronous operation, `close()`, or `delete()` throws a busy error if work is pending or active. Await async work before calling a synchronous method on that connection:
+
+```ts
+await db.executeAsync('INSERT INTO notes (body) VALUES (?)', ['Queued write'])
+const total = db
+  .execute<{ total: number }>('SELECT COUNT(*) AS total FROM notes')
+  .rows.item(0)?.total
+console.log(total)
+```
+
+<span id="transactions-and-independent-connections" />
+
+Inside `db.transaction()`, use the callback's `tx` methods. Calling and awaiting another async operation on the same `db` leaves it waiting for the callback to finish. See [transactions](/docs/guides/transactions#keep-operations-inside-the-callback) for that restriction and [multiple connections](/docs/guides/multiple-connections#ordering-and-transactions) for work that can run independently.
+
+See [prepared statements](/docs/guides/prepared-statements#connection-ordering-and-cleanup) for statement cleanup.
+
+## Global helpers and native access
+
+The [`NitroSQLite` export](/api/react-native-nitro-sqlite/variables/NitroSQLite) also has `execute`, `executeAsync`, `executeRaw`, `executeRawAsync`, `prepare`, `executeBatch`, `executeBatchAsync`, and `transaction` helpers that take a database name. `NitroSQLite.open(options)` is the same helper as the named [`open()` export](/api/react-native-nitro-sqlite/functions/open).
+
+Global queries join the default connection's JavaScript queue when the name was opened through `open()`. This includes `NitroSQLite.executeRaw(dbName, query, params)` and `NitroSQLite.executeRawAsync(dbName, query, params)`. A synchronous query throws while that connection is busy; an asynchronous query waits for an active transaction to finish. Global helpers do not address independent connections; use the object returned by `open()` for those.
+
+Without a default managed connection, global `execute`, `executeAsync`, `executeRaw`, and `executeRawAsync` call the native methods directly and still need an open native database handle. Global `prepare`, batches, and transactions need a default connection opened through `open()`.
+
+`NitroSQLite.native` exposes the underlying [`NitroSQLiteNative` hybrid object](/api/react-native-nitro-sqlite/hybrid-objects/NitroSQLiteNative). Its methods take a database name and return raw results without the connection helper's `rows` container. They also throw native errors without converting them to `NitroSQLiteError`. Its `executeAsync()` accepts an optional `onRows` callback that receives leading rows in batches, in order; the resolved `results` then holds only the rows after the last batch. The promise can resolve before the last batches reach the callback, so wait until the number of rows in the result's `batchedRowCount` has arrived before you use the rows. The managed API sends those batches to one handler set with `setRowBatchHandler()` instead of passing a callback per query, so don't replace that handler while you also use the managed API. That handler receives a query's next batch only after it has returned for the previous one, so frames can render between batches of a large result even when SQLite reads rows faster than JavaScript converts them.
+
+```ts
+import { NitroSQLite } from 'react-native-nitro-sqlite'
+
+NitroSQLite.native.open('raw.sqlite')
+try {
+  const result = NitroSQLite.native.execute('raw.sqlite', 'SELECT 1 AS value')
+  console.log(result.results[0]?.value)
+} finally {
+  NitroSQLite.native.close('raw.sqlite')
+}
+```
+
+Native calls bypass the JavaScript queue. If you use them alongside an `open()` connection, coordinate access yourself. A native statement can run inside an active connection transaction without joining its callback's sequence. The raw result is a plain JavaScript object with `rowsAffected`, `insertId`, `results`, and `metadata`; ordinary garbage collection reclaims it. `NitroSQLite.native` itself is a Nitro hybrid object with a `dispose()` member. Do not dispose that shared instance during normal database cleanup; `dispose()` is not a database `close()` call.
+
+Call raw methods through `NitroSQLite.native`. Keep the shared [`threadSafe` setting](/docs/configuration#thread-safety) enabled when work can run across multiple database connections.

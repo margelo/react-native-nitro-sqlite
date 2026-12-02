@@ -6,19 +6,19 @@ import {
 } from 'fumadocs-ui/layouts/docs/page'
 import { createRelativeLink } from 'fumadocs-ui/mdx'
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
 import { ArticleActions } from '@/components/article-actions'
 import { MargeloCallout } from '@/lib/layout'
 import { absoluteUrl, site, sourceUrl } from '@/lib/site'
-import { source } from '@/lib/source'
+import { workingVersion } from '@/lib/versions'
+import { resolvePage, sectionParams } from '@/lib/source'
+import { VersionBanner } from '@/components/version-banner'
 import { getMDXComponents } from '@/mdx-components'
 
 type Props = { params: Promise<{ slug?: string[] }> }
 
 export default async function Page({ params }: Props) {
   const { slug } = await params
-  const page = source.getPage(slug)
-  if (!page) notFound()
+  const { page, source, version } = resolvePage('docs', slug)
 
   const MDX = page.data.body
 
@@ -29,13 +29,16 @@ export default async function Page({ params }: Props) {
       tableOfContent={{ footer: <MargeloCallout /> }}
       tableOfContentPopover={{ footer: <MargeloCallout /> }}
     >
+      <VersionBanner version={version} />
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-2">
         {page.data.description}
       </DocsDescription>
       <ArticleActions
         markdownUrl={`/markdown${page.url}`}
-        githubUrl={sourceUrl(`docs/content/docs/${page.data.info.path}`)}
+        githubUrl={sourceUrl(
+          `docs/content/${version === workingVersion ? 'docs' : 'versions'}/${page.data.info.path}`,
+        )}
       />
       <DocsBody className="prose-lg prose-h3:text-2xl">
         <MDX
@@ -47,13 +50,12 @@ export default async function Page({ params }: Props) {
 }
 
 export function generateStaticParams() {
-  return source.generateParams()
+  return sectionParams('docs')
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const page = source.getPage(slug)
-  if (!page) notFound()
+  const { page } = resolvePage('docs', slug)
 
   return {
     title: page.data.title,

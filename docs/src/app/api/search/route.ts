@@ -1,14 +1,15 @@
 import { createSearchAPI } from 'fumadocs-core/search/server'
-import { source } from '@/lib/source'
+import { guideSearchIndex } from '@/lib/source'
+import { stableVersion } from '@/lib/versions'
 
-export const { GET } = createSearchAPI('advanced', {
+const search = createSearchAPI('advanced', {
   language: 'english',
-  indexes: () =>
-    source.getPages().map((page) => ({
-      id: page.url,
-      title: page.data.title,
-      description: page.data.description,
-      url: page.url,
-      structuredData: page.data.structuredData,
-    })),
+  indexes: guideSearchIndex,
 })
+
+export function GET(request: Request) {
+  const url = new URL(request.url)
+  if (!url.searchParams.has('tag'))
+    url.searchParams.set('tag', stableVersion.id)
+  return search.GET(new Request(url, request))
+}

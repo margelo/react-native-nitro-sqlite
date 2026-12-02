@@ -1,4 +1,4 @@
-import { RootProvider } from 'fumadocs-ui/provider/next'
+import { DocsProvider } from '@/components/search-provider'
 import type { Metadata } from 'next'
 import { site } from '@/lib/site'
 import './global.css'
@@ -18,11 +18,18 @@ export const metadata: Metadata = {
   twitter: { card: 'summary' },
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      suppressHydrationWarning
+    >
       <body className="min-h-dvh">
-        <RootProvider>{children}</RootProvider>
+        <DocsProvider>{children}</DocsProvider>
       </body>
     </html>
   )

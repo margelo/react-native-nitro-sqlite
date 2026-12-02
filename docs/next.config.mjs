@@ -67,17 +67,22 @@ const config = {
       {
         source: '/api/react-native-nitro-sqlite/interfaces/NitroSQLiteNative',
         destination:
-          '/api/react-native-nitro-sqlite/hybrid-objects/NativeSQLite',
+          '/api/react-native-nitro-sqlite/hybrid-objects/NitroSQLiteNative',
         permanent: true,
       },
       {
         source:
           '/api/react-native-nitro-sqlite/hybrid-objects/NitroSQLiteQueryResult',
         destination:
-          '/api/react-native-nitro-sqlite/interfaces/NativeQueryResult',
+          '/api/react-native-nitro-sqlite/interfaces/NitroSQLiteQueryResult',
         permanent: true,
       },
       ...[
+        ['interfaces/NitroSQLiteNative', 'hybrid-objects/NativeSQLite'],
+        [
+          'hybrid-objects/NitroSQLiteQueryResult',
+          'interfaces/NativeQueryResult',
+        ],
         ['interfaces/NitroSQLiteConnection', 'interfaces/Connection'],
         [
           'interfaces/NitroSQLiteConnectionOptions',
@@ -109,8 +114,8 @@ const config = {
           'type-aliases/SQLiteExceptionType',
         ],
       ].map(([source, destination]) => ({
-        source: `/api/react-native-nitro-sqlite/${source}`,
-        destination: `/api/react-native-nitro-sqlite/${destination}`,
+        source: `/api/11.0-alpha/react-native-nitro-sqlite/${source}`,
+        destination: `/api/11.0-alpha/react-native-nitro-sqlite/${destination}`,
         permanent: true,
       })),
     ]
