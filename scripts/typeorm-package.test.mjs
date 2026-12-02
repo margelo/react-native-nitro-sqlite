@@ -212,7 +212,10 @@ test('packed core isolates TypeORM and the dedicated package preserves legacy im
 })
 
 function pack(name, destination) {
-  const manifest = readJson(join(root, 'packages', name, 'package.json'))
+  const packageDirectory = name === coreName
+    ? join(root, 'packages', name)
+    : join(root, 'packages/integrations/react-native/typeorm')
+  const manifest = readJson(join(packageDirectory, 'package.json'))
   const filename = `${name}-${manifest.version}.tgz`
   run(
     'bun',
@@ -223,7 +226,7 @@ function pack(name, destination) {
       '--filename',
       join(destination, filename),
     ],
-    join(root, 'packages', name),
+    packageDirectory,
   )
   return join(destination, filename)
 }

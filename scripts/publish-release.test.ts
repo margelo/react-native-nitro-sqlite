@@ -172,21 +172,24 @@ function runPublication(extraEnv: Record<string, string> = {}) {
   try {
     mkdirSync(project)
     mkdirSync(bin)
-    for (const path of [
-      '.',
-      'example',
-      'example/macos',
-      'packages/react-native-nitro-sqlite',
-      'packages/react-native-nitro-sqlite-vec',
-      'packages/react-native-nitro-sqlite-drizzle',
-      'packages/react-native-nitro-sqlite-kysely',
-      'packages/react-native-nitro-sqlite-mikro-orm',
-      'packages/react-native-nitro-sqlite-typeorm',
+    for (const [path, name] of [
+      ['.', 'workspace'],
+      ['examples/react-native', 'react-native-nitro-sqlite-example'],
+      [
+        'examples/react-native/macos',
+        'react-native-nitro-sqlite-example-macos',
+      ],
+      ['packages/react-native-nitro-sqlite', 'react-native-nitro-sqlite'],
+      ...['vec', 'drizzle', 'kysely', 'mikro-orm', 'typeorm'].map((name) => [
+        `packages/integrations/react-native/${name}`,
+        `react-native-nitro-sqlite-${name}`,
+      ]),
     ]) {
       mkdirSync(join(project, path), { recursive: true })
       writeFileSync(
         join(project, path, 'package.json'),
         JSON.stringify({
+          name,
           version: '1.0.0',
           devDependencies: { 'react-native-nitro-sqlite': '1.0.0' },
           dependencies: {
@@ -214,21 +217,22 @@ function runPublication(extraEnv: Record<string, string> = {}) {
         join(bin, command),
         [
           '#!/bin/bash',
+          'package_name=$(node -p "require(process.cwd() + \'/package.json\').name")',
           'printf "%s:%s:%s\\n" "' +
             command +
-            '" "$(basename "$PWD")" "$*" >> "$PUBLISH_TEST_LOG"',
+            '" "$package_name" "$*" >> "$PUBLISH_TEST_LOG"',
           'if [ "' +
             command +
-            '" = "bun" ] && [ "$(basename "$PWD")" = "$PUBLISH_TEST_FAIL_VALIDATION" ] && [ "$*" = "run typecheck" ]; then exit 1; fi',
+            '" = "bun" ] && [ "$package_name" = "$PUBLISH_TEST_FAIL_VALIDATION" ] && [ "$*" = "run typecheck" ]; then exit 1; fi',
           'if [ "' +
             command +
-            '" = "bun" ] && [ "$(basename "$PWD")" = "$PUBLISH_TEST_FAIL_BUILD" ] && [ "$*" = "run prepublishOnly" ]; then exit 1; fi',
+            '" = "bun" ] && [ "$package_name" = "$PUBLISH_TEST_FAIL_BUILD" ] && [ "$*" = "run prepublishOnly" ]; then exit 1; fi',
           'if [ "' +
             command +
-            '" = "npm" ] && [ "$(basename "$PWD")" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_STAGED" ]; then echo "npm error 409 Conflict - Cannot publish over previously staged version \\"1.0.0\\"." >&2; exit 1; fi',
+            '" = "npm" ] && [ "$package_name" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_STAGED" ]; then echo "npm error 409 Conflict - Cannot publish over previously staged version \\"1.0.0\\"." >&2; exit 1; fi',
           'if [ "' +
             command +
-            '" = "npm" ] && [ "$(basename "$PWD")" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_FAILS" ]; then echo "npm error 403 Forbidden" >&2; exit 1; fi',
+            '" = "npm" ] && [ "$package_name" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_FAILS" ]; then echo "npm error 403 Forbidden" >&2; exit 1; fi',
         ].join('\n'),
         { mode: 0o755 },
       )

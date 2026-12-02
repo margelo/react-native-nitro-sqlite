@@ -6,6 +6,9 @@ import type {
   DatabaseChangeSubscription,
 } from '../types'
 
+// Both hosts provide a timer, but NitroUI compiles without ambient timer types.
+declare function setTimeout(callback: () => void, delay: number): void
+
 /** Change listeners of one managed connection. */
 export interface ChangeListeners {
   /** Register a listener and enable native change reporting for the first one. */
@@ -45,7 +48,7 @@ export function createChangeListeners(
                 // Report the error without skipping the remaining listeners.
                 setTimeout(() => {
                   throw error
-                })
+                }, 0)
               }
             }
           })

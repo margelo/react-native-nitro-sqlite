@@ -253,7 +253,7 @@ for (const page of pages) {
         `API source link points to materialized output: ${sourcePath}`,
       )
     }
-    if (sourcePath?.startsWith('packages/react-native-nitro-sqlite-typeorm/')) {
+    if (sourcePath?.startsWith('packages/integrations/react-native/typeorm/')) {
       assert.ok(
         existsSync(new URL(`../../${sourcePath}`, import.meta.url)),
         `Missing source file in ${page}: ${href}`,

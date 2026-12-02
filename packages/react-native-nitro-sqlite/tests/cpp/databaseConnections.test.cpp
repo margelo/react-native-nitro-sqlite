@@ -12,8 +12,8 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-using margelo::nitro::rnnitrosqlite::DatabaseConnections;
-using margelo::nitro::rnnitrosqlite::SQLiteConnection;
+using margelo::nitro::nitrosqlite::DatabaseConnections;
+using margelo::nitro::nitrosqlite::SQLiteConnection;
 
 static_assert(!std::is_invocable_v<decltype(&SQLiteConnection::enqueueAsync), SQLiteConnection&, std::function<void()>&>);
 
@@ -41,7 +41,7 @@ void expect(bool condition, const std::string& message) {
   }
 }
 
-void execute(const margelo::nitro::rnnitrosqlite::SQLiteConnectionPtr& connection, const std::string& sql) {
+void execute(const margelo::nitro::nitrosqlite::SQLiteConnectionPtr& connection, const std::string& sql) {
   std::lock_guard lock(connection->mutex);
   char* error = nullptr;
   const int result = sqlite3_exec(connection->database, sql.c_str(), nullptr, nullptr, &error);
@@ -53,7 +53,7 @@ void execute(const margelo::nitro::rnnitrosqlite::SQLiteConnectionPtr& connectio
   throw std::runtime_error(message);
 }
 
-int scalar(const margelo::nitro::rnnitrosqlite::SQLiteConnectionPtr& connection, const std::string& sql) {
+int scalar(const margelo::nitro::nitrosqlite::SQLiteConnectionPtr& connection, const std::string& sql) {
   std::lock_guard lock(connection->mutex);
   sqlite3_stmt* statement = nullptr;
   if (sqlite3_prepare_v2(connection->database, sql.c_str(), -1, &statement, nullptr) != SQLITE_OK) {
@@ -69,9 +69,9 @@ int scalar(const margelo::nitro::rnnitrosqlite::SQLiteConnectionPtr& connection,
 }
 
 // Runs SQL like the library's execution paths: under the connection's mutex and a change scope.
-void executeTracked(const margelo::nitro::rnnitrosqlite::SQLiteConnectionPtr& connection, const std::string& sql) {
+void executeTracked(const margelo::nitro::nitrosqlite::SQLiteConnectionPtr& connection, const std::string& sql) {
   std::lock_guard lock(connection->mutex);
-  margelo::nitro::rnnitrosqlite::SQLiteChangeScope changes(*connection);
+  margelo::nitro::nitrosqlite::SQLiteChangeScope changes(*connection);
   char* error = nullptr;
   if (sqlite3_exec(connection->database, sql.c_str(), nullptr, nullptr, &error) != SQLITE_OK) {
     const std::string message = error == nullptr ? sqlite3_errmsg(connection->database) : error;
@@ -332,7 +332,7 @@ int main() {
     expectThrows([&]() { registry.openIndependent(fs::path(invalidName), false); },
                  "independent database paths containing NUL must be rejected");
     // Change handlers receive committed rows only, once no transaction is open.
-    using margelo::nitro::rnnitrosqlite::SQLiteChange;
+    using margelo::nitro::nitrosqlite::SQLiteChange;
     registry.open("changes.sqlite", root / "changes.sqlite", false);
     const auto changes = registry.get("changes.sqlite");
     execute(changes, "CREATE TABLE note (id INTEGER PRIMARY KEY)");

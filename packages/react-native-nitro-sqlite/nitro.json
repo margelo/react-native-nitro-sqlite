@@ -1,13 +1,22 @@
 {
   "$schema": "https://nitro.margelo.com/nitro.schema.json",
   "environment": "react-native",
-  "cxxNamespace": ["rnnitrosqlite"],
+  "cxxNamespace": [
+    "rnnitrosqlite"
+  ],
   "apple": {
     "moduleName": "RNNitroSQLite"
   },
   "android": {
-    "namespace": ["nitrosqlite"],
+    "namespace": [
+      "nitrosqlite"
+    ],
     "cxxLibName": "RNNitroSQLite"
   },
-  "ignorePaths": ["node_modules", "example", "lib", "platform"]
+  "ignorePaths": [
+    "node_modules",
+    "examples",
+    "lib",
+    "platform"
+  ]
 }

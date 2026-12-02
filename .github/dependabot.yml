@@ -17,7 +17,7 @@ updates:
   - package-ecosystem: 'gradle'
     directories:
       - '/packages/react-native-nitro-sqlite/android/'
-      - '/example/android/'
+      - '/examples/react-native/android/'
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -37,7 +37,7 @@ updates:
   - package-ecosystem: 'npm'
     directories:
       - '/packages/react-native-nitro-sqlite/'
-      - '/example/'
+      - '/examples/react-native/'
     schedule:
       interval: 'weekly'
       day: 'monday'

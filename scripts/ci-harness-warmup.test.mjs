@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createHarnessPluginManager } from '@react-native-harness/plugins'
-import { suiteBundleWarmup } from '../example/tests/harness-warmup.mjs'
+import { suiteBundleWarmup } from '../examples/shared/tests/harness-warmup.mjs'
 
 const suiteFiles = [
   'tests/harness/mikro-orm.harness.ts',
@@ -171,7 +171,7 @@ test('the example enables warmup in CI without requiring diagnostics', async () 
       process.env.CI = ci
       delete process.env.RN_HARNESS_DIAGNOSTICS
       const { default: config } = await import(
-        `../example/rn-harness.config.mjs?ci=${ci}`
+        `../examples/react-native/rn-harness.config.mjs?ci=${ci}`
       )
       assert.equal(config.plugins.includes(suiteBundleWarmup), ci === 'true')
     }

@@ -1,0 +1,18 @@
+{
+  "extends": "../../../../config/tsconfig.json",
+  "include": ["src"],
+  "references": [
+    { "path": "../../../react-native-nitro-sqlite" },
+    { "path": "../kysely" }
+  ],
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": ".tsbuild",
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "tsBuildInfoFile": ".tsbuild/tsconfig.tsbuildinfo",
+    "paths": {
+      "react-native-nitro-sqlite": ["../../../react-native-nitro-sqlite/src/index.ts"]
+    }
+  }
+}

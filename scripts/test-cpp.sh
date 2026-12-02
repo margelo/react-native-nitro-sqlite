@@ -23,7 +23,7 @@ sh scripts/test-private-sqlite-symbols.sh
 clang \
   -std=c11 \
   -DSQLITE_THREADSAFE=2 \
-  -c packages/react-native-nitro-sqlite/cpp/sqlite/sqlite3.c \
+  -c packages/nitro-sqlite-core/cpp/sqlite/sqlite3.c \
   -o /tmp/sqlite3.o
 
 clang++ \
@@ -31,8 +31,8 @@ clang++ \
   -Wall \
   -Wextra \
   -Werror \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  packages/react-native-nitro-sqlite/cpp/SQLiteJSON.cpp \
+  -Ipackages/nitro-sqlite-core/cpp \
+  packages/nitro-sqlite-core/cpp/SQLiteJSON.cpp \
   packages/react-native-nitro-sqlite/tests/cpp/json.test.cpp \
   /tmp/sqlite3.o \
   -ldl \
@@ -46,9 +46,9 @@ clang++ \
   -Wall \
   -Wextra \
   -Werror \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
-  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseMigration.cpp \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseMigration.cpp \
   packages/react-native-nitro-sqlite/tests/cpp/databaseMigration.test.cpp \
   /tmp/sqlite3.o \
   -ldl \
@@ -63,10 +63,10 @@ clang++ \
   -Wall \
   -Wextra \
   -Werror \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
-  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseConnections.cpp \
-  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseMigration.cpp \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseConnections.cpp \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseMigration.cpp \
   packages/react-native-nitro-sqlite/tests/cpp/databaseConnections.test.cpp \
   /tmp/sqlite3.o \
   -ldl \
@@ -81,8 +81,8 @@ clang++ \
   -Wall \
   -Wextra \
   -Werror \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
   packages/react-native-nitro-sqlite/tests/cpp/statementGroup.test.cpp \
   /tmp/sqlite3.o \
   -ldl \
@@ -96,8 +96,8 @@ clang++ \
   -Wall \
   -Wextra \
   -Werror \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
   packages/react-native-nitro-sqlite/tests/cpp/statementCache.test.cpp \
   /tmp/sqlite3.o \
   -ldl \
@@ -111,10 +111,10 @@ clang++ \
   -Wall \
   -Wextra \
   -Werror \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
-  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseConnections.cpp \
-  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseMigration.cpp \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseConnections.cpp \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseMigration.cpp \
   packages/react-native-nitro-sqlite/tests/cpp/serialWorker.test.cpp \
   /tmp/sqlite3.o \
   -ldl \
@@ -128,8 +128,8 @@ clang++ \
   -Wall \
   -Wextra \
   -Werror \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
   packages/react-native-nitro-sqlite/tests/cpp/statementTail.test.cpp \
   /tmp/sqlite3.o \
   -ldl \
@@ -143,10 +143,10 @@ clang++ \
   -Wall \
   -Wextra \
   -Werror \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
-  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseConnections.cpp \
-  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseMigration.cpp \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseConnections.cpp \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseMigration.cpp \
   packages/react-native-nitro-sqlite/tests/cpp/transactionGuard.test.cpp \
   /tmp/sqlite3.o \
   -ldl \
@@ -158,17 +158,17 @@ clang++ \
 clang \
   -std=c11 \
   -DSQLITE_THREADSAFE=0 \
-  -c packages/react-native-nitro-sqlite/cpp/sqlite/sqlite3.c \
+  -c packages/nitro-sqlite-core/cpp/sqlite/sqlite3.c \
   -o /tmp/sqlite3-threadsafe-0.o
 clang++ \
   -std=c++20 \
   -Wall \
   -Wextra \
   -Werror \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
-  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseConnections.cpp \
-  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseMigration.cpp \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseConnections.cpp \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseMigration.cpp \
   packages/react-native-nitro-sqlite/tests/cpp/databaseConnectionsThreadsafe.test.cpp \
   /tmp/sqlite3-threadsafe-0.o \
   -ldl \

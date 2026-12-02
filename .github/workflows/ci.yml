@@ -8,7 +8,8 @@ on:
     paths: &ci_paths
       - '.github/**'
       - 'packages/**'
-      - 'example/**'
+      - 'shared/orm/**'
+      - 'examples/**'
       - 'docs/**'
       - 'scripts/**'
       - 'config/**'
@@ -118,7 +119,7 @@ jobs:
           name: ci-lockfiles
           path: |
             bun.lock
-            example/macos/Podfile.lock
+            examples/react-native/macos/Podfile.lock
           retention-days: 1
       - name: Require committed dependency resolutions
         if: steps.select.outputs.dependencies == 'true'
@@ -150,13 +151,13 @@ jobs:
       - name: Lint TypeScript
         if: steps.select.outputs.typescript == 'true'
         run: |
-          bun --cwd example lint
+          bun --cwd examples/react-native lint
           bun --cwd packages/react-native-nitro-sqlite lint:check
-          bun --cwd packages/react-native-nitro-sqlite-vec lint
-          bun --cwd packages/react-native-nitro-sqlite-drizzle lint
-          bun --cwd packages/react-native-nitro-sqlite-kysely lint
-          bun --cwd packages/react-native-nitro-sqlite-mikro-orm lint
-          bun --cwd packages/react-native-nitro-sqlite-typeorm lint
+          bun --cwd packages/integrations/react-native/vec lint
+          bun --cwd packages/integrations/react-native/drizzle lint
+          bun --cwd packages/integrations/react-native/kysely lint
+          bun --cwd packages/integrations/react-native/mikro-orm lint
+          bun --cwd packages/integrations/react-native/typeorm lint
           git diff --exit-code HEAD -- . ':(exclude)bun.lock'
       - name: Test JavaScript wrappers and example runners
         if: steps.select.outputs.typescript == 'true'
@@ -164,14 +165,14 @@ jobs:
           node --test scripts/materialize-sqlite-sources.test.mjs
           node --test scripts/mikro-orm-metro.test.mjs
           bun --cwd packages/react-native-nitro-sqlite build
-          bun --cwd packages/react-native-nitro-sqlite-typeorm build
+          bun --cwd packages/integrations/react-native/typeorm build
           node --test scripts/typeorm-package.test.mjs
           (cd packages/react-native-nitro-sqlite && ../../node_modules/.bin/jest --coverage --runInBand)
-          (cd packages/react-native-nitro-sqlite-vec && ../../node_modules/.bin/jest --coverage --runInBand)
-          (cd packages/react-native-nitro-sqlite-drizzle && ../../node_modules/.bin/jest --coverage --runInBand)
-          bun --cwd packages/react-native-nitro-sqlite-mikro-orm test
-          (cd example && ../node_modules/.bin/jest --config jest.mocha.config.js --runInBand --watchman=false)
-          node --test example/macos/scripts/test-macos.test.mjs
+          (cd packages/integrations/react-native/vec && ../../../../node_modules/.bin/jest --coverage --runInBand)
+          (cd packages/integrations/react-native/drizzle && ../../../../node_modules/.bin/jest --coverage --runInBand)
+          bun run test:orm
+          (cd examples/react-native && ../../node_modules/.bin/jest --config jest.mocha.config.js --runInBand --watchman=false)
+          node --test examples/react-native/macos/scripts/test-macos.test.mjs
           bun --cwd packages/react-native-nitro-sqlite test:plugin
           (cd packages/react-native-nitro-sqlite && bun run build)
       - name: Format C++
@@ -208,9 +209,14 @@ jobs:
           bun-version: 1.3.1
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Prepare both hosts from the clean checkout
+        run: |
+          bun run prepare
+          bun --cwd packages/react-native-nitro-sqlite specs
+          bun --cwd packages/nitro-sqlite specs
       - name: Prepare pinned host Hermes
         run: node scripts/setup-hermes-host.mjs "$RUNNER_TEMP/hermes-host"
-      - name: Run both Hermes conversion executables
+      - name: Run Hermes conversion executables for both hosts
         run: bash scripts/test-cpp-hermes.sh
 
   expo-plugin:
@@ -244,8 +250,8 @@ jobs:
         if: matrix.sdk == 58
         run: |
           (cd packages/react-native-nitro-sqlite && bun run build)
-          bun --cwd example/expo typecheck
-          bun --cwd example/expo prebuild
+          bun --cwd examples/react-native/expo typecheck
+          bun --cwd examples/react-native/expo prebuild
 
   android:
     name: Android

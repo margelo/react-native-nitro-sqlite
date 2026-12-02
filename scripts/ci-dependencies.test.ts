@@ -52,7 +52,7 @@ test('native packages in isolated macOS dependencies are detected', () => {
   const root = packageFixture(
     'desktop-storage',
     'Storage.podspec',
-    'example/macos',
+    'examples/react-native/macos',
   )
   try {
     assert.equal(
@@ -114,12 +114,18 @@ test('invalid locked package records fail rather than silently skipping validati
 })
 
 test('CocoaPods configuration changes prepare the macOS lockfile', () => {
-  assert.deepEqual(selectPodChecks(['example/macos/Podfile'], false, false), {
-    macos: true,
-  })
-  assert.deepEqual(selectPodChecks(['example/package.json'], false, false), {
-    macos: false,
-  })
+  assert.deepEqual(
+    selectPodChecks(['examples/react-native/macos/Podfile'], false, false),
+    {
+      macos: true,
+    },
+  )
+  assert.deepEqual(
+    selectPodChecks(['examples/react-native/package.json'], false, false),
+    {
+      macos: false,
+    },
+  )
   assert.deepEqual(
     selectPodChecks(
       ['packages/react-native-nitro-sqlite/RNNitroSQLite.podspec'],
@@ -137,7 +143,7 @@ test('native dependency changes and full runs prepare the macOS lockfile', () =>
 
 test('direct native lockfile changes require validation before compilation', () => {
   assert.deepEqual(
-    selectPodChecks(['example/macos/Podfile.lock'], false, false),
+    selectPodChecks(['examples/react-native/macos/Podfile.lock'], false, false),
     { macos: true },
   )
 })

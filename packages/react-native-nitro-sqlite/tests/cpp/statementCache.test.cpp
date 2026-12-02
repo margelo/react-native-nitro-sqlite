@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include <string>
 
-using margelo::nitro::rnnitrosqlite::SQLiteStatementCache;
+using margelo::nitro::nitrosqlite::SQLiteStatementCache;
 
 namespace {
 

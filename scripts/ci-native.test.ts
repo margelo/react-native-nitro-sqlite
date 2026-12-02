@@ -120,9 +120,10 @@ test('the labeler skips release PRs and labels native sources only', () => {
     'packages/*/ios/**',
     'packages/*/*.podspec',
     'packages/*/nitrogen/generated/**',
-    'example/ios/**',
-    'example/android/**',
-    'example/macos/**',
+    'examples/react-native/ios/**',
+    'examples/react-native/android/**',
+    'examples/react-native/macos/**',
+    'packages/integrations/react-native/*/cpp/**',
   ]) {
     assert.ok(config.includes(`'${glob}'`), glob)
   }
