@@ -1,6 +1,6 @@
 #include "HybridPreparedStatement.hpp"
-#include "SQLiteConnectionOperation.hpp"
 #include "SQLiteBackgroundBindings.hpp"
+#include "SQLiteConnectionOperation.hpp"
 
 namespace margelo::nitro::nitrosqlite {
 
