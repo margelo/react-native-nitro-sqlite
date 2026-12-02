@@ -40,7 +40,7 @@
   "peerDependencies": {
     "drizzle-orm": ">=0.45.4 <1.0.0",
     "react": ">=17.0.0",
-    "react-native-nitro-sqlite": ">=10.3.0"
+    "react-native-nitro-sqlite": ">=11.0.0-0"
   },
   "devDependencies": {
     "babel-plugin-inline-import": "3.0.0",
