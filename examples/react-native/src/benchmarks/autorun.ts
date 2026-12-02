@@ -1,7 +1,10 @@
 import { Linking, Platform, Settings } from 'react-native'
 
 import { type BenchmarkLaunch } from '../../../shared/benchmarks/launch'
-export { createBenchmarkSeed, type BenchmarkLaunch } from '../../../shared/benchmarks/launch'
+export {
+  createBenchmarkSeed,
+  type BenchmarkLaunch,
+} from '../../../shared/benchmarks/launch'
 
 export async function readBenchmarkLaunch(): Promise<BenchmarkLaunch | null> {
   if (Platform.OS === 'ios') {

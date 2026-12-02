@@ -12,7 +12,10 @@ import {
 } from 'react-native'
 import { benchmarkCases } from '../../../shared/benchmarks/cases'
 import { comparisonCases } from '../../../shared/benchmarks/comparisonCases'
-import { createBenchmarkSeed, type BenchmarkLaunch } from '../benchmarks/autorun'
+import {
+  createBenchmarkSeed,
+  type BenchmarkLaunch,
+} from '../benchmarks/autorun'
 import {
   runBenchmarkCases,
   type BenchmarkReport,

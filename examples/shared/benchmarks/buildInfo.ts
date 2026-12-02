@@ -5,4 +5,3 @@ export interface BenchmarkBuildInfo {
   buildId: 'A' | 'B' | 'C' | null
   iosBuildSystem: 'CocoaPods' | 'SwiftPM' | null
 }
-
