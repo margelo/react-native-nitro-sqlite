@@ -89,7 +89,7 @@ function renderVersionOption({ url, version }: VersionChoice) {
     <Select.Item
       key={url}
       value={url}
-      className="relative flex min-h-10 cursor-pointer items-center rounded-lg py-2 ps-3 pe-9 text-sm whitespace-nowrap outline-none select-none data-[state=checked]:bg-fd-primary/8 data-[state=checked]:text-fd-primary data-[highlighted]:bg-fd-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-fd-primary"
+      className="relative flex min-h-10 cursor-pointer items-center rounded-lg py-2 ps-3 pe-9 text-sm whitespace-nowrap select-none data-[state=checked]:bg-fd-primary/8 data-[state=checked]:text-fd-primary data-[highlighted]:bg-fd-accent data-[highlighted]:outline-2 data-[highlighted]:-outline-offset-2 data-[highlighted]:outline-fd-primary"
     >
       <Select.ItemText>
         <VersionName version={version} />
