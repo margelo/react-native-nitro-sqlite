@@ -32,11 +32,11 @@ Pass `encryptionKey` to `open()` to use an encrypted database. This requires a n
    }
    ```
 
-   On macOS, add the definition to the `RNNitroSQLite` target inside your existing Podfile `post_install` block:
+   On macOS, add the definition to the `RNNitroSQLiteCxx` target, which compiles SQLite, inside your existing Podfile `post_install` block:
 
    ```ruby
    installer.pods_project.targets.each do |target|
-     next unless target.name == 'RNNitroSQLite'
+     next unless target.name == 'RNNitroSQLiteCxx'
 
      target.build_configurations.each do |config|
        definitions = Array(config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] || '$(inherited)')
