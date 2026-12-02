@@ -8,13 +8,18 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import type { CacheSnapshot, SavePlan } from '@react-native-harness/cache'
 
-const cli = fileURLToPath(import.meta.resolve('@react-native-harness/cli'))
+// Resolve the CLI the way `react-native-harness` in the example does, so a nested unpatched copy fails these tests.
+const harness = createRequire(
+  new URL('../examples/react-native/package.json', import.meta.url),
+).resolve('react-native-harness/package.json')
+const cli = createRequire(harness).resolve('@react-native-harness/cli')
 const nodeModules = fileURLToPath(new URL('../node_modules', import.meta.url))
 
 test('large Metro snapshots pass between steps without exceeding Linux environment limits', () => {
