@@ -1,6 +1,6 @@
 {
   "name": "nitro-sqlite-mikro-orm",
-  "version": "11.0.0-alpha.0",
+  "version": "11.0.0-alpha.1",
   "description": "MikroORM SQLite driver for NitroUI using Nitro SQLite.",
   "source": "./src/index.ts",
   "main": "./src/index.ts",
@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "kysely-generic-sqlite": "^2.0.1",
-    "nitro-sqlite-kysely": "11.0.0-alpha.0"
+    "nitro-sqlite-kysely": "11.0.0-alpha.1"
   },
   "peerDependencies": {
     "@mikro-orm/sql": "~7.2.13",
@@ -43,7 +43,7 @@
   "devDependencies": {
     "@mikro-orm/sql": "7.2.13",
     "kysely": "0.29.9",
-    "nitro-sqlite": "11.0.0-alpha.0",
+    "nitro-sqlite": "11.0.0-alpha.1",
     "better-sqlite3": "^12.11.1",
     "@types/node": "^25.0.0",
     "typescript": "^6.0.3"

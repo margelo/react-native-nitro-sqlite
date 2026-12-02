@@ -1,5 +1,13 @@
 # Changelog
 
+## [11.0.0-alpha.1](https://github.com/margelo/nitro-sqlite/compare/v11.0.0-alpha.0...v11.0.0-alpha.1) (2026-12-02)
+
+
+### 🐛 Bug Fixes
+
+* add repository metadata to nitro-sqlite and check it before publishing ([#635](https://github.com/margelo/nitro-sqlite/issues/635)) ([605c5d9](https://github.com/margelo/nitro-sqlite/commit/605c5d9e93838e5a50909b7ab80b270d385e0dc9))
+* keep prerelease channels separate in the release plan ([#636](https://github.com/margelo/nitro-sqlite/issues/636)) ([f8c809c](https://github.com/margelo/nitro-sqlite/commit/f8c809c615ba868ceae5de658ddce4bc0ea9287f))
+
 ## [11.0.0-alpha.0](https://github.com/margelo/nitro-sqlite/compare/v10.5.0...v11.0.0-alpha.0) (2026-12-02)
 
 
