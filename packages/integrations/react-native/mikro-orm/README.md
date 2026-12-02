@@ -8,9 +8,9 @@ Install the 11.0.0 alpha from the `alpha` tag. Save exact versions: npm otherwis
 npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-sqlite-mikro-orm@alpha
 ```
 
-See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for its runtime dependencies.
+See the [companion installation guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms) for its runtime dependencies.
 
-See the [MikroORM setup guide](https://sqlite.margelo.com/docs/integrations/orms/mikro-orm) for Metro setup, entity discovery, and transactions.
+See the [MikroORM setup guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms/mikro-orm) for Metro setup, entity discovery, and transactions.
 
 Use MikroORM's `onCreateConnection` to configure each SQLite handle before its first query. Set `PRAGMA busy_timeout` in the hook to configure how long SQLite waits for locks, in milliseconds. The hook runs again after reconnecting. A replica keeps its explicit `dbName`, `driverOptions`, and hook across reconnects. A replica uses the current ORM default for each omitted setting.
 

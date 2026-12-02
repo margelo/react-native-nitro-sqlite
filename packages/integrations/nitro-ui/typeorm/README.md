@@ -8,7 +8,7 @@ Install the 11.0.0 alpha and its peers in your NitroUI app from the `alpha` tag.
 npm install --save-exact nitro-sqlite-typeorm@alpha nitro-sqlite@alpha typeorm@1.1.2
 ```
 
-The adapter requires Nitro SQLite 11.0.0 or a compatible prerelease and TypeORM 1.1.2 or a compatible 1.x version. Configure TypeORM's browser build and module resolution as described in the [TypeORM integration guide](https://sqlite.margelo.com/docs/integrations/orms/typeorm).
+The adapter requires Nitro SQLite 11.0.0 or a compatible prerelease and TypeORM 1.1.2 or a compatible 1.x version. Configure TypeORM's browser build and module resolution as described in the [TypeORM integration guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms/typeorm).
 
 ```ts
 import { DataSource } from 'typeorm'

@@ -4,7 +4,7 @@ description: Install Nitro SQLite 10.0, run queries, and configure the native SQ
 ---
 
 > [!NOTE]
-> This page archives the README published with `react-native-nitro-sqlite` 10.0.1. The full guide site starts with 10.1. Release notes: [10.0.0](https://github.com/margelo/nitro-sqlite/blob/v10.0.1/docs/releases/v10.0.0.md) and [10.0.1](https://github.com/margelo/nitro-sqlite/blob/v10.0.1/docs/releases/v10.0.1.md).
+> This page archives the README published with `react-native-nitro-sqlite` 10.0.1. The full guide site starts with 10.1. Release notes: [10.0.0](/docs/10.0.x/releases/10-0-0) and [10.0.1](/docs/10.0.x/releases/10-0-1).
 
 `react-native-quick-sqlite` has been deprecated in favor of this [Nitro module](https://nitro.margelo.com/) implementation. From major version 9.0.0 on, the package is `react-native-nitro-sqlite`.
 
@@ -230,7 +230,7 @@ Vector search is an opt-in companion package. It statically links sqlite-vec int
      nitroSqliteVec=true
      ```
 
-The companion exports small typed helpers. Its full API is also documented in [the package README](https://github.com/margelo/nitro-sqlite/blob/v10.0.1/packages/react-native-nitro-sqlite-vec/README.md).
+The example creates a table with three-dimensional vectors and finds its ten nearest matches.
 
 ```ts
 import { open } from 'react-native-nitro-sqlite'
@@ -248,7 +248,12 @@ if (!isVecAvailable(db)) {
 }
 
 console.log(vecVersion(db))
-createVectorTable(db, 'embeddings', { dimensions: 3 })
+createVectorTable(db, 'embeddings', {
+  dimensions: 3,
+  type: 'float',
+  distanceMetric: 'L2',
+  column: 'embedding',
+})
 db.execute('INSERT INTO embeddings (rowid, embedding) VALUES (?, ?)', [
   1,
   '[0.1, 0.2, 0.3]',
@@ -257,7 +262,7 @@ db.execute('INSERT INTO embeddings (rowid, embedding) VALUES (?, ?)', [
 const matches = knnSearch(db, 'embeddings', [0.1, 0.2, 0.25], 10)
 ```
 
-The helper APIs interpolate table and column names into SQL; use trusted identifiers only.
+The default column is `embedding`, with float vectors and L2 distance. You can also use int8 or bit vectors and cosine or L1 distance. `knnSearch()` accepts a JSON vector string or an array of numbers and returns the row ID, distance, and any selected columns. Pass only trusted table and column names because the helpers insert these identifiers into SQL.
 
 
 ## TypeORM

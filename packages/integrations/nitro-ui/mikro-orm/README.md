@@ -8,9 +8,9 @@ Install the 11.0.0 alpha from the `alpha` tag with its Kysely companion. Save ex
 bun add --exact nitro-sqlite@alpha nitro-sqlite-mikro-orm@alpha nitro-sqlite-kysely@alpha
 ```
 
-See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for peer dependencies.
+See the [companion installation guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms#install-on-nitroui) for peer dependencies.
 
-Prepare MikroORM and the driver in one browser bundle, then import both from that bundle. Follow the [MikroORM guide](../../../../docs/content/docs/integrations/orms/mikro-orm.mdx#configure-nitroui) for the preparation script, environment shim, and import paths. Use explicit entities and a `dbName`. Filesystem entity discovery is unsupported on a device.
+Prepare MikroORM and the driver in one browser bundle, then import both from that bundle. Follow the [MikroORM guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms/mikro-orm#configure-nitroui) for the preparation script, environment shim, and import paths. Use explicit entities and a `dbName`. Filesystem entity discovery is unsupported on a device.
 
 Initialize a `Buffer` implementation with `base64url` support before importing ORM code. Entity discovery must use explicit entity classes or schemas. Keep the ORM's entity metadata and database initialization outside render functions.
 

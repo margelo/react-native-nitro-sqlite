@@ -6,7 +6,7 @@ SQLite stores a database in a local file. Opening a connection creates the file 
 
 ## Installation
 
-The 11.0.0 alpha installs from the `alpha` npm tag. Stable 10.x stays on the `latest` tag, so an install without a tag gets 10.x.
+The 11.0.0 alpha installs from the `alpha` npm tag. [Stable 10.x](https://sqlite.margelo.com/docs/10.5.x/react-native) stays on the `latest` tag, so an install without a tag gets 10.x.
 
 Install the alpha with the Nitro Modules version used by its generated bindings. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
 
@@ -16,11 +16,11 @@ npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-modu
 
 With Yarn or Bun, pass `--exact`. With pnpm, pass `--save-exact`.
 
-The alpha requires React Native 0.88 or newer with the New Architecture. iOS requires a deployment target of 16.0 or later, Swift Package Manager, and Xcode with Swift 6.4 or newer. Follow the [Swift Package Manager setup](https://sqlite.margelo.com/docs/configuration/ios#set-up-swift-package-manager). Android needs no additional configuration for the default setup.
+The alpha requires React Native 0.88 or newer with the New Architecture. iOS requires a deployment target of 16.0 or later, Swift Package Manager, and Xcode with Swift 6.4 or newer. Follow the [Swift Package Manager setup](https://sqlite.margelo.com/docs/11.0-alpha/configuration/ios#set-up-swift-package-manager). Android needs no additional configuration for the default setup.
 
-11.0.0 doesn't support macOS and visionOS yet. For those platforms, use Nitro SQLite 10.x with Nitro Modules 0.37.2. See the [macOS setup](https://sqlite.margelo.com/docs/configuration/macos) and [supported platforms](https://sqlite.margelo.com/docs/supported-platforms).
+11.0.0 doesn't support macOS and visionOS yet. For those platforms, use Nitro SQLite 10.x with Nitro Modules 0.37.2. See the [macOS setup](https://sqlite.margelo.com/docs/10.5.x/configuration/macos) and [supported platforms](https://sqlite.margelo.com/docs/11.0-alpha/supported-platforms).
 
-Rebuild the native app after installing. Expo projects need a development build, because Expo Go cannot load this native module. See the [React Native installation guide](https://sqlite.margelo.com/docs/react-native) and the [Expo configuration](https://sqlite.margelo.com/docs/configuration/expo).
+Rebuild the native app after installing. Expo projects need a development build, because Expo Go cannot load this native module. See the [React Native installation guide](https://sqlite.margelo.com/docs/11.0-alpha/react-native) and the [Expo configuration](https://sqlite.margelo.com/docs/11.0-alpha/configuration/expo).
 
 ## Usage
 
@@ -45,23 +45,23 @@ try {
 }
 ```
 
-`execute()` blocks its JavaScript caller until SQLite finishes. `executeAsync()` returns a promise and lets JavaScript continue while the database work runs in the background. See [sync and async](https://sqlite.margelo.com/docs/guides/sync-and-async), [your first query](https://sqlite.margelo.com/docs/react-native/first-query), and the [API reference](https://sqlite.margelo.com/api).
+`execute()` blocks its JavaScript caller until SQLite finishes. `executeAsync()` returns a promise and lets JavaScript continue while the database work runs in the background. See [sync and async](https://sqlite.margelo.com/docs/11.0-alpha/guides/sync-and-async), [your first query](https://sqlite.margelo.com/docs/11.0-alpha/react-native/first-query), and the [API reference](https://sqlite.margelo.com/api/11.0-alpha).
 
 ## Companion packages
 
-Optional companion packages connect an ORM, a query builder, or vector search. Install them from the `alpha` tag with exact versions, like this package. See the [ORM setup guide](https://sqlite.margelo.com/docs/integrations/orms).
+Optional companion packages connect an ORM, a query builder, or vector search. Install them from the `alpha` tag with exact versions, like this package. See the [ORM setup guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms).
 
-| Integration                                                                    | Package                               |
-| ------------------------------------------------------------------------------ | ------------------------------------- |
-| [Drizzle ORM](https://sqlite.margelo.com/docs/integrations/orms/drizzle)       | `react-native-nitro-sqlite-drizzle`   |
-| [TypeORM](https://sqlite.margelo.com/docs/integrations/orms/typeorm)           | `react-native-nitro-sqlite-typeorm`   |
-| [MikroORM](https://sqlite.margelo.com/docs/integrations/orms/mikro-orm)        | `react-native-nitro-sqlite-mikro-orm` |
-| [Kysely](https://sqlite.margelo.com/docs/integrations/orms/kysely)             | `react-native-nitro-sqlite-kysely`    |
-| [Vector search](https://sqlite.margelo.com/docs/integrations/vector-search)    | `react-native-nitro-sqlite-vec`       |
+| Integration                                                                            | Package                               |
+| -------------------------------------------------------------------------------------- | ------------------------------------- |
+| [Drizzle ORM](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms/drizzle)    | `react-native-nitro-sqlite-drizzle`   |
+| [TypeORM](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms/typeorm)        | `react-native-nitro-sqlite-typeorm`   |
+| [MikroORM](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms/mikro-orm)     | `react-native-nitro-sqlite-mikro-orm` |
+| [Kysely](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms/kysely)          | `react-native-nitro-sqlite-kysely`    |
+| [Vector search](https://sqlite.margelo.com/docs/11.0-alpha/integrations/vector-search) | `react-native-nitro-sqlite-vec`       |
 
 ## Documentation
 
-The full documentation is at [sqlite.margelo.com](https://sqlite.margelo.com/docs). Apps on an earlier release can follow the [Nitro V1 migration guide](https://sqlite.margelo.com/docs/guides/migrate-to-nitro-v1). Apps on `react-native-quick-sqlite` can follow the [Quick SQLite migration guide](https://sqlite.margelo.com/docs/guides/migrate-from-quick-sqlite).
+The [alpha documentation](https://sqlite.margelo.com/docs/11.0-alpha) covers this package. The [stable documentation](https://sqlite.margelo.com/docs) covers the version on the `latest` npm tag. Apps on an earlier release can follow the [Nitro V1 migration guide](https://sqlite.margelo.com/docs/11.0-alpha/guides/migrate-to-nitro-v1). Apps on `react-native-quick-sqlite` can follow the [Quick SQLite migration guide](https://sqlite.margelo.com/docs/11.0-alpha/guides/migrate-from-quick-sqlite).
 
 Report bugs in the [GitHub repository](https://github.com/margelo/nitro-sqlite/issues).
 

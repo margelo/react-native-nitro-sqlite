@@ -4,7 +4,7 @@ description: Open independent SQLite connections to one database file in Nitro S
 ---
 
 > [!NOTE]
-> This page archives [`docs/multiple-connections.md`](https://github.com/margelo/nitro-sqlite/blob/v10.0.1/docs/multiple-connections.md) from the v10.0.1 tag.
+> This guide covers independent database connections in Nitro SQLite 10.0.1.
 
 NitroSQLite can open several independent connections to the same database file. Each connection owns a native SQLite handle, an operation queue, and its transactions. Closing one connection leaves the others open.
 
