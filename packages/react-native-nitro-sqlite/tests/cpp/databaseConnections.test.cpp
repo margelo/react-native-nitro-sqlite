@@ -384,10 +384,10 @@ int main() {
            "a replacement handler must only receive changes it recorded, and discard its failed statements");
     registry.close("changes.sqlite");
 
-    using margelo::nitro::rnnitrosqlite::getWritableDatabasePath;
-    using margelo::nitro::rnnitrosqlite::migrateDatabase;
-    using margelo::nitro::rnnitrosqlite::pathFromUtf8;
-    using margelo::nitro::rnnitrosqlite::pathToUtf8;
+    using margelo::nitro::nitrosqlite::getWritableDatabasePath;
+    using margelo::nitro::nitrosqlite::migrateDatabase;
+    using margelo::nitro::nitrosqlite::pathFromUtf8;
+    using margelo::nitro::nitrosqlite::pathToUtf8;
     const std::string unicodeName = "caf\xC3\xA9.sqlite";
     const auto unicodeDirectory = root / pathFromUtf8("\xE6\x95\xB0\xE6\x8D\xAE") / "nested";
     const auto unicodePath = pathFromUtf8(getWritableDatabasePath(unicodeName, pathToUtf8(unicodeDirectory)));
@@ -397,7 +397,7 @@ int main() {
     try {
       registry.drop(unicodeName, unicodePath, std::nullopt);
       throw std::runtime_error("drop must detect a live handle on the UTF-8 path");
-    } catch (const NitroSQLiteException& error) {
+    } catch (const SQLiteException& error) {
       expect(std::string(error.what()) == "[NativeNitroSQLiteException][SqlExecutionError] Database is in use by another connection",
              "drop must report the in-use error, not a missing or misdecoded UTF-8 path");
     }

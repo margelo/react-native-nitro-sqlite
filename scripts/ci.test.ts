@@ -253,15 +253,15 @@ test('host C++ dependency headers and Nitro patches select regressions', () => {
     'package.json',
     'bun.lock',
     'bunfig.toml',
-    'example/package.json',
+    'examples/react-native/package.json',
     'packages/react-native-nitro-sqlite/package.json',
-    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteStatementCache.hpp',
-    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteException.hpp',
-    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteLogs.hpp',
-    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteTypes.hpp',
-    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteQueryResults.hpp',
-    'packages/react-native-nitro-sqlite/nitrogen/generated/shared/c++/NitroSQLiteQueryResult.hpp',
-    'patches/react-native-nitro-modules+0.37.2.patch',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteStatementCache.hpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteException.hpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteLogs.hpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteTypes.hpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteQueryResults.hpp',
+    'packages/react-native-nitro-sqlite/nitrogen/generated/shared/c++/include/RNNitroSQLite/NativeRawQueryResult.hpp',
+    'patches/react-native-nitro-modules+1.0.0.patch',
   ]) {
     assert.equal(selectChecks([file], false).cpp_tests, true, file)
   }

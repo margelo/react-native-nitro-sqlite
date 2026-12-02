@@ -1,6 +1,6 @@
-#include "NitroSQLiteImportSqlFile.hpp"
-#include "NitroSQLiteOperations.hpp"
-#include "NitroSQLiteUtils.hpp"
+#include "SQLiteImportSqlFile.hpp"
+#include "SQLiteOperations.hpp"
+#include "SQLiteUtils.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -79,26 +79,26 @@ int main() {
       sqliteAttachDb(main, docPath, attachedName, test.attachAlias);
       const auto schema =
           sqliteExecuteRaw(main, "SELECT name FROM pragma_database_list WHERE name = ?", SQLiteQueryParams{std::string(test.schema)});
-      if (schema.rows.data->rows.size() != 1) {
+      if (schema.rows.size() != 1) {
         throw std::runtime_error(std::string("attachment changed alias compatibility: ") + test.attachAlias);
       }
       sqliteDetachDb(main, test.detachAlias);
       const auto remaining =
           sqliteExecuteRaw(main, "SELECT name FROM pragma_database_list WHERE name = ?", SQLiteQueryParams{std::string(test.schema)});
-      if (!remaining.rows.data->rows.empty())
+      if (!remaining.rows.empty())
         throw std::runtime_error("detach left the alias attached");
     }
     sqliteAttachDb(main, docPath, attachedName, "archive");
     sqliteAttachDb(main, docPath, attachedName, " \tarchive\v");
     sqliteDetachDb(main, " \tarchive\v");
     const auto bareAlias = sqliteExecuteRaw(main, "SELECT name FROM pragma_database_list WHERE name = 'archive'", std::nullopt);
-    if (bareAlias.rows.data->rows.size() != 1)
+    if (bareAlias.rows.size() != 1)
       throw std::runtime_error("detaching a raw vertical-tab alias must preserve the separate bare alias");
     sqliteDetachDb(main, "archive");
     sqliteOpenDb(connections, attachedName, docPath, false, std::nullopt);
     const auto attached = connections.get(attachedName);
     auto result = sqliteExecuteRaw(attached, "SELECT value FROM item", std::nullopt);
-    if (std::get<double>(*result.rows.data->rows.at(0).at(0)) != 42)
+    if (std::get<double>(*result.rows.at(0).at(0)) != 42)
       throw std::runtime_error("attached writes were not saved");
     const auto sqlFile = directory / pathFromUtf8("导入's.sql");
     {

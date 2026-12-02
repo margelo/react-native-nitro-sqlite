@@ -30,7 +30,13 @@ namespace margelo::nitro::nitrosqlite {
 static void configureTemporaryDirectory(const std::string& temporaryDirectory) {
   static std::once_flag configureOnce;
   static bool configured = false;
-  std::call_once(configureOnce, [&] { configured = setenv("SQLITE_TMPDIR", temporaryDirectory.c_str(), 1) == 0; });
+  std::call_once(configureOnce, [&] {
+#ifdef _WIN32
+    configured = _putenv_s("SQLITE_TMPDIR", temporaryDirectory.c_str()) == 0;
+#else
+    configured = setenv("SQLITE_TMPDIR", temporaryDirectory.c_str(), 1) == 0;
+#endif
+  });
   if (!configured) {
     throw std::runtime_error("Could not configure SQLite temporary directory");
   }
