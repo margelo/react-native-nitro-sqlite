@@ -2,7 +2,14 @@
 
 Use Kysely's typed SQL builder with a local Nitro SQLite database on NitroUI. Install `nitro-sqlite-kysely`, `kysely@^0.29.9`, and the [Nitro SQLite native dependencies](https://sqlite.margelo.com/docs).
 
-For this unpublished 11.0.0 pre-release, build and install local archives for the adapter and companion. See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for packing steps and peer dependencies.
+Install the 11.0.0 alpha from the `alpha` tag. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
+
+```sh
+bun add --exact nitro-sqlite@alpha nitro-sqlite-kysely@alpha
+bun add 'kysely@^0.29.9'
+```
+
+See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for peer dependencies.
 
 ```ts
 import { Kysely } from 'kysely'

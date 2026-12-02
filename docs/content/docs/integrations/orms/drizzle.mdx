@@ -14,7 +14,17 @@ Install `drizzle-orm` (0.45.4 or a later 0.x release) alongside the driver and S
 | [React Native](/docs/react-native) | `react-native-nitro-sqlite-drizzle` | `react-native-nitro-sqlite` |
 | [NitroUI](/docs/nitro-ui)          | `nitro-sqlite-drizzle`              | `nitro-sqlite`              |
 
-For this pre-release source, install the matching driver and SQLite archives from the checkout. The repository examples use the local packages.
+Install both from the `alpha` tag with exact versions. In React Native:
+
+```sh
+npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-sqlite-drizzle@alpha drizzle-orm@0.45.4
+```
+
+In NitroUI:
+
+```sh
+bun add --exact nitro-sqlite@alpha nitro-sqlite-drizzle@alpha drizzle-orm@0.45.4
+```
 
 ## Open a database
 

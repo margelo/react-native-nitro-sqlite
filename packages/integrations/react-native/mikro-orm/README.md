@@ -2,7 +2,13 @@
 
 `NitroSQLiteDriver` runs MikroORM 7.2 queries against a local Nitro SQLite database in React Native.
 
-To try the source in this checkout, build and install local archives for the SQLite adapter and this companion. Use each archive name printed by the packing step. Its version comes from the package manifest and may differ from the latest published release. See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for packing steps and peer dependencies.
+Install the 11.0.0 alpha from the `alpha` tag. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
+
+```sh
+npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-sqlite-mikro-orm@alpha
+```
+
+See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for its runtime dependencies.
 
 See the [MikroORM setup guide](https://sqlite.margelo.com/docs/integrations/orms/mikro-orm) for Metro setup, entity discovery, and transactions.
 

@@ -2,7 +2,14 @@
 
 Use Kysely's typed SQL builder with a local Nitro SQLite database on React Native. Install `react-native-nitro-sqlite-kysely`, `kysely@^0.29.9`, and the [Nitro SQLite native dependencies](https://sqlite.margelo.com/docs).
 
-To try the source in this checkout, build and install local archives for the SQLite adapter and this companion. Use each archive name printed by the packing step. Its version comes from the package manifest and may differ from the latest published release. See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for packing steps and peer dependencies.
+Install the 11.0.0 alpha from the `alpha` tag. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
+
+```sh
+npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-sqlite-kysely@alpha
+npm install 'kysely@^0.29.9'
+```
+
+See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for peer dependencies.
 
 ```ts
 import { Kysely } from 'kysely'

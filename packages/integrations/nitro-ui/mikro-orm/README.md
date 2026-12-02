@@ -2,7 +2,13 @@
 
 `NitroSQLiteDriver` runs MikroORM 7.2 queries against a local Nitro SQLite database in NitroUI.
 
-For this unpublished 11.0.0 pre-release, build and install local archives for the adapter and companion. See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for packing steps and peer dependencies.
+Install the 11.0.0 alpha from the `alpha` tag with its Kysely companion. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
+
+```sh
+bun add --exact nitro-sqlite@alpha nitro-sqlite-mikro-orm@alpha nitro-sqlite-kysely@alpha
+```
+
+See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for peer dependencies.
 
 Prepare MikroORM and the driver in one browser bundle, then import both from that bundle. Follow the [MikroORM guide](../../../../docs/content/docs/integrations/orms/mikro-orm.mdx#configure-nitroui) for the preparation script, environment shim, and import paths. Use explicit entities and a `dbName`. Filesystem entity discovery is unsupported on a device.
 

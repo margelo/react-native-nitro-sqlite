@@ -42,8 +42,10 @@ Shared settings such as `threadSafe`, `performanceMode`, and `enableRTree` still
 Install the companion package and add its plugin:
 
 ```sh
-npx expo install react-native-nitro-sqlite-vec@alpha
+npx expo install react-native-nitro-sqlite-vec@alpha -- --save-exact
 ```
+
+Expo passes the arguments after `--` to your package manager, so the exact version is saved. With Yarn or Bun, use `-- --exact`.
 
 ```json
 {

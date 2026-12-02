@@ -28,7 +28,7 @@ For the difference between entity mapping and a typed query builder, see [How OR
 
 ## Installation
 
-Follow [Getting Started](/docs) to install Nitro SQLite and Nitro Modules. Add the packages for your library below before rebuilding the native app.
+Follow [Getting Started](/docs) to install Nitro SQLite and Nitro Modules. Add the packages for your library below before rebuilding the native app. The companions install from the `alpha` tag. Save them with exact versions, as described in [React Native installation](/docs/react-native#1-install-the-packages).
 
 <OrmTabs section="install">
 
@@ -37,7 +37,7 @@ Follow [Getting Started](/docs) to install Nitro SQLite and Nitro Modules. Add t
 Install Drizzle and its Nitro SQLite driver.
 
 ```sh
-npm install react-native-nitro-sqlite-drizzle drizzle-orm@0.45.4
+npm install --save-exact react-native-nitro-sqlite-drizzle@alpha drizzle-orm@0.45.4
 ```
 
 </TabsContent>
@@ -51,7 +51,7 @@ npm install typeorm@1.1.2
 npm install --save-dev babel-plugin-module-resolver @babel/plugin-transform-class-static-block
 ```
 
-Nitro SQLite 10.4.0 includes the TypeORM driver in core. For releases that ship the standalone adapter, also run `npm install react-native-nitro-sqlite-typeorm` and [switch the driver import and Babel alias](/docs/integrations/orms/typeorm#install-the-separate-adapter).
+The 11.0.0 alpha ships the driver as a separate companion. Also run `npm install --save-exact react-native-nitro-sqlite-typeorm@alpha` and [switch the driver import and Babel alias](/docs/integrations/orms/typeorm#install-the-separate-adapter). Nitro SQLite 10.4.0 includes the driver in core.
 
 </TabsContent>
 
@@ -60,7 +60,7 @@ Nitro SQLite 10.4.0 includes the TypeORM driver in core. For releases that ship 
 Install the driver and its runtime dependencies. [Configure Metro, Babel, and Buffer](/docs/integrations/orms/mikro-orm#configure-metro-and-babel) before importing the ORM.
 
 ```sh
-npm install react-native-nitro-sqlite-mikro-orm @mikro-orm/core@7.2.13 @mikro-orm/sql@7.2.13 kysely@0.29.9 @craftzdog/react-native-buffer@6.1.2 react-native-quick-base64@3.0.1 base64-js@1.5.1
+npm install --save-exact react-native-nitro-sqlite-mikro-orm@alpha @mikro-orm/core@7.2.13 @mikro-orm/sql@7.2.13 kysely@0.29.9 @craftzdog/react-native-buffer@6.1.2 react-native-quick-base64@3.0.1 base64-js@1.5.1
 ```
 
 </TabsContent>
@@ -70,31 +70,26 @@ npm install react-native-nitro-sqlite-mikro-orm @mikro-orm/core@7.2.13 @mikro-or
 Install Kysely and its Nitro SQLite dialect.
 
 ```sh
-npm install react-native-nitro-sqlite-kysely 'kysely@^0.29.9'
+npm install --save-exact react-native-nitro-sqlite-kysely@alpha
+npm install 'kysely@^0.29.9'
 ```
 
 </TabsContent>
 
 </OrmTabs>
 
-## Install from a source checkout
+## Install on NitroUI
 
-Use a source checkout with its workspace dependencies installed. The NitroUI companion packages are source previews. For this checkout, build local archives of the SQLite adapter and companions for your host. The archive name contains the version in each package manifest.
-
-From the package directory for your host and integration, build a local archive. For example:
+NitroUI apps use the `nitro-sqlite-*` companions instead of the React Native companions, with the same ORM libraries as the installation tabs above. First [install the adapter](/docs/nitro-ui#add-the-adapter-to-an-existing-app), then add the companion from the `alpha` tag with an exact version. For example, for Kysely:
 
 ```sh
-cd packages/integrations/nitro-ui/kysely
-bun run pack
+bun add --exact nitro-sqlite-kysely@alpha
+bun add 'kysely@^0.29.9'
 ```
 
-For the staged NitroUI package version, this produces `nitro-sqlite-kysely-11.0.0.tgz`. Use the corresponding `packages/integrations/react-native/kysely` directory for React Native. The ORM companions have the same packing entry point. For React Native Vec, run `bun pm pack` in `packages/integrations/react-native/vec` instead.
+Each companion package includes its shared implementation. Your app does not need `shared/orm`, `nitro-sqlite-core`, or `nitro-sqlite-drizzle-core`.
 
-Install the archive into your app alongside the SQLite adapter for that host. For NitroUI, follow [adapter installation](/docs/nitro-ui#add-the-adapter-to-an-existing-app). For React Native, follow [React Native setup](/docs/react-native) and use the matching SQLite archive from this checkout.
-
-A companion archive includes its shared implementation. Your app does not need `shared/orm`, `nitro-sqlite-core`, or `nitro-sqlite-drizzle-core` installed from a registry. If you install a package through a local directory instead of an archive, prepare it from the source checkout first.
-
-NitroUI apps also need the ORM libraries in the installation tabs above, using their `nitro-sqlite-*` companions instead of the React Native companions. MikroORM requires both its driver and Kysely companion archives. Its NitroUI [browser bundle and Buffer setup](/docs/integrations/orms/mikro-orm#configure-nitroui) uses JavaScript dependencies. React Native keeps its [native Buffer setup](/docs/integrations/orms/mikro-orm#react-native-buffer-options) or can use the shared JavaScript adapter.
+MikroORM requires both its driver and Kysely companions. Its NitroUI [browser bundle and Buffer setup](/docs/integrations/orms/mikro-orm#configure-nitroui) uses JavaScript dependencies. React Native keeps its [native Buffer setup](/docs/integrations/orms/mikro-orm#react-native-buffer-options) or can use the shared JavaScript adapter.
 
 ## Usage
 
