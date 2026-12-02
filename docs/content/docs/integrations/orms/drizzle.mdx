@@ -135,6 +135,29 @@ If a callback returns or throws with an active child, the driver waits for that 
 
 Queries through a finished child handle reject after either release or rollback, including prepared queries created through that handle. This applies while its parent remains active. Continue through the parent or start and await another child.
 
-`tx.rollback()` rolls back the transaction and rejects it with a `SQLiteError` whose message is `Rollback`. The `behavior` option of `db.transaction()` is ignored: transactions start with `BEGIN`. See [transactions](/docs/guides/transactions) for how Nitro SQLite runs them.
+`tx.rollback()` runs no SQL. It throws Drizzle's `TransactionRollbackError`, and the callback that error escapes decides what rolls back:
+
+- If you catch it inside the same nested callback, the callback returns normally. The driver releases the savepoint and keeps that callback's writes.
+- If it escapes a nested callback, the driver rolls back to the savepoint and rejects the nested call with that error. Catch it in the parent to continue the outer transaction.
+- If it escapes the outer callback, Nitro SQLite rolls back the whole transaction and rejects `db.transaction()` with a `SQLiteError` whose message is `Rollback`.
+
+```ts
+import { TransactionRollbackError } from 'drizzle-orm'
+
+await db.transaction(async (tx) => {
+  await tx.insert(notes).values({ title: 'Passport' })
+  try {
+    await tx.transaction(async (child) => {
+      await child.insert(notes).values({ title: 'Draft' })
+      child.rollback()
+    })
+  } catch (error) {
+    if (!(error instanceof TransactionRollbackError)) throw error
+  }
+  // Only 'Passport' commits.
+})
+```
+
+The `behavior` option of `db.transaction()` is ignored: transactions start with `BEGIN`. See [transactions](/docs/guides/transactions) for how Nitro SQLite runs them.
 
 If a statement implicitly rolls back the entire SQLite transaction, later queries and nested transactions reject before running SQL. Catching a default `ABORT` constraint error keeps the transaction active and allows further queries and nested transactions. See [constraint errors and implicit rollback](/docs/concepts/transactions#constraint-errors-and-implicit-rollback).
