@@ -1,6 +1,6 @@
 {
   "name": "nitro-sqlite-drizzle",
-  "version": "11.0.0-alpha.0",
+  "version": "11.0.0-alpha.1",
   "description": "Drizzle ORM driver for nitro-sqlite.",
   "source": "./src/index.ts",
   "main": "./src/index.ts",
