@@ -63,7 +63,7 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.1
+          bun-version: 1.3.14
       - run: bun install --frozen-lockfile
       - name: Find a merged release, and create or refresh the release PR
         id: release
@@ -104,7 +104,7 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.1
+          bun-version: 1.3.14
       - name: Install release tooling
         run: bun install --frozen-lockfile
       - name: Test release automation
@@ -178,7 +178,7 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.1
+          bun-version: 1.3.14
       - run: bun install --frozen-lockfile
       - name: Merge when GitHub permits
         id: release
@@ -226,7 +226,7 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.1
+          bun-version: 1.3.14
       - run: bun install --frozen-lockfile
       - name: Create the tag and draft release with Release Please
         id: tag
@@ -268,7 +268,7 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.1
+          bun-version: 1.3.14
       - run: bun install --frozen-lockfile
       - name: Validate release and publication channel
         id: validate
