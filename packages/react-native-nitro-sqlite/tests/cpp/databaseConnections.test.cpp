@@ -15,7 +15,7 @@ namespace fs = std::filesystem;
 using margelo::nitro::nitrosqlite::DatabaseConnections;
 using margelo::nitro::nitrosqlite::SQLiteConnection;
 
-static_assert(!std::is_invocable_v<decltype(&SQLiteConnection::enqueueAsync), SQLiteConnection&, std::function<void()>&>);
+static_assert(!std::is_invocable_v<decltype(static_cast<void (SQLiteConnection::*)(std::function<void()>&&)>(&SQLiteConnection::enqueueAsync)), SQLiteConnection&, std::function<void()>&>);
 
 namespace {
 

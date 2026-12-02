@@ -118,9 +118,10 @@ void testReadPolicy(SQLiteConnection& connection) {
     expect(!authorized, "ordinary execution invalidates prior read authorization before a possible schema recompile");
   }
   SQLiteStatementCache cache;
-  cache.put("SELECT 1", prepare(database, "SELECT 1").release(), true);
+  SQLiteStatementCache::Checkout checkout;
+  cache.put("SELECT 1", prepare(database, "SELECT 1").release(), checkout, true);
   bool cachedAuthorization = false;
-  Statement cached(cache.take("SELECT 1", &cachedAuthorization), sqlite3_finalize);
+  Statement cached(cache.take("SELECT 1", checkout, &cachedAuthorization), sqlite3_finalize);
   expect(cachedAuthorization, "cache preserves read authorization");
 }
 } // namespace
