@@ -65,7 +65,7 @@ Pod::Spec.new do |s|
     :visionos => "1.0",
     :osx => "10.15", # std::filesystem
   }
-  s.source       = { :git => "https://github.com/margelo/react-native-nitro-sqlite.git", :tag => "#{s.version}" }
+  s.source       = { :git => "https://github.com/margelo/nitro-sqlite.git", :tag => "#{s.version}" }
 
   # Opt-in vector search (NITRO_SQLITE_VEC=1); the companion pod compiles the sources.
   nitro_sqlite_vec = NitroSQLitePodConfig.enabled(pod_properties, "nitroSqlite.vec", "NITRO_SQLITE_VEC")

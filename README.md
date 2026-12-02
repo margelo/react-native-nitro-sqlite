@@ -53,7 +53,7 @@ db.close()
 
 ## Community and contributing
 
-Join the [Margelo Community Discord](https://discord.gg/6CSHz2qAvA). Contributions are welcome through [issues](https://github.com/margelo/react-native-nitro-sqlite/issues) and pull requests.
+Join the [Margelo Community Discord](https://discord.gg/6CSHz2qAvA). Contributions are welcome through [issues](https://github.com/margelo/nitro-sqlite/issues) and pull requests.
 
 ## License
 
