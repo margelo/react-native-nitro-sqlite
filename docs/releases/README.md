@@ -26,7 +26,7 @@ Version 9 releases use the npm `legacy-9` channel and never become GitHub's late
 
 ## Prerelease channels
 
-A prerelease version publishes to an npm channel named after its prerelease identifiers, without the trailing number. For example, `11.0.0-nitro-v1.0` publishes to `nitro-v1` and installs with `react-native-nitro-sqlite@nitro-v1`. Prereleases never move `latest`, and their GitHub release is marked as a prerelease.
+A prerelease version publishes to an npm channel named after its prerelease identifiers, without the trailing number. For example, `11.0.0-beta.0` publishes to `beta` and installs with `react-native-nitro-sqlite@beta`. Prereleases never move `latest`, and their GitHub release is marked as a prerelease.
 
 Start a channel by releasing its branch with an exact version, such as `11.0.0-nitro-v1.0`. Later releases from the same branch can use `prerelease`, which increments the trailing number to `11.0.0-nitro-v1.1`. Releasing `patch`, `minor`, or `major` from a prerelease finishes that version, so `11.0.0-nitro-v1.3` becomes `11.0.0` for `major`.
 
