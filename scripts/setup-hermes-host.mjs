@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 
@@ -50,6 +57,30 @@ execFileSync(
     stdio: 'inherit',
   },
 )
+// shortcut: the digest comes from the same Maven repository, so this catches corrupt or partial downloads but not a compromised publisher; verify the .asc signature if that matters.
+const publishedDigest = execFileSync(
+  'curl',
+  [
+    '--fail',
+    '--silent',
+    '--show-error',
+    '--location',
+    '--retry',
+    '3',
+    `${artifact.url}.sha256`,
+  ],
+  { encoding: 'utf8' },
+)
+  .trim()
+  .split(/\s+/)[0]
+const archiveDigest = createHash('sha256')
+  .update(readFileSync(archive))
+  .digest('hex')
+if (archiveDigest !== publishedDigest) {
+  throw new Error(
+    `Hermes archive SHA-256 ${archiveDigest} does not match the published ${publishedDigest}.`,
+  )
+}
 execFileSync('tar', [
   '-xzf',
   archive,
