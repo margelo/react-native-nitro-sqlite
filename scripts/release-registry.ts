@@ -1,6 +1,7 @@
 import {
   compareVersions,
   parseVersion,
+  prereleaseChannel,
   prereleaseIdentifiers,
 } from './release-plan.ts'
 
@@ -29,10 +30,8 @@ export const releasePackages = [
  */
 export async function distributionTag(version: string): Promise<string> {
   const [major, minor] = parseVersion(version)
-  const channel = prereleaseIdentifiers(version)
-  if (channel.length) {
-    while (/^\d+$/.test(channel.at(-1) ?? '')) channel.pop()
-    const name = channel.join('.')
+  if (prereleaseIdentifiers(version).length) {
+    const name = prereleaseChannel(version)
     if (!name || name === 'latest')
       throw new Error(
         'A prerelease needs a channel name, such as 11.0.0-beta.0.',

@@ -6,7 +6,10 @@ const versionPattern =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?$/
 
 /** Resolve a release on the checked-out branch, including patch releases made on sibling branches.
- * Increments from a prerelease finish its version first, so 11.0.0-beta.2 becomes 11.0.0 for patch, minor or major.
+ * Prerelease tags count only for their own channel, so 11.0.0-nitro-v1.2 does not affect the 11.0.0-alpha line.
+ * The baseline uses the checked-out channel, and an exact version also uses its own channel.
+ * Increments from a prerelease follow npm's semver: patch finishes it, minor finishes it when its patch is 0,
+ * and major finishes it when its minor and patch are 0, so 11.0.0-beta.2 becomes 11.0.0 for all three.
  * @param increment A patch, minor, major or prerelease increment, or an exact version such as 11.0.0-beta.0.
  *   A prerelease increment continues the current prerelease, so 11.0.0-beta.0 becomes 11.0.0-beta.1.
  * @returns The previous reachable tag, baseline version and requested version.
@@ -35,10 +38,15 @@ export function releasePlan(increment: string) {
   const versions = tags
     .map((tag) => tag.slice(1))
     .filter((version) => versionPattern.test(version))
+  const channels = [metadata.version, increment]
+    .filter((version) => versionPattern.test(version))
+    .map(prereleaseChannel)
   const baseline = versions
     .filter((version) => {
       const [major, minor] = parseVersion(version)
-      return major === current[0] && minor === current[1]
+      const channel = prereleaseChannel(version)
+      const isSameChannel = !channel || channels.includes(channel)
+      return major === current[0] && minor === current[1] && isSameChannel
     })
     .reduce(
       (highest, version) =>
@@ -169,6 +177,15 @@ export function prereleaseIdentifiers(version: string): string[] {
   parseVersion(version)
   const start = version.indexOf('-')
   return start === -1 ? [] : version.slice(start + 1).split('.')
+}
+
+/** Name a version's prerelease channel: its identifiers without trailing numbers, such as nitro-v1 for 11.0.0-nitro-v1.2.
+ * @returns An empty string for stable versions.
+ */
+export function prereleaseChannel(version: string): string {
+  const identifiers = prereleaseIdentifiers(version)
+  while (/^\d+$/.test(identifiers.at(-1) ?? '')) identifiers.pop()
+  return identifiers.join('.')
 }
 
 /** Compare two versions with semantic versioning precedence, where 11.0.0-beta.2 < 11.0.0-beta.10 < 11.0.0. */
