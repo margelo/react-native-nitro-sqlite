@@ -69,6 +69,12 @@ jobs:
       - name: Test Android SQLite build flags
         run: examples/react-native/android/gradlew --project-dir scripts/android-sqlite-flags testSqliteFlags --no-daemon
 
+      # Gradle doesn't retry every Plugin Portal failure, so resolve the build's plugins with retries first.
+      - name: Resolve Gradle plugins
+        working-directory: examples/react-native/android
+        timeout-minutes: 10
+        run: for _ in 1 2 3; do ./gradlew help --no-daemon && exit 0; sleep 15; done; exit 1
+
       - name: Check Gradle configuration cache
         if: matrix.min_sdk == '24' && (inputs.full || inputs.configuration)
         working-directory: examples/react-native/android
