@@ -2,21 +2,19 @@
 
 Opt-in [sqlite-vec](https://github.com/asg017/sqlite-vec) support for [`react-native-nitro-sqlite`](https://github.com/margelo/nitro-sqlite). sqlite-vec is statically linked into the core package's SQLite build, so it does not load an extension at runtime.
 
-To try the source in this checkout, build and install local archives for the SQLite adapter and this companion. Use each archive name printed by the packing step. Its version comes from the package manifest and may differ from the latest published release. See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for packing steps and peer dependencies.
-
 ## Installation
 
-Install both this package and `react-native-nitro-sqlite`, then enable it in the native build.
+Install both this package and `react-native-nitro-sqlite` from the `alpha` tag, then enable it in the native build. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
 
 ```bash
-npm install react-native-nitro-sqlite react-native-nitro-sqlite-vec
+npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-sqlite-vec@alpha
 ```
 
 - **iOS:** refresh the Swift packages from your app directory:
   ```bash
   npx react-native spm
   ```
-- **macOS:** run `NITRO_SQLITE_VEC=1 pod install` from `macos/`.
+- **macOS:** the 11.0.0 alpha doesn't support macOS yet, so macOS apps stay on 10.x. Install `react-native-nitro-sqlite@10 react-native-nitro-sqlite-vec@10 react-native-nitro-modules@0.37.2` instead, then run `NITRO_SQLITE_VEC=1 pod install` from `macos/`. See the [macOS guide](https://sqlite.margelo.com/docs/configuration/macos).
 - **Android:** add this to `android/gradle.properties` and rebuild:
   ```properties
   nitroSqliteVec=true

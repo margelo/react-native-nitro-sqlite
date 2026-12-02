@@ -21,7 +21,7 @@ MikroORM cursors encode with `base64url`, so the app's global `Buffer` must supp
 
 The NitroUI example prepares MikroORM as a browser bundle before the SDK bundles the app. Follow the same preparation for another NitroUI app. Install `esbuild@0.28.1` as a development dependency, plus `buffer@6.0.3` and `reflect-metadata` as app dependencies.
 
-1. Copy <a href={sourceUrl('examples/nitro-ui/scripts/prepare-mikro-orm.mjs')}>`prepare-mikro-orm.mjs`</a> and <a href={sourceUrl('examples/nitro-ui/scripts/mikro-environment.mjs')}>`mikro-environment.mjs`</a> from the source checkout into your app's `scripts` directory. Run the preparation script before starting or bundling the app:
+1. Copy <a href={sourceUrl('examples/nitro-ui/scripts/prepare-mikro-orm.mjs')}>`prepare-mikro-orm.mjs`</a> and <a href={sourceUrl('examples/nitro-ui/scripts/mikro-environment.mjs')}>`mikro-environment.mjs`</a> from the repository into your app's `scripts` directory. Run the preparation script before starting or bundling the app:
 
    ```sh
    node scripts/prepare-mikro-orm.mjs

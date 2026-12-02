@@ -5,7 +5,7 @@ description: Install Nitro SQLite in a React Native or Expo native app on iOS an
 
 This guide adds `react-native-nitro-sqlite` to a React Native app. The native module opens SQLite files inside the app's storage directory. After installation, [run your first query](/docs/react-native/first-query).
 
-Published React Native releases remain available, including 10.x and the `nitro-v1` prereleases. The instructions below install this source checkout from local archives. Its React Native package versions remain provisional. Use the documentation for your installed release when staying on an existing version.
+These instructions install the 11.0.0 alpha from the `alpha` npm tag. Stable 10.x stays on the `latest` tag. If you stay on 10.x, use the documentation for that release.
 
 ## Requirements
 
@@ -15,18 +15,13 @@ The instructions below cover iOS and Android. For the legacy macOS example and t
 
 ## 1. Install the packages
 
-To try the Nitro V1 source in this checkout, first build the SQLite archive from a source checkout with workspace dependencies installed:
+Install the package from the `alpha` tag with the Nitro Modules version used by its generated bindings:
 
 ```sh
-cd packages/react-native-nitro-sqlite
-bun run pack
+npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101
 ```
 
-The packing step prints the archive filename with its recorded package version. Replace `VERSION` below with that version. Install it in your app with the Nitro Modules version used by its generated bindings:
-
-```sh
-npm install /path/to/react-native-nitro-sqlite-VERSION.tgz react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101
-```
+Save exact versions for every 11.0.0 alpha package, including companions. Without `--save-exact`, npm saves `^11.0.0-alpha.0`. That range also matches the older `11.0.0-nitro-v1.x` builds, because npm sorts prerelease names alphabetically. With Yarn or Bun, pass `--exact`; with pnpm, pass `--save-exact`.
 
 Existing apps that use an earlier Nitro SQLite release can follow the [Nitro V1 migration guide](/docs/guides/migrate-to-nitro-v1).
 

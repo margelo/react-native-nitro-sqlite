@@ -1,6 +1,6 @@
 # NitroUI SQLite Example
 
-This app runs `nitro-sqlite` on iOS and Android. It uses the unpublished 11.0.0 adapter and companions from this checkout with NitroUI SDK 0.2.0, React 19.3.0, and Nitro Core `1.0.0-alpha.nightly.137.gd4793c40b8b8`. The React Native example lives in `examples/react-native`.
+This app runs `nitro-sqlite` on iOS and Android. It uses the 11.0.0 adapter and companions from this checkout instead of npm with NitroUI SDK 0.2.0, React 19.3.0, and Nitro Core `1.0.0-alpha.nightly.137.gd4793c40b8b8`. The React Native example lives in `examples/react-native`.
 
 ## Run the app
 

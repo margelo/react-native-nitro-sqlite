@@ -4,10 +4,13 @@
 
 ## Installation
 
-This 11.0.0 pre-release package is not published to npm. Build and install the matching
-SQLite and Drizzle archives using the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx).
-Install `drizzle-orm@0.45.4` and the app's React version alongside them. Each archive
-includes the driver source. Use `nitro-sqlite` with `nitro-sqlite-drizzle` in NitroUI apps.
+Install the 11.0.0 alpha from the `alpha` tag with `nitro-sqlite` and `drizzle-orm`. The app's React version must also be installed. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
+
+```sh
+bun add --exact nitro-sqlite@alpha nitro-sqlite-drizzle@alpha drizzle-orm@0.45.4
+```
+
+See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for the other integrations.
 
 
 ## Usage

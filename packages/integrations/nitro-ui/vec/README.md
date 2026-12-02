@@ -2,17 +2,15 @@
 
 Opt-in [sqlite-vec](https://github.com/asg017/sqlite-vec) vector search for `nitro-sqlite` on NitroUI iOS and Android. The extension links to the adapter's single SQLite engine. It does not load native extensions at runtime or bundle another SQLite engine.
 
-For this unpublished 11.0.0 pre-release, build and install local archives for the adapter and companion. See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for packing steps and peer dependencies.
-
 ## Installation
 
-Install the local archives for `nitro-sqlite` and `nitro-sqlite-vec` as direct app dependencies, then prepare and rebuild the native app with the NitroUI CLI. Both packages must be direct dependencies because the pinned CLI discovers app modules from direct dependencies.
+Install `nitro-sqlite` and `nitro-sqlite-vec` from the `alpha` tag as direct app dependencies, then prepare and rebuild the native app with the NitroUI CLI. Both packages must be direct dependencies because the pinned CLI discovers app modules from direct dependencies. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
 
 ```sh
-bun add /path/to/nitro-sqlite-11.0.0.tgz /path/to/nitro-sqlite-vec-11.0.0.tgz
+bun add --exact nitro-sqlite@alpha nitro-sqlite-vec@alpha
 ```
 
-This pre-release package targets NitroUI SDK 0.2.0 and its matching Nitro Core runtime. It is separate from `react-native-nitro-sqlite-vec`, which remains the React Native companion.
+This 11.0.0 alpha package targets NitroUI SDK 0.2.0 and its matching Nitro Core runtime. It is separate from `react-native-nitro-sqlite-vec`, which remains the React Native companion.
 
 ## Register before opening connections
 

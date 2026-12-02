@@ -11,13 +11,25 @@ Install the companion for your runtime. Both expose the same functions for creat
 
 ## Enable vector search in React Native
 
-Install `react-native-nitro-sqlite-vec` alongside `react-native-nitro-sqlite`. Enable it for each platform you ship using the [iOS](/docs/configuration/ios#vector-search) or [Android](/docs/configuration/android#vector-search) configuration page, then rebuild the native app. Check availability with `isVecAvailable(db)` before running vector queries. A JavaScript update alone cannot enable the extension.
+Install `react-native-nitro-sqlite-vec` alongside `react-native-nitro-sqlite`:
+
+```sh
+npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-sqlite-vec@alpha
+```
+
+Enable it for each platform you ship using the [iOS](/docs/configuration/ios#vector-search) or [Android](/docs/configuration/android#vector-search) configuration page, then rebuild the native app. Check availability with `isVecAvailable(db)` before running vector queries. A JavaScript update alone cannot enable the extension.
 
 Expo projects can enable Vec during prebuild with the [Vec config plugin](/docs/configuration/expo#enable-vector-search). For macOS, use the [10.x setup](/docs/configuration/macos#apple-build-options).
 
 ## NitroUI
 
-Install the local `nitro-sqlite-vec` archive alongside the matching `nitro-sqlite` archive. The repository example uses a local file dependency for each package. Prepare and rebuild the native app after adding Vec, just as when [installing the SQLite adapter](/docs/nitro-ui). Vec links to the SQLite engine in the adapter.
+Install `nitro-sqlite-vec` alongside `nitro-sqlite`. Both must be direct app dependencies:
+
+```sh
+bun add --exact nitro-sqlite@alpha nitro-sqlite-vec@alpha
+```
+
+Prepare and rebuild the native app after adding Vec, just as when [installing the SQLite adapter](/docs/nitro-ui). Vec links to the SQLite engine in the adapter.
 
 Call `registerVectorExtensions()` once at startup, before opening your first connection. Registration applies to connections opened afterward and lasts for the rest of the process.
 

@@ -5,7 +5,7 @@ description: Use the SQLite adapter in a NitroUI app on iOS and Android.
 
 `nitro-sqlite` runs Nitro SQLite in NitroUI without React Native. The adapter opens SQLite files in the app's storage directory and exposes the [shared SQLite API](/api).
 
-This 11.0.0 pre-release source is not an npm release. Install the adapter from a source checkout or a locally packed archive using one of the paths below.
+The adapter is part of the 11.0.0 alpha and installs from the `alpha` npm tag. You can add it to an existing app or run the repository example.
 
 ## Requirements
 
@@ -44,20 +44,13 @@ The app opens the **NitroUI SQLite Example** home screen. Choose **SQL Console**
 
 ## Add the adapter to an existing app
 
-Use an existing NitroUI app with the compatible versions above. Build a local adapter archive from the source checkout. First install the repository's workspace dependencies, then run these commands from the repository root:
+Use an existing NitroUI app with the compatible versions above. The package includes the TypeScript API, native implementation, bundled SQLite, and generated bindings. From your NitroUI app directory, install it from the `alpha` tag:
 
 ```sh
-cd packages/nitro-sqlite
-bun run pack
+bun add --exact nitro-sqlite@alpha
 ```
 
-The package's preparation step includes the TypeScript API, native implementation, bundled SQLite, and generated bindings in `nitro-sqlite-11.0.0.tgz`. It does not require the shared workspace package at runtime.
-
-From your NitroUI app directory, install that archive. Replace the path with the location of your checkout:
-
-```sh
-bun add /path/to/checkout/packages/nitro-sqlite/nitro-sqlite-11.0.0.tgz
-```
+Save exact versions for every 11.0.0 alpha package, including companions. Without an exact version, the package manager saves `^11.0.0-alpha.0`. That range also matches the older `11.0.0-nitro-v1.x` builds, because npm sorts prerelease names alphabetically. With npm or pnpm, pass `--save-exact`; with Yarn, pass `--exact`.
 
 Prepare and rebuild the native app with the compatible NitroUI CLI:
 

@@ -5,7 +5,7 @@ description: Configure optional native SQLite features during Expo prebuild and 
 
 SQLite compiles optional modules into the native library. FTS5 adds full-text indexes, while sqlite-vec adds vector search. Changing these modules requires a native rebuild; a JavaScript update cannot enable them.
 
-Use Expo SDK 58 for the Nitro V1 prerelease. Its native runtime requires React Native 0.88 or newer and uses Swift Package Manager on iOS. Nitro SQLite autolinks without a config plugin. Add the plugins to change SQLite settings during prebuild. The repository tests these prebuild transformations on Expo SDKs 55 through 58. Run your app in a development or production build because Expo Go does not include Nitro SQLite.
+Use Expo SDK 58 for the 11.0.0 alpha. Its native runtime requires React Native 0.88 or newer and uses Swift Package Manager on iOS. Nitro SQLite autolinks without a config plugin. Add the plugins to change SQLite settings during prebuild. The repository tests these prebuild transformations on Expo SDKs 55 through 58. Run your app in a development or production build because Expo Go does not include Nitro SQLite.
 
 ## Configure SQLite
 
@@ -42,8 +42,10 @@ Shared settings such as `threadSafe`, `performanceMode`, and `enableRTree` still
 Install the companion package and add its plugin:
 
 ```sh
-npx expo install react-native-nitro-sqlite-vec@nitro-v1
+npx expo install react-native-nitro-sqlite-vec@alpha -- --save-exact
 ```
+
+Expo passes the arguments after `--` to your package manager, so the exact version is saved. With Yarn or Bun, use `-- --exact`.
 
 ```json
 {

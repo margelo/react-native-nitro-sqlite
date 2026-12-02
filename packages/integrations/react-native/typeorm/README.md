@@ -2,14 +2,10 @@
 
 TypeORM maps entities to SQLite tables. This package connects TypeORM's `react-native` DataSource to Nitro SQLite's callback adapter on React Native.
 
-To try the source in this checkout, build and install local archives for the SQLite adapter and this companion. Use each archive name printed by the packing step. Its version comes from the package manifest and may differ from the latest published release. See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for packing steps and peer dependencies.
-
-Install the adapter and its peers in your React Native app:
-
-Replace `VERSION` with the version printed when packing each package.
+Install the 11.0.0 alpha and its peers in your React Native app from the `alpha` tag. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
 
 ```sh
-npm install /path/to/react-native-nitro-sqlite-typeorm-VERSION.tgz /path/to/react-native-nitro-sqlite-VERSION.tgz typeorm@1.1.2
+npm install --save-exact react-native-nitro-sqlite-typeorm@alpha react-native-nitro-sqlite@alpha typeorm@1.1.2
 ```
 
 The adapter requires Nitro SQLite 11.0.0 or later and TypeORM 1.1.2 or a compatible 1.x version. Configure TypeORM's browser build and module resolution as described in the [TypeORM integration guide](https://sqlite.margelo.com/docs/integrations/orms/typeorm).

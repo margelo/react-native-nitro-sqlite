@@ -6,7 +6,13 @@ SQLite stores a database in a file. Closing a connection releases the native han
 
 ## Installation
 
-Install this pre-release adapter from a source checkout or local archive. The [NitroUI installation guide](../../docs/content/docs/nitro-ui/index.mdx) covers packaging the adapter, adding it to your app, and rebuilding for iOS or Android. The [example app](../../examples/nitro-ui/README.md) uses the adapter directly from the checkout.
+Install the 11.0.0 alpha from the `alpha` tag. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds.
+
+```sh
+bun add --exact nitro-sqlite@alpha
+```
+
+The [NitroUI installation guide](../../docs/content/docs/nitro-ui/index.mdx) covers adding the adapter to your app and rebuilding for iOS or Android. The [example app](../../examples/nitro-ui/README.md) uses the adapter directly from the checkout.
 
 The adapter includes SQLite, its native bindings, and the TypeScript API. Install only the adapter for your host. See [Supported platforms](../../docs/content/docs/supported-platforms.mdx) for React Native installation and usage.
 
