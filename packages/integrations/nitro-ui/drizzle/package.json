@@ -1,0 +1,64 @@
+{
+  "name": "nitro-sqlite-drizzle",
+  "version": "11.0.0",
+  "description": "Drizzle ORM driver for nitro-sqlite.",
+  "source": "./src/index.ts",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "files": [
+    "src",
+    "!**/__tests__",
+    "README.md",
+    "scripts",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "node scripts/materialize.mjs && tsc --noEmit",
+    "prepublishOnly": "node scripts/materialize.mjs && tsc --noEmit",
+    "materialize": "node scripts/materialize.mjs",
+    "prepack": "node scripts/materialize.mjs && tsc --noEmit",
+    "pack": "bun pm pack"
+  },
+  "keywords": [
+    "sqlite",
+    "drizzle",
+    "drizzle-orm",
+    "orm",
+    "ios",
+    "android",
+    "nitro-ui"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/margelo/nitro-sqlite.git"
+  },
+  "author": "Christoph Pader",
+  "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "peerDependencies": {
+    "drizzle-orm": ">=0.45.4 <1.0.0",
+    "react": ">=17.0.0",
+    "nitro-sqlite": ">=11.0.0-0"
+  },
+  "devDependencies": {
+    "drizzle-orm": "0.45.4",
+    "typescript": "^5.8.3"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./driver": "./src/driver.ts",
+    "./session": "./src/session.ts",
+    "./migrator": "./src/migrator.ts",
+    "./package.json": "./package.json",
+    "./src/*.ts": "./src/*.ts",
+    "./src/*": "./src/*.ts"
+  },
+  "type": "module",
+  "module": "./src/index.ts"
+}

@@ -13,36 +13,61 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const script = fileURLToPath(new URL('./publish-release.ts', import.meta.url))
+const reactNativePackages = [
+  'react-native-nitro-sqlite',
+  'react-native-nitro-sqlite-vec',
+  'react-native-nitro-sqlite-drizzle',
+  'react-native-nitro-sqlite-kysely',
+  'react-native-nitro-sqlite-mikro-orm',
+  'react-native-nitro-sqlite-typeorm',
+]
+const nitroUIPackages = [
+  'nitro-sqlite',
+  'nitro-sqlite-vec',
+  'nitro-sqlite-drizzle',
+  'nitro-sqlite-kysely',
+  'nitro-sqlite-mikro-orm',
+  'nitro-sqlite-typeorm',
+]
+const releasePackages = [...reactNativePackages, ...nitroUIPackages]
 
 test('publishing validates all packages and publishers before publishing in dependency order', () => {
   const result = runPublication()
   assert.equal(result.status, 0, result.stderr)
   const publish = result.calls.findIndex((line) => line.startsWith('npm:'))
   assert.ok(publish > 0)
-  for (const name of [
-    'react-native-nitro-sqlite',
-    'react-native-nitro-sqlite-vec',
-    'react-native-nitro-sqlite-drizzle',
-    'react-native-nitro-sqlite-kysely',
-    'react-native-nitro-sqlite-mikro-orm',
-    'react-native-nitro-sqlite-typeorm',
-  ]) {
-    const preflight = result.calls.slice(0, publish)
-    assert.ok(preflight.includes(`bun:${name}:run typecheck`))
-    assert.ok(preflight.includes(`bun:${name}:run lint`))
-    assert.ok(preflight.includes(`bun:${name}:run prepublishOnly`))
-    assert.ok(preflight.includes(`trusted:${name}`))
+  const preflight = result.calls.slice(0, publish)
+  for (const name of releasePackages) {
+    assert.ok(preflight.includes(`bun:${name}:run typecheck`), name)
+    assert.ok(preflight.includes(`bun:${name}:run prepublishOnly`), name)
+    assert.ok(preflight.includes(`trusted:${name}`), name)
   }
+  for (const name of reactNativePackages)
+    assert.ok(preflight.includes(`bun:${name}:run lint`), name)
+  for (const name of nitroUIPackages)
+    assert.ok(!preflight.includes(`bun:${name}:run lint`), name)
   assert.deepEqual(
     result.calls.filter((line) => line.startsWith('npm:')),
-    [
-      'npm:react-native-nitro-sqlite:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
-      'npm:react-native-nitro-sqlite-vec:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
-      'npm:react-native-nitro-sqlite-drizzle:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
-      'npm:react-native-nitro-sqlite-kysely:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
-      'npm:react-native-nitro-sqlite-mikro-orm:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
-      'npm:react-native-nitro-sqlite-typeorm:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts',
-    ],
+    releasePackages.map(
+      (name) =>
+        `npm:${name}:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts`,
+    ),
+  )
+})
+
+test('a prerelease publishes every package to its channel tag', () => {
+  const result = runPublication({}, '11.0.0-alpha.0')
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(
+    result.calls
+      .filter((line) => line.startsWith('npm:'))
+      .map((line) => line.split(':')[1]),
+    releasePackages,
+  )
+  assert.ok(
+    result.calls
+      .filter((line) => line.startsWith('npm:'))
+      .every((line) => line.includes(' --tag alpha ')),
   )
 })
 
@@ -60,6 +85,7 @@ test('a failed TypeORM prepublish build prevents every npm upload', () => {
 for (const name of [
   'react-native-nitro-sqlite-vec',
   'react-native-nitro-sqlite-typeorm',
+  'nitro-sqlite',
 ]) {
   test(`${name} validation failure prevents publishing any package`, () => {
     const result = runPublication({ PUBLISH_TEST_FAIL_VALIDATION: name })
@@ -75,6 +101,7 @@ for (const name of [
 for (const name of [
   'react-native-nitro-sqlite-mikro-orm',
   'react-native-nitro-sqlite-typeorm',
+  'nitro-sqlite-typeorm',
 ]) {
   test(`${name} trusted publisher failure prevents publishing any package`, () => {
     const result = runPublication({ PUBLISH_TEST_FAIL_OIDC: name })
@@ -93,13 +120,12 @@ test('retry skips a package already published from the selected commit', () => {
     PUBLISH_TEST_EXISTING_PACKAGE: 'react-native-nitro-sqlite',
   })
   assert.equal(result.status, 0, result.stderr)
-  const published = result.calls.filter((line) => line.startsWith('npm:'))
-  assert.equal(published.length, 5)
-  assert.match(published[0]!, /^npm:react-native-nitro-sqlite-vec:/)
-  assert.match(published[1]!, /^npm:react-native-nitro-sqlite-drizzle:/)
-  assert.match(published[2]!, /^npm:react-native-nitro-sqlite-kysely:/)
-  assert.match(published[3]!, /^npm:react-native-nitro-sqlite-mikro-orm:/)
-  assert.match(published[4]!, /^npm:react-native-nitro-sqlite-typeorm:/)
+  assert.deepEqual(
+    result.calls
+      .filter((line) => line.startsWith('npm:'))
+      .map((line) => line.split(':')[1]),
+    releasePackages.slice(1),
+  )
 })
 
 test('retry skips TypeORM publication and its publisher check when already published from the selected commit', () => {
@@ -108,7 +134,10 @@ test('retry skips TypeORM publication and its publisher check when already publi
     PUBLISH_TEST_FAIL_OIDC: 'react-native-nitro-sqlite-typeorm',
   })
   assert.equal(result.status, 0, result.stderr)
-  assert.equal(result.calls.filter((line) => line.startsWith('npm:')).length, 5)
+  assert.equal(
+    result.calls.filter((line) => line.startsWith('npm:')).length,
+    releasePackages.length - 1,
+  )
   assert.equal(
     result.calls.some((line) =>
       line.startsWith('npm:react-native-nitro-sqlite-typeorm:'),
@@ -145,14 +174,7 @@ test('a retry continues when npm still processes a version from the same commit'
     result.calls
       .filter((line) => line.startsWith('npm:'))
       .map((line) => line.split(':')[1]),
-    [
-      'react-native-nitro-sqlite',
-      'react-native-nitro-sqlite-vec',
-      'react-native-nitro-sqlite-drizzle',
-      'react-native-nitro-sqlite-kysely',
-      'react-native-nitro-sqlite-mikro-orm',
-      'react-native-nitro-sqlite-typeorm',
-    ],
+    releasePackages,
   )
 })
 
@@ -163,7 +185,10 @@ test('other npm publish failures stop before the next package', () => {
   assert.equal(result.calls.filter((line) => line.startsWith('npm:')).length, 1)
 })
 
-function runPublication(extraEnv: Record<string, string> = {}) {
+function runPublication(
+  extraEnv: Record<string, string> = {},
+  version = '1.0.0',
+) {
   const directory = mkdtempSync(join(tmpdir(), 'nitro-publish-test-'))
   const project = join(directory, 'project')
   const bin = join(directory, 'bin')
@@ -172,6 +197,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
   try {
     mkdirSync(project)
     mkdirSync(bin)
+    const integrations = ['vec', 'drizzle', 'kysely', 'mikro-orm', 'typeorm']
     for (const [path, name] of [
       ['.', 'workspace'],
       ['examples/react-native', 'react-native-nitro-sqlite-example'],
@@ -180,9 +206,14 @@ function runPublication(extraEnv: Record<string, string> = {}) {
         'react-native-nitro-sqlite-example-macos',
       ],
       ['packages/react-native-nitro-sqlite', 'react-native-nitro-sqlite'],
-      ...['vec', 'drizzle', 'kysely', 'mikro-orm', 'typeorm'].map((name) => [
+      ...integrations.map((name) => [
         `packages/integrations/react-native/${name}`,
         `react-native-nitro-sqlite-${name}`,
+      ]),
+      ['packages/nitro-sqlite', 'nitro-sqlite'],
+      ...integrations.map((name) => [
+        `packages/integrations/nitro-ui/${name}`,
+        `nitro-sqlite-${name}`,
       ]),
     ]) {
       mkdirSync(join(project, path), { recursive: true })
@@ -190,16 +221,17 @@ function runPublication(extraEnv: Record<string, string> = {}) {
         join(project, path, 'package.json'),
         JSON.stringify({
           name,
-          version: '1.0.0',
-          devDependencies: { 'react-native-nitro-sqlite': '1.0.0' },
-          dependencies: {
-            'react-native-nitro-sqlite': '1.0.0',
-            'react-native-nitro-sqlite-vec': '1.0.0',
-            'react-native-nitro-sqlite-drizzle': '1.0.0',
-            'react-native-nitro-sqlite-kysely': '1.0.0',
-            'react-native-nitro-sqlite-mikro-orm': '1.0.0',
-            'react-native-nitro-sqlite-typeorm': '1.0.0',
+          version,
+          scripts: name.startsWith('react-native-nitro-sqlite')
+            ? { lint: 'eslint' }
+            : {},
+          devDependencies: {
+            'react-native-nitro-sqlite': version,
+            'nitro-sqlite': version,
           },
+          dependencies: Object.fromEntries(
+            releasePackages.map((dependency) => [dependency, version]),
+          ),
         }),
       )
     }
@@ -211,7 +243,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
     git('config', 'commit.gpgsign', 'false')
     git('add', '.')
     git('commit', '-m', 'chore: create disposable publication fixture')
-    git('tag', 'v1.0.0')
+    git('tag', `v${version}`)
     for (const command of ['bun', 'npm']) {
       writeFileSync(
         join(bin, command),
@@ -229,7 +261,9 @@ function runPublication(extraEnv: Record<string, string> = {}) {
             '" = "bun" ] && [ "$package_name" = "$PUBLISH_TEST_FAIL_BUILD" ] && [ "$*" = "run prepublishOnly" ]; then exit 1; fi',
           'if [ "' +
             command +
-            '" = "npm" ] && [ "$package_name" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_STAGED" ]; then echo "npm error 409 Conflict - Cannot publish over previously staged version \\"1.0.0\\"." >&2; exit 1; fi',
+            '" = "npm" ] && [ "$package_name" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_STAGED" ]; then echo "npm error 409 Conflict - Cannot publish over previously staged version \\"' +
+            version +
+            '\\"." >&2; exit 1; fi',
           'if [ "' +
             command +
             '" = "npm" ] && [ "$package_name" = "react-native-nitro-sqlite" ] && [ -n "$PUBLISH_TEST_CORE_FAILS" ]; then echo "npm error 403 Forbidden" >&2; exit 1; fi',
@@ -244,14 +278,14 @@ function runPublication(extraEnv: Record<string, string> = {}) {
         'globalThis.fetch = async (input) => {',
         '  const url = String(input)',
         "  if (url.startsWith('https://oidc.example.invalid')) return Response.json({ value: 'fixture-identity' })",
-        "  const name = ['react-native-nitro-sqlite-vec', 'react-native-nitro-sqlite-drizzle', 'react-native-nitro-sqlite-kysely', 'react-native-nitro-sqlite-mikro-orm', 'react-native-nitro-sqlite-typeorm'].find((addon) => url.includes(addon)) ?? 'react-native-nitro-sqlite'",
+        "  const name = decodeURIComponent(url.split('/').at(url.includes('/token/exchange/') ? -1 : -2))",
         "  if (url.includes('/token/exchange/')) {",
         "    appendFileSync(process.env.PUBLISH_TEST_LOG, 'trusted:' + name + '\\n')",
         "    if (name === process.env.PUBLISH_TEST_FAIL_OIDC) return new Response('', { status: 403 })",
         "    return Response.json({ token: 'fixture-exchange' })",
         '  }',
         "  if (url.endsWith('/latest')) return Response.json({ version: '0.9.0' })",
-        "  if (url.endsWith('/1.0.0')) {",
+        "  if (url.endsWith('/' + process.env.PUBLISH_TEST_VERSION)) {",
         "    const calls = existsSync(process.env.PUBLISH_TEST_LOG) ? readFileSync(process.env.PUBLISH_TEST_LOG, 'utf8') : ''",
         '    if (name === process.env.PUBLISH_TEST_EXISTING_PACKAGE) return Response.json({ gitHead: process.env.PUBLISH_TEST_EXISTING_COMMIT ?? process.env.PUBLISH_TEST_COMMIT })',
         "    if (calls.includes('npm:' + name + ':')) return Response.json({ gitHead: process.env.PUBLISH_TEST_COMMIT })",
@@ -263,7 +297,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
     )
     const result = spawnSync(
       process.execPath,
-      ['--import', preload, script, '1.0.0'],
+      ['--import', preload, script, version],
       {
         cwd: project,
         encoding: 'utf8',
@@ -272,6 +306,7 @@ function runPublication(extraEnv: Record<string, string> = {}) {
           ...extraEnv,
           PATH: bin + ':' + process.env.PATH,
           PUBLISH_TEST_LOG: log,
+          PUBLISH_TEST_VERSION: version,
           PUBLISH_TEST_COMMIT: git('rev-parse', 'HEAD'),
           ACTIONS_ID_TOKEN_REQUEST_URL: 'https://oidc.example.invalid/token',
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'fixture-request',

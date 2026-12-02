@@ -139,6 +139,56 @@
           "type": "json",
           "path": "examples/react-native/macos/package.json",
           "jsonpath": "$.dependencies['react-native-nitro-sqlite-typeorm']"
+        },
+        {
+          "type": "json",
+          "path": "packages/nitro-sqlite/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/integrations/nitro-ui/vec/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/integrations/nitro-ui/drizzle/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/integrations/nitro-ui/kysely/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/integrations/nitro-ui/kysely/package.json",
+          "jsonpath": "$.devDependencies['nitro-sqlite']"
+        },
+        {
+          "type": "json",
+          "path": "packages/integrations/nitro-ui/mikro-orm/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/integrations/nitro-ui/mikro-orm/package.json",
+          "jsonpath": "$.dependencies['nitro-sqlite-kysely']"
+        },
+        {
+          "type": "json",
+          "path": "packages/integrations/nitro-ui/mikro-orm/package.json",
+          "jsonpath": "$.devDependencies['nitro-sqlite']"
+        },
+        {
+          "type": "json",
+          "path": "packages/integrations/nitro-ui/typeorm/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/integrations/nitro-ui/typeorm/package.json",
+          "jsonpath": "$.devDependencies['nitro-sqlite']"
         }
       ]
     }

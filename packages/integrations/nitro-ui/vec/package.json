@@ -1,0 +1,68 @@
+{
+  "name": "nitro-sqlite-vec",
+  "version": "11.0.0",
+  "description": "Opt-in sqlite-vec vector search for NitroUI SQLite, sharing its single SQLite engine.",
+  "license": "MIT",
+  "author": "Christoph Pader",
+  "type": "module",
+  "module": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "files": [
+    "src",
+    "cpp",
+    "android",
+    "ios",
+    "nitrogen",
+    "scripts/materialize.mjs",
+    "Package.swift",
+    "nitro.json",
+    "tsconfig.json",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "materialize": "node scripts/materialize.mjs",
+    "specs": "node scripts/materialize.mjs && nitrogen",
+    "typecheck": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
+    "build": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
+    "prepack": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
+    "prepublishOnly": "node scripts/materialize.mjs && nitrogen && tsc --noEmit",
+    "pack": "bun pm pack",
+    "test:materialize": "node scripts/materialize.mjs && node --test scripts/materialize.test.mjs"
+  },
+  "dependencies": {
+    "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8"
+  },
+  "peerDependencies": {
+    "nitro-sqlite": ">=11.0.0-0"
+  },
+  "devDependencies": {
+    "nitrogen": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
+    "typescript": "^6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/margelo/nitro-sqlite.git",
+    "directory": "packages/integrations/nitro-ui/vec"
+  },
+  "homepage": "https://sqlite.margelo.com",
+  "bugs": {
+    "url": "https://github.com/margelo/nitro-sqlite/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

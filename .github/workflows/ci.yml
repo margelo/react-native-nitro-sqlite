@@ -162,7 +162,7 @@ jobs:
       - name: Test JavaScript wrappers and example runners
         if: steps.select.outputs.typescript == 'true'
         run: |
-          node --test scripts/materialize-sqlite-sources.test.mjs
+          node --test scripts/materialize-sqlite-sources.test.mjs scripts/companion-materialize.test.mjs
           node --test scripts/mikro-orm-metro.test.mjs
           bun --cwd packages/react-native-nitro-sqlite build
           bun --cwd packages/integrations/react-native/typeorm build

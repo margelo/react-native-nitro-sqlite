@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { git, validateReleaseVersions } from './release-plan.ts'
@@ -26,7 +27,9 @@ export async function publishRelease(version: string): Promise<void> {
   for (const name of releasePackages) {
     const cwd = packageDirectory(name)
     execFileSync('bun', ['run', 'typecheck'], { cwd, stdio: 'inherit' })
-    execFileSync('bun', ['run', 'lint'], { cwd, stdio: 'inherit' })
+    // The NitroUI packages have no lint setup; their typecheck and prepublish builds still run.
+    if (hasScript(cwd, 'lint'))
+      execFileSync('bun', ['run', 'lint'], { cwd, stdio: 'inherit' })
     execFileSync('bun', ['run', 'prepublishOnly'], { cwd, stdio: 'inherit' })
   }
   if (git('status', '--porcelain', '--untracked-files=no'))
@@ -69,10 +72,20 @@ export async function publishRelease(version: string): Promise<void> {
 }
 
 function packageDirectory(name: string): string {
-  const prefix = 'react-native-nitro-sqlite-'
-  return name.startsWith(prefix)
-    ? `packages/integrations/react-native/${name.slice(prefix.length)}`
-    : `packages/${name}`
+  const integration = name.match(/^(react-native-)?nitro-sqlite-(.+)$/)
+  if (!integration) return `packages/${name}`
+  const host = integration[1] ? 'react-native' : 'nitro-ui'
+  return `packages/integrations/${host}/${integration[2]}`
+}
+
+function hasScript(directory: string, script: string): boolean {
+  const manifest: unknown = JSON.parse(
+    readFileSync(`${directory}/package.json`, 'utf8'),
+  )
+  if (!manifest || typeof manifest !== 'object' || !('scripts' in manifest))
+    return false
+  const { scripts } = manifest
+  return !!scripts && typeof scripts === 'object' && script in scripts
 }
 
 if (
