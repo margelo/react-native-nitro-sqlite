@@ -7,7 +7,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "generate:api": "bun run --cwd .. prepare && bun run --cwd ../packages/nitro-sqlite specs && bun run --cwd ../packages/integrations/nitro-ui/vec specs && typedoc --options typedoc.config.mjs && node scripts/check-api.mjs",
+    "generate:api": "bun run --cwd .. prepare && bun run --cwd ../packages/nitro-sqlite specs && bun run --cwd ../packages/integrations/nitro-ui/vec specs && typedoc --options typedoc.config.mjs && node scripts/check-api.mjs && node scripts/restore-api-archives.mjs",
     "dev": "bun run generate:api && fumadocs-mdx && next dev --webpack",
     "build": "bun run generate:api && fumadocs-mdx && next build --webpack",
     "start": "next start",
@@ -25,14 +25,16 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.0",
+    "@types/mdast": "4.0.4",
     "@types/node": "25.9.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "postcss": "8.5.15",
     "tailwindcss": "4.3.0",
-    "typescript": "6.0.3",
     "typedoc": "^0.28.20",
     "typedoc-plugin-frontmatter": "^1.3.2",
-    "typedoc-plugin-markdown": "^4.13.1"
+    "typedoc-plugin-markdown": "^4.13.1",
+    "typescript": "6.0.3",
+    "vfile": "6.0.3"
   }
 }

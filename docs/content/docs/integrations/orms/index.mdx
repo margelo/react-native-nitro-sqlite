@@ -51,7 +51,7 @@ npm install typeorm@1.1.2
 npm install --save-dev babel-plugin-module-resolver @babel/plugin-transform-class-static-block
 ```
 
-The 11.0.0 alpha ships the driver as a separate companion. Also run `npm install --save-exact react-native-nitro-sqlite-typeorm@alpha` and [switch the driver import and Babel alias](/docs/integrations/orms/typeorm#install-the-separate-adapter). Nitro SQLite 10.4.0 includes the driver in core.
+The 11.0.0 alpha ships the driver as a separate companion. Also run `npm install --save-exact react-native-nitro-sqlite-typeorm@alpha` and [switch the driver import and Babel alias](/docs/integrations/orms/typeorm#migrate-core-imports). Nitro SQLite 10.4.0 includes the driver in core.
 
 </TabsContent>
 
@@ -89,7 +89,7 @@ bun add 'kysely@^0.29.9'
 
 Each companion package includes its shared implementation. Your app does not need `shared/orm`, `nitro-sqlite-core`, or `nitro-sqlite-drizzle-core`.
 
-MikroORM requires both its driver and Kysely companions. Its NitroUI [browser bundle and Buffer setup](/docs/integrations/orms/mikro-orm#configure-nitroui) uses JavaScript dependencies. React Native keeps its [native Buffer setup](/docs/integrations/orms/mikro-orm#react-native-buffer-options) or can use the shared JavaScript adapter.
+MikroORM requires both its driver and Kysely companions. Its NitroUI [browser bundle and Buffer setup](/docs/integrations/orms/mikro-orm#configure-nitroui) uses JavaScript dependencies. React Native keeps its [native Buffer setup](/docs/integrations/orms/mikro-orm#configure-react-native) or can use the shared JavaScript adapter.
 
 ## Usage
 

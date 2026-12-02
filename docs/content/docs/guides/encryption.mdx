@@ -48,7 +48,7 @@ The NitroUI adapter does not read the React Native Gradle properties, `nitroSQLi
 
 On iOS, add the definition to both the C and C++ settings of the `NitroSQLite` target in `nitro-sqlite/Package.swift`. On Android, add it to the `NitroSQLite` target's compile definitions in `nitro-sqlite/android/nitro-ui.cmake`. Preserve the existing thread safety and RTree flags. Keep these source and build-file changes in a reproducible package patch.
 
-Run the host's native preparation and rebuild the app. These steps require a licensed SEE source and a customized native build; installing the package alone does not enable encryption. See [NitroUI build settings](/docs/configuration#nitro-ui-build-settings).
+Run the host's native preparation and rebuild the app. These steps require a licensed SEE source and a customized native build; installing the package alone does not enable encryption. See [NitroUI build settings](/docs/configuration#nitroui-build-settings).
 
 ## Open an encrypted database
 

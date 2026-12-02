@@ -2,14 +2,46 @@ import type { HomeLayoutProps } from 'fumadocs-ui/layouts/home'
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared'
 import { ThemeSwitch } from 'fumadocs-ui/layouts/shared/slots/theme-switch'
 import Image from 'next/image'
+import { VersionSelect } from '@/components/version-select'
+import { sectionUrl, versions } from '@/lib/versions'
 import { site } from '@/lib/site'
 
-export function homeOptions(): HomeLayoutProps {
+const homeChoices = versions.map((version) => ({
+  url: sectionUrl('docs', version),
+  label: version.label,
+}))
+
+export function homeOptions({
+  docsUrl = '/docs',
+  apiUrl = '/api',
+  selector = (
+    <VersionSelect
+      current="/docs"
+      choices={homeChoices}
+    />
+  ),
+}: {
+  docsUrl?: string
+  apiUrl?: string | null
+  selector?: React.ReactNode
+} = {}): HomeLayoutProps {
   return {
-    nav: { title: <Brand /> },
+    nav: {
+      title: <Brand />,
+      children: <span className="lg:hidden">{selector}</span>,
+    },
     links: [
-      { text: 'Docs', url: '/docs', active: 'nested-url' },
-      { text: 'API Reference', url: '/api', active: 'nested-url' },
+      { text: 'Docs', url: docsUrl, active: 'nested-url' },
+      ...(apiUrl
+        ? [
+            {
+              text: 'API Reference',
+              url: apiUrl,
+              active: 'nested-url' as const,
+            },
+          ]
+        : []),
+      { type: 'custom', secondary: true, on: 'nav', children: selector },
       {
         type: 'icon',
         text: 'Margelo',
@@ -23,11 +55,16 @@ export function homeOptions(): HomeLayoutProps {
   }
 }
 
-export function sidebarOptions(): BaseLayoutProps {
+export function sidebarOptions(selector: React.ReactNode): BaseLayoutProps {
   return {
     nav: {
       title: <Brand className="md:hidden" />,
-      children: <div className="flex justify-end pe-2 md:hidden"><ThemeSwitch /></div>,
+      children: (
+        <div className="flex items-center justify-end gap-1 pe-1 md:hidden">
+          {selector}
+          <ThemeSwitch />
+        </div>
+      ),
     },
   }
 }
@@ -54,15 +91,27 @@ export function MargeloCallout() {
 function Brand({ className = '' }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <Image src="/nitro-sqlite-mark.svg" alt="" width={28} height={28} priority />
-      <span className="font-semibold tracking-[-0.045em] text-[1.05rem]">NitroSQLite</span>
+      <Image
+        src="/nitro-sqlite-mark.svg"
+        alt=""
+        width={28}
+        height={28}
+        priority
+      />
+      <span className="font-semibold tracking-[-0.045em] text-[1.05rem]">
+        NitroSQLite
+      </span>
     </span>
   )
 }
 
 function MargeloIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 30 30" fill="currentColor">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 30 30"
+      fill="currentColor"
+    >
       <path d="M0 0V30H30L0 0Z" />
       <path d="M30 0V30L19.007 10.9941L30 0Z" />
     </svg>

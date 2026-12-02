@@ -3,6 +3,7 @@ import type {
   NodeOptions,
   Options as RemarkCalloutOptions,
 } from '@r4ai/remark-callout'
+import { remarkVersionLinks } from './src/lib/remark-version-links'
 import remarkCallout from '@r4ai/remark-callout'
 import { defineConfig, defineDocs } from 'fumadocs-mdx/config'
 
@@ -16,6 +17,11 @@ export const apiReference = defineDocs({
   docs: { postprocess: { includeProcessedMarkdown: true } },
 })
 
+export const releases = defineDocs({
+  dir: 'content/versions',
+  docs: { postprocess: { includeProcessedMarkdown: true } },
+})
+
 const remarkCalloutOptions: RemarkCalloutOptions = {
   root: (callout) => createCalloutNode('callout-root', callout),
   title: (callout) => createCalloutNode('callout-title', callout),
@@ -24,7 +30,7 @@ const remarkCalloutOptions: RemarkCalloutOptions = {
 
 export default defineConfig({
   mdxOptions: {
-    remarkPlugins: [[remarkCallout, remarkCalloutOptions]],
+    remarkPlugins: [remarkVersionLinks, [remarkCallout, remarkCalloutOptions]],
   },
 })
 

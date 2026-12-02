@@ -1,0 +1,20 @@
+{
+  "title": "Guides",
+  "pages": [
+    "sync-and-async",
+    "parameters-and-results",
+    "node-test-mock",
+    "prepared-statements",
+    "transactions",
+    "change-listeners",
+    "batch-operations",
+    "database-lifecycle",
+    "encryption",
+    "multiple-connections",
+    "attach-databases",
+    "load-sql-file",
+    "performance",
+    "migrate-from-quick-sqlite",
+    "ai-agents"
+  ]
+}

@@ -75,6 +75,6 @@ iOS uses Documents by default. The [iOS storage settings](/docs/configuration/io
 
 In the repository example, edit `native-settings.json` to change the iOS location or app group. Run `bun run prepare:native` from `examples/nitro-ui`, then rebuild. The [database lifecycle guide](/docs/guides/database-lifecycle) explains relative locations and file migration.
 
-The React Native `nitroSQLite` build settings do not configure this adapter. The NitroUI adapter bundles SQLite with thread safety and RTree enabled. Use the optional [Vec package](/docs/integrations/vector-search#nitro-ui) for vector search or the [Drizzle driver](/docs/integrations/orms/drizzle) to query with Drizzle ORM.
+The React Native `nitroSQLite` build settings do not configure this adapter. The NitroUI adapter bundles SQLite with thread safety and RTree enabled. Use the optional [Vec package](/docs/integrations/vector-search#nitroui) for vector search or the [Drizzle driver](/docs/integrations/orms/drizzle) to query with Drizzle ORM.
 
 Continue with [your first NitroUI query](/docs/nitro-ui/first-query).

@@ -18,15 +18,19 @@ bun docs build
 | `build` | Generate the MDX source and build the production site. |
 | `start` | Serve a completed production build. |
 
-Documentation pages are in `content/docs/`. Each `.mdx` page has `title` and `description` frontmatter. The `meta.json` files set section names and navigation order. Add or move a page in both its directory and the corresponding `meta.json`. The landing page and search route live in `src/app/`; shared site data lives in `src/lib/`.
+## Documentation versions
 
-The documentation describes one SQLite library with separate React Native and NitroUI adapters. Start with [Supported platforms](content/docs/supported-platforms.mdx), then use the [React Native guide](content/docs/react-native/index.mdx) or [NitroUI guide](content/docs/nitro-ui/index.mdx). The NitroUI guide uses the example's pinned SDK packages and a local adapter package that requires repository access. It does not assume an adapter release on npm.
+The public site opens the stable release at `/docs` and `/api`. The header selector opens the same topic in another release when it exists. Each major and minor has an edition, and patches share one edition. The [stable installation guide](https://sqlite.margelo.com/docs/react-native) and [11.0.0 alpha NitroUI guide](https://sqlite.margelo.com/docs/11.0-alpha/nitro-ui) show both URL forms.
+
+Edit working-release guides in `content/docs/` and tagged guides in `content/versions/<edition>/docs/`. Each MDX page has a title and description. Each directory's `meta.json` sets its sidebar order. Within a guide, links starting with `/docs` or `/api` follow the reader's edition. Include the version in the URL to link to a different edition.
+
+When npm publishes a stable minor or major, copy its tagged guides, add the edition to `src/lib/versions.ts`, and keep the previous minor available. For a patch, update the existing edition. After promotion, preserve published prerelease links by archiving that edition or redirecting its guide, API, and Markdown URLs to the promoted release. The legacy 9.x entry has a maintenance banner.
 
 ## API reference
 
-The site generates the `/api` reference from the public entry points listed in [typedoc.json](typedoc.json), with shared configuration in [typedoc.config.mjs](typedoc.config.mjs), including the ORM drivers and Kysely dialect. The generated MDX pages in `content/api/` are ignored by Git. Development, type checking, and production builds regenerate them and check public exports, key members, and internal links.
+The build generates the working API from the package exports and source comments with TypeDoc. It also restores released API pages from the compressed snapshots in `api-archives/`. The 10.0 release published its API examples in its README. They appear in that edition's guide.
 
-The [native access guide](content/docs/guides/sync-and-async.mdx) explains the raw Nitro interface and results. The [TypeORM guide](content/docs/integrations/orms/typeorm.mdx) describes the connection returned by `typeORMDriver.openDatabase`. Both guides link to generated reference pages for the relevant exported types.
+To refresh a released API, record its tag and commit in `api-archives/manifest.json`, then run `node docs/scripts/refresh-api-archives.mjs 10.5.x` from the repository root, substituting the release line you want to update. Commit the snapshot and manifest together. Development, type checking, and production builds restore the snapshots without fetching tags.
 
 ## Deployment
 

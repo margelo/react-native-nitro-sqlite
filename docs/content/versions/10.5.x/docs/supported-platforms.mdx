@@ -1,0 +1,38 @@
+---
+title: Supported platforms
+description: React Native version requirements and OS coverage for Nitro SQLite 10.5.
+---
+
+Nitro SQLite 10.5 is a React Native library. Install it as `react-native-nitro-sqlite`.
+
+| Runtime      | Package                     | Installation                                       | Usage                                               |
+| ------------ | --------------------------- | -------------------------------------------------- | --------------------------------------------------- |
+| React Native | `react-native-nitro-sqlite` | [Install on React Native](/docs/react-native)      | [Run a first query](/docs/react-native/first-query) |
+| NitroUI      | Not available in 10.x       | [First available in 11.0.0 alpha](/docs/nitro-ui) |                                                     |
+
+## Operating systems
+
+| OS       | Support                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| iOS      | Supported. Uses the iOS minimum required by your React Native version. [iOS configuration](/docs/configuration/ios) |
+| Android  | Supported. Uses the Android minimum required by React Native and your app. [Android configuration](/docs/configuration/android) |
+| macOS    | Supported with React Native macOS. [macOS configuration](/docs/configuration/macos)                        |
+| visionOS | Supported. The native pod declares visionOS 1.0.                                                            |
+
+The library includes no native adapter for Windows or the web. The [Node test mock](/docs/guides/node-test-mock) uses `better-sqlite3` for tests.
+
+## Runtime requirements
+
+Nitro SQLite 10.5 requires React Native 0.75 or newer, React 17 or newer, and `react-native-nitro-modules` 0.37.1 or newer. Expo projects need a native build; Expo Go cannot load the module.
+
+## Optional integrations
+
+| Integration                                       | Package                               |
+| ------------------------------------------------- | ------------------------------------- |
+| [Drizzle ORM](/docs/integrations/orms/drizzle)    | `react-native-nitro-sqlite-drizzle`   |
+| [Vector search](/docs/integrations/vector-search) | `react-native-nitro-sqlite-vec`       |
+| [TypeORM](/docs/integrations/orms/typeorm)        | `react-native-nitro-sqlite-typeorm`   |
+| [MikroORM](/docs/integrations/orms/mikro-orm)     | `react-native-nitro-sqlite-mikro-orm` |
+| [Kysely](/docs/integrations/orms/kysely)          | `react-native-nitro-sqlite-kysely`    |
+
+Install companions from the same 10.5 release line as `react-native-nitro-sqlite`. The [ORM setup guide](/docs/integrations/orms) lists the install commands.

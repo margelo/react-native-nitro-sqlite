@@ -1,0 +1,12 @@
+{
+  "pages": [
+    "index",
+    "supported-platforms",
+    "react-native",
+    "nitro-ui",
+    "concepts",
+    "guides",
+    "integrations",
+    "configuration"
+  ]
+}
