@@ -14,7 +14,7 @@ npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-sqli
   ```bash
   npx react-native spm
   ```
-- **macOS:** the 11.0.0 alpha doesn't support macOS yet. Use `react-native-nitro-sqlite-vec@10` and run `NITRO_SQLITE_VEC=1 pod install` from `macos/`.
+- **macOS:** the 11.0.0 alpha doesn't support macOS yet, so macOS apps stay on 10.x. Install `react-native-nitro-sqlite@10 react-native-nitro-sqlite-vec@10 react-native-nitro-modules@0.37.2` instead, then run `NITRO_SQLITE_VEC=1 pod install` from `macos/`. See the [macOS guide](https://sqlite.margelo.com/docs/configuration/macos).
 - **Android:** add this to `android/gradle.properties` and rebuild:
   ```properties
   nitroSqliteVec=true
