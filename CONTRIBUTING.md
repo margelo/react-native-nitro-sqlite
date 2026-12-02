@@ -10,23 +10,35 @@ To get started with the project, run `bun` in the root directory to install the 
 bun
 ```
 
-The shared SQLite implementation lives in `packages/nitro-sqlite-core/src` and
-`packages/nitro-sqlite-core/cpp`. React Native platform files and wrapper tests
-live in `packages/react-native-nitro-sqlite/platform`. Installation, package
-builds, and tests combine these sources into the React Native package's `src`
-and `cpp` directories. Edit the shared sources or platform files; generated
-files are replaced on the next preparation run.
+While developing, you can run the [example app](/examples/react-native/) to test your changes.
 
-To regenerate sources while editing, run:
+### Source layout
+
+`packages/nitro-sqlite-core` owns the shared TypeScript API, Nitro specifications, C++ database implementation, and bundled SQLite source. Make shared changes in its `src/` and `cpp/` directories.
+
+`packages/react-native-nitro-sqlite/platform` contains React Native's platform context and native object creation. The package's Android, Apple, and generated Nitro bindings stay in `packages/react-native-nitro-sqlite`.
+
+Shared native sources use the `margelo::nitro::nitrosqlite` namespace and `NitroSQLite` header module. The React Native preparation step maps these two names back to its existing `rnnitrosqlite` namespace and `RNNitroSQLite` header module. This keeps its native ABI and JavaScript registry keys compatible with existing React Native binaries. Its generated Android package is `com.margelo.nitro.nitrosqlite`, independent of that registry namespace.
+
+The source preparation script copies the shared implementation into the React Native package, then applies its platform files. Installation, package builds, type checks, and Nitro generation run this step automatically. To refresh the copies before editing the native app in an IDE, run:
 
 ```sh
-bun --cwd packages/react-native-nitro-sqlite watch:sources
+node packages/react-native-nitro-sqlite/scripts/prepare-sources.mjs
 ```
 
-Packed packages include their complete generated sources and build helper, so
-consumers do not need the workspace's shared package.
+For live editing, keep the same source preparation script running with `--watch` in a second terminal. It updates the copies when shared or platform files change.
 
-While developing, you can run the [example app](/example/) to test your changes.
+Do not edit the copied `src/` or `cpp/` directories inside `packages/react-native-nitro-sqlite`. Preparation replaces them. Published React Native packages include those directories, so consumers keep the same package imports, native build inputs, and SQLite configuration.
+
+### Optional integrations and NitroUI
+
+The host-specific companions live under `packages/integrations/react-native` and `packages/integrations/nitro-ui`. Shared Drizzle implementation lives in `packages/nitro-sqlite-drizzle-core`. Shared Kysely and MikroORM implementation lives in `shared/orm`. Their preparation scripts copy shared sources into each companion before packaging. Edit the shared source or the host's platform files rather than the generated copies.
+
+The NitroUI example lives in `examples/nitro-ui` and has its own lockfile and SDK dependencies. Follow the [NitroUI installation guide](docs/content/docs/nitro-ui/index.mdx) to run it with SDK 0.2.0. React Native's example and Nitro dependencies remain separate.
+
+The [release workflow](docs/releases/README.md) publishes the six React Native packages and the six NitroUI packages together.
+
+### Run the example
 
 To start the packager:
 
@@ -47,17 +59,17 @@ bun example spm
 bun example ios
 ```
 
-The [Expo example](/example/expo/) uses the Expo config plugins from both packages. Run it on iOS or Android with:
+The [Expo example](/examples/react-native/expo/) uses the Expo config plugins from both packages. Run it on iOS or Android with:
 
 ```sh
-bun --cwd example/expo ios
-bun --cwd example/expo android
+bun --cwd examples/react-native/expo ios
+bun --cwd examples/react-native/expo android
 ```
 
 Make sure your code passes TypeScript and ESLint. Run the following to verify:
 
 ```sh
-bun typescript
+bun typecheck
 bun lint
 ```
 
@@ -73,9 +85,9 @@ Remember to add tests for your change if possible. Run the unit tests by:
 bun test
 ```
 
-To edit the Objective-C++ and C++ files, open `example/ios/NitroSQLiteExample.xcodeproj` in Xcode and find the source files in the `RNNitroSQLite` package.
+To edit the Objective-C++ and C++ files, open `examples/react-native/ios/RNNitroSQLiteExample.xcodeproj` in Xcode and find the source files in the `RNNitroSQLite` package.
 
-To edit the Kotlin files, open `example/android` in Android studio and find the source files in the `com.margelo.nitro.nitrosqlite` and `com.margelo.rnnitrosqlite` packages under `Android`.
+To edit the Kotlin files, open `examples/react-native/android` in Android studio and find the source files in the `com.margelo.nitro.nitrosqlite` and `com.margelo.rnnitrosqlite` packages under `Android`.
 
 ### Commit message convention
 

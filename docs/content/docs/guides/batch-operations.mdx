@@ -5,6 +5,8 @@ description: Execute a fixed list of statements in one native transaction.
 
 Use `db.executeBatch()` or `db.executeBatchAsync()` to run a fixed list of statements together. A transaction commits the whole list or rolls it back if a command fails. A batch also avoids a separate JavaScript call for each write.
 
+Examples use `react-native-nitro-sqlite` for React Native. In NitroUI, import from `nitro-sqlite` with the same APIs. See [supported platforms](/docs/supported-platforms).
+
 ## Run a batch
 
 Pass a nonempty list of commands. Each batch uses an exclusive transaction. A failure throws or rejects, and the result of a successful batch contains the sum of `rowsAffected`; it does not include SELECT rows.

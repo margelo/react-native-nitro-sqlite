@@ -27,7 +27,7 @@ export default async function Page({ params }: Props) {
   const toc = page.data.toc?.filter((item) => item.depth <= 3)
   const rawMarkdown = await page.data.getText('raw')
   const sourceLink = rawMarkdown.match(
-    /\*\*Source files:\*\* \[[^\]]+\]\((https:\/\/github\.com\/margelo\/nitro-sqlite\/blob\/[^)]+)\)/,
+    /\*\*Source files:\*\* \[[^\]]+\]\((https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[^)]+)\)/,
   )?.[1]
   const actions = (
     <ArticleActions
@@ -45,7 +45,11 @@ export default async function Page({ params }: Props) {
       tableOfContentPopover={{ footer: <MargeloCallout /> }}
     >
       {isOverview && <DocsTitle>{page.data.title}</DocsTitle>}
-      {isOverview && <DocsDescription className="mb-2">{page.data.description}</DocsDescription>}
+      {isOverview && (
+        <DocsDescription className="mb-2">
+          {page.data.description}
+        </DocsDescription>
+      )}
       {isOverview && actions}
       <DocsBody className="api-reference-body prose-lg prose-h3:text-2xl">
         <MDX

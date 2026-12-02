@@ -6,6 +6,12 @@
     "../packages/integrations/react-native/kysely",
     "../packages/integrations/react-native/mikro-orm",
     "../packages/integrations/react-native/typeorm",
+    "../packages/nitro-sqlite",
+    "../packages/integrations/nitro-ui/vec",
+    "../packages/integrations/nitro-ui/drizzle",
+    "../packages/integrations/nitro-ui/kysely",
+    "../packages/integrations/nitro-ui/mikro-orm",
+    "../packages/integrations/nitro-ui/typeorm",
     "./mock-api",
     "./plugin-api"
   ],
@@ -24,8 +30,14 @@
     "sanitizeComments": true
   },
   "outputs": [
-    { "name": "markdown", "path": "content/api" },
-    { "name": "json", "path": "content/api-reflection.json" }
+    {
+      "name": "markdown",
+      "path": "content/api"
+    },
+    {
+      "name": "json",
+      "path": "content/api-reflection.json"
+    }
   ],
   "plugin": [
     "typedoc-plugin-markdown",

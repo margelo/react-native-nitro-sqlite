@@ -7,6 +7,19 @@ description: Install an integration, open a local SQLite database, and write and
 import { TabsContent } from 'fumadocs-ui/components/tabs'
 import { OrmExamples, OrmTabs } from '@/components/orm-tabs'
 
+SQLite stores tables and indexes in a file on the device. An ORM maps entities to those tables and tracks changes to objects. A query builder compiles typed SQL and bound parameters. Both use the same SQLite transactions and file locks as direct queries.
+
+For entity mapping, dialects, and migrations, see [how ORMs work with SQLite](/docs/concepts/orms-and-query-builders). Choose the integration that matches how your app represents its data. Each package below uses the SQLite adapter for the same host. Keep one ORM or query-builder instance for each database and close it after its outstanding work finishes.
+
+| Integration                                   | React Native                          | NitroUI                  |
+| --------------------------------------------- | ------------------------------------- | ------------------------ |
+| [Drizzle](/docs/integrations/orms/drizzle)    | `react-native-nitro-sqlite-drizzle`   | `nitro-sqlite-drizzle`   |
+| [TypeORM](/docs/integrations/orms/typeorm)    | `react-native-nitro-sqlite-typeorm`   | `nitro-sqlite-typeorm`   |
+| [MikroORM](/docs/integrations/orms/mikro-orm) | `react-native-nitro-sqlite-mikro-orm` | `nitro-sqlite-mikro-orm` |
+| [Kysely](/docs/integrations/orms/kysely)      | `react-native-nitro-sqlite-kysely`    | `nitro-sqlite-kysely`    |
+
+Drizzle and Kysely use typed queries. TypeORM and MikroORM also provide entity mapping and change tracking. Vector search has a [separate guide](/docs/integrations/vector-search).
+
 Choose **Drizzle ORM**, **TypeORM**, **MikroORM**, or **Kysely**, a typed SQL query builder. All four store data in SQLite on the device. Vector search has a [separate guide](/docs/integrations/vector-search).
 
 For the difference between entity mapping and a typed query builder, see [How ORMs work with SQLite](/docs/concepts/orms-and-query-builders).
@@ -64,7 +77,28 @@ npm install react-native-nitro-sqlite-kysely 'kysely@^0.29.9'
 
 </OrmTabs>
 
+## Install from a source checkout
+
+Use a source checkout with its workspace dependencies installed. The NitroUI companion packages are source previews. For this checkout, build local archives of the SQLite adapter and companions for your host. The archive name contains the version in each package manifest.
+
+From the package directory for your host and integration, build a local archive. For example:
+
+```sh
+cd packages/integrations/nitro-ui/kysely
+bun run pack
+```
+
+For the staged NitroUI package version, this produces `nitro-sqlite-kysely-11.0.0.tgz`. Use the corresponding `packages/integrations/react-native/kysely` directory for React Native. The ORM companions have the same packing entry point. For React Native Vec, run `bun pm pack` in `packages/integrations/react-native/vec` instead.
+
+Install the archive into your app alongside the SQLite adapter for that host. For NitroUI, follow [adapter installation](/docs/nitro-ui#add-the-adapter-to-an-existing-app). For React Native, follow [React Native setup](/docs/react-native) and use the matching SQLite archive from this checkout.
+
+A companion archive includes its shared implementation. Your app does not need `shared/orm`, `nitro-sqlite-core`, or `nitro-sqlite-drizzle-core` installed from a registry. If you install a package through a local directory instead of an archive, prepare it from the source checkout first.
+
+NitroUI apps also need the ORM libraries in the installation tabs above, using their `nitro-sqlite-*` companions instead of the React Native companions. MikroORM requires both its driver and Kysely companion archives. Its NitroUI [browser bundle and Buffer setup](/docs/integrations/orms/mikro-orm#configure-nitroui) uses JavaScript dependencies. React Native keeps its [native Buffer setup](/docs/integrations/orms/mikro-orm#react-native-buffer-options) or can use the shared JavaScript adapter.
+
 ## Usage
+
+The examples below use React Native imports. For NitroUI, replace the `react-native-nitro-sqlite` prefix with `nitro-sqlite`. Complete each guide's host setup first, including TypeORM and MikroORM browser bundles.
 
 Open the database, create a table, and read back the note you insert. For an app that keeps its database open, initialize it once and close it after outstanding queries finish.
 
@@ -89,8 +123,11 @@ try {
   connection.execute(
     'CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL)',
   )
-  const { id } = await db.insert(notes).values({ title: 'Packing list' })
-    .returning({ id: notes.id }).get()
+  const { id } = await db
+    .insert(notes)
+    .values({ title: 'Packing list' })
+    .returning({ id: notes.id })
+    .get()
   const saved = await db.select().from(notes).where(eq(notes.id, id)).get()
   console.log(saved?.title)
 } finally {
@@ -197,14 +234,22 @@ const db = new Kysely<Database>({
 })
 
 try {
-  await db.schema.createTable('notes').ifNotExists()
+  await db.schema
+    .createTable('notes')
+    .ifNotExists()
     .addColumn('id', 'integer', (column) => column.primaryKey())
     .addColumn('title', 'text', (column) => column.notNull())
     .execute()
-  const { id } = await db.insertInto('notes').values({ title: 'Packing list' })
-    .returning('id').executeTakeFirstOrThrow()
-  const saved = await db.selectFrom('notes').select('title')
-    .where('id', '=', id).executeTakeFirstOrThrow()
+  const { id } = await db
+    .insertInto('notes')
+    .values({ title: 'Packing list' })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const saved = await db
+    .selectFrom('notes')
+    .select('title')
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow()
   console.log(saved.title)
 } finally {
   await db.destroy()

@@ -5,6 +5,8 @@ description: SQLite database files, open connections, and persistent data.
 
 SQLite is an embedded database engine. It runs inside an application and reads and writes local files without a separate database server. A database contains tables, indexes, and other schema objects. See [SQLite's overview](https://www.sqlite.org/about.html).
 
+Nitro SQLite includes SQLite and the native bindings that connect it to JavaScript. React Native apps use `react-native-nitro-sqlite`; NitroUI apps use `nitro-sqlite`. Both packages use the same connection, query, transaction, and prepared-statement APIs. See [supported platforms](/docs/supported-platforms) for the host and operating system requirements.
+
 ## Connections
 
 <span id="open-and-close-a-connection" />

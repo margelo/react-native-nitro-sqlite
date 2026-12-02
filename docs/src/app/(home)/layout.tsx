@@ -4,16 +4,23 @@ import { homeOptions } from '@/lib/layout'
 import { absoluteUrl, site } from '@/lib/site'
 
 export const metadata: Metadata = {
-  title: 'NitroSQLite for React Native',
+  title: 'NitroSQLite for React Native and NitroUI',
   description: site.description,
   alternates: { canonical: '/' },
   openGraph: {
-    title: 'NitroSQLite for React Native',
+    title: 'NitroSQLite for React Native and NitroUI',
     description: site.description,
     url: absoluteUrl('/'),
   },
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <HomeLayout {...homeOptions()} className="home-shell">{children}</HomeLayout>
+  return (
+    <HomeLayout
+      {...homeOptions()}
+      className="home-shell"
+    >
+      {children}
+    </HomeLayout>
+  )
 }

@@ -1,0 +1,54 @@
+---
+title: Your first query
+description: Create a SQLite table, save a note, and read it in a NitroUI app.
+---
+
+First, [install the NitroUI adapter and build the native app](/docs/nitro-ui). Run the following code once from app startup or an event handler. Keep database writes out of React render functions.
+
+SQLite stores rows in tables. A primary key identifies each row. The `?` placeholder binds a value separately from the SQL text.
+
+## Save and read a note
+
+```ts
+import { open } from 'nitro-sqlite'
+
+const database = open({ name: 'notes.sqlite' })
+
+try {
+  database.execute(`
+		CREATE TABLE IF NOT EXISTS notes (
+			id INTEGER PRIMARY KEY,
+			body TEXT NOT NULL
+		)
+	`)
+  database.execute(
+    'INSERT INTO notes (id, body) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET body = excluded.body',
+    [1, 'My first note'],
+  )
+  const { rows } = database.execute<{ id: number; body: string }>(
+    'SELECT id, body FROM notes WHERE id = ?',
+    [1],
+  )
+  console.log(rows._array)
+} finally {
+  database.close()
+}
+```
+
+The console prints:
+
+```json
+[{ "id": 1, "body": "My first note" }]
+```
+
+`open()` creates the database file if needed. Repeating the example updates the row with ID `1`. `close()` releases the connection and keeps the database file.
+
+The row generic describes the TypeScript result. It does not validate values read from SQLite. Bind user supplied values as parameters, as the insert and select do here.
+
+## Continue with the shared API
+
+The shared guides use `react-native-nitro-sqlite` in their snippets. In a NitroUI app, import the same exports from `nitro-sqlite`. Use `nitro-sqlite/errors` for errors and `nitro-sqlite/mock` for the [Node test mock](/docs/guides/node-test-mock).
+
+Use [parameters and results](/docs/guides/parameters-and-results) for value conversion, [database lifecycle](/docs/guides/database-lifecycle) for file locations, and [sync and async](/docs/guides/sync-and-async) for work that should not block JavaScript.
+
+The [SQLite concepts](/docs/concepts/databases-and-connections) and [API reference](/api) apply to both adapters. Build and extension setup remains specific to your adapter.

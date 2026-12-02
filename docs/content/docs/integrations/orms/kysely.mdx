@@ -7,11 +7,48 @@ SQLite stores tables and indexes in a file on the device. [Kysely](https://kysel
 
 ## Install
 
-The [Kysely quick start](/docs/integrations/orms#kysely) lists the packages and shows how to configure the dialect. It requires Nitro SQLite 10.4 or later and Kysely 0.29.9 or a compatible 0.29.x release.
+The [companion installation guide](/docs/integrations/orms#kysely) lists the packages for each host. These pre-release packages use Nitro SQLite 11 and Kysely 0.29.9. Both React Native and NitroUI expose the same dialect API.
 
 ## Create a table and query it
 
-The TypeScript database interface in the quick start describes the schema to Kysely. Use `db.schema` to create the corresponding database tables. For a file that already contains user data, apply versioned changes when the app opens it.
+Choose the dialect import for your host. React Native uses `react-native-nitro-sqlite-kysely`; NitroUI uses `nitro-sqlite-kysely`.
+
+```ts
+import { Kysely, type Generated } from 'kysely'
+import { createNitroSQLiteDialect } from 'nitro-sqlite-kysely'
+
+interface Database {
+  notes: { id: Generated<number>; title: string }
+}
+
+const db = new Kysely<Database>({
+  dialect: createNitroSQLiteDialect({ name: 'notes.sqlite' }),
+})
+
+try {
+  await db.schema
+    .createTable('notes')
+    .ifNotExists()
+    .addColumn('id', 'integer', (column) => column.primaryKey())
+    .addColumn('title', 'text', (column) => column.notNull())
+    .execute()
+  const { id } = await db
+    .insertInto('notes')
+    .values({ title: 'Packing list' })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const saved = await db
+    .selectFrom('notes')
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow()
+  console.log(saved.title)
+} finally {
+  await db.destroy()
+}
+```
+
+The TypeScript database interface above describes the schema to Kysely. Use `db.schema` to create the corresponding database tables. For a file that already contains user data, apply versioned changes when the app opens it.
 
 ## Connection lifetime
 
@@ -24,8 +61,11 @@ SQLite commits or rolls back the statements in a transaction together. Run every
 ```ts
 await db.transaction().execute(async (trx) => {
   await trx.insertInto('notes').values({ title: 'Passport' }).execute()
-  await trx.updateTable('notes').set({ title: 'Packed' })
-    .where('title', '=', 'Packing list').execute()
+  await trx
+    .updateTable('notes')
+    .set({ title: 'Packed' })
+    .where('title', '=', 'Packing list')
+    .execute()
 })
 ```
 
@@ -39,9 +79,15 @@ SQLite reserves `PRAGMA user_version` for the application to store its schema ve
 import { sql } from 'kysely'
 
 await db.transaction().execute(async (trx) => {
-  const { rows } = await sql<{ user_version: number }>`PRAGMA user_version`.execute(trx)
+  const { rows } = await sql<{
+    user_version: number
+  }>`PRAGMA user_version`.execute(trx)
   if (rows[0]?.user_version === 0) {
-    await trx.schema.createIndex('notes_title').on('notes').column('title').execute()
+    await trx.schema
+      .createIndex('notes_title')
+      .on('notes')
+      .column('title')
+      .execute()
     await sql`PRAGMA user_version = 1`.execute(trx)
   }
 })

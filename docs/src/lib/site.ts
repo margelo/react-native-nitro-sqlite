@@ -1,10 +1,15 @@
 export const site = {
   name: 'NitroSQLite',
-  description: 'Fast SQLite for React Native, powered by Nitro Modules and maintained by Margelo.',
+  description: 'SQLite for React Native and NitroUI, with a shared TypeScript API and native implementation. Built with Nitro Modules and maintained by Margelo.',
   url: 'https://sqlite.margelo.com',
-  repositoryUrl: 'https://github.com/margelo/nitro-sqlite',
+  repositoryUrl: process.env.NEXT_PUBLIC_DOCS_REPOSITORY_URL ?? 'https://github.com/margelo/nitro-sqlite',
+  gitRevision: process.env.NEXT_PUBLIC_DOCS_GIT_REVISION ?? 'main',
 } as const
 
 export function absoluteUrl(path: string): string {
   return new URL(path, site.url).toString()
+}
+
+export function sourceUrl(path: string): string {
+  return `${site.repositoryUrl}/blob/${site.gitRevision}/${path}`
 }

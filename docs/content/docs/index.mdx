@@ -1,83 +1,29 @@
 ---
-title: Getting Started
-description: Install Nitro SQLite, rebuild your React Native app, and run your first query.
+title: Getting started
+description: Choose React Native or NitroUI, install Nitro SQLite, and run your first query.
 ---
 
-Nitro SQLite gives React Native apps a local SQLite database on iOS and Android in the Nitro V1 prerelease. The stable 10.x line also supports macOS and visionOS. Start by installing its native package and Nitro Modules, then open a database with `open()`.
+Nitro SQLite is a Nitro library for local SQLite databases. It runs on React Native and NitroUI through separate packages. Both packages share the database API, SQLite implementation, transactions, prepared statements, and result types.
 
-## 1. Install the packages
+SQLite stores your data in a local file. Opening a connection creates the file when needed. Closing the connection releases its resources and keeps the data for the next connection.
 
-Nitro SQLite is built with Nitro V1, which requires React Native 0.88 or newer with the New Architecture. iOS builds require Xcode with Swift 6.4 or newer. Install the Nitro version that Nitro SQLite was built with, because the generated native bindings must match it:
+## Choose your platform
 
-```sh
-npm install react-native-nitro-sqlite@nitro-v1 react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101
-```
+| Your app                                   | Package                     | Start here                                                                                                  |
+| ------------------------------------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| React Native, including Expo native builds | `react-native-nitro-sqlite` | [Install on React Native](/docs/react-native), then [run your first query](/docs/react-native/first-query). |
+| NitroUI                                    | `nitro-sqlite`              | [Install on NitroUI](/docs/nitro-ui), then [run your first query](/docs/nitro-ui/first-query).              |
 
-## 2. Set up the native project
+The packages use different Nitro versions and generated bindings. Choose the package for your app's runtime. See [supported platforms](/docs/supported-platforms) for OS coverage and version requirements.
 
-For iOS, follow the [React Native SwiftPM setup](/docs/configuration/ios#set-up-swift-package-manager). If your app uses Expo prebuild, follow the [Expo setup](/docs/configuration/expo#generate-and-rebuild) to generate the Xcode project and set up SwiftPM before building.
+The NitroUI adapter is available through the source checkout or a locally packed archive. Its installation guide covers both paths.
 
-Android needs no additional Nitro SQLite configuration for the default setup. For macOS and visionOS, install Nitro SQLite 10.x with Nitro Modules 0.37.2 and reinstall Pods in your platform's native project. The [macOS setup](/docs/configuration/macos) describes the stable macOS example, and the [10.x CocoaPods options](https://github.com/margelo/nitro-sqlite/blob/v10.4.0/docs/content/docs/configuration/ios.mdx) cover Apple build settings for both platforms. Use [Configuration](/docs/configuration) for the shared `package.json` options.
+## Use the shared docs
 
-## 3. Rebuild the app
+Start with [databases and connections](/docs/concepts/databases-and-connections) for SQLite fundamentals. The Concepts section covers tables, queries, transactions, and isolation.
 
-An already installed binary cannot load a native module added only to JavaScript. From a standard React Native CLI project, run the native build for your platform:
+After installation, the [guides](/docs/guides/sync-and-async) apply to both packages unless a page states a platform requirement. Use your platform's package name in imports. The [API reference](/api) documents the shared SQLite methods and types.
 
-```sh
-npm run ios
-# or
-npm run android
-```
+The [configuration pages](/docs/configuration) explain React Native build options. The NitroUI installation guide describes its separate native build and storage settings.
 
-If your app uses different scripts, run its equivalent native build. See the [React Native build setup](https://reactnative.dev/docs/getting-started-without-a-framework) for platform prerequisites.
-
-For an Expo project, build a native app for your platform:
-
-```sh
-npx expo run:ios
-# or
-npx expo run:android
-```
-
-> [!NOTE]
-> Expo Go does not include Nitro SQLite. Use a native build after adding the package.
-
-For optional features such as FTS5, vector search, or iOS App Groups, use the [Expo config plugin](/docs/configuration/expo).
-
-## 4. Run your first query
-
-`open()` returns a connection bound to a database name. SQLite creates the file if it does not exist. This example creates a table, binds a value to `?`, and reads it back:
-
-```ts
-import { open } from 'react-native-nitro-sqlite'
-
-const db = open({ name: 'app.sqlite' })
-
-db.execute(`
-  CREATE TABLE IF NOT EXISTS notes (
-    id INTEGER PRIMARY KEY,
-    body TEXT NOT NULL
-  )
-`)
-
-const body = 'Read the docs'
-db.execute('INSERT INTO notes (body) VALUES (?)', [body])
-
-const { rows } = db.execute<{ id: number; body: string }>(
-  'SELECT id, body FROM notes WHERE body = ?',
-  [body],
-)
-
-console.log(rows._array)
-db.close()
-```
-
-Bind user supplied values as parameters rather than putting them into the SQL string. The row generic gives `rows._array` and `rows.item(index)` a TypeScript shape; it does not validate database values at runtime. For more result details, see [parameters and results](/docs/guides/parameters-and-results).
-
-## Keep going
-
-To work with Drizzle ORM, TypeORM, MikroORM, or Kysely, start with [ORMs and query builders](/docs/integrations/orms).
-
-Start with [databases and connections](/docs/concepts/databases-and-connections) for SQLite fundamentals. The Concepts section covers data, queries, transactions, and isolation.
-
-For Nitro SQLite APIs, see [database lifecycle](/docs/guides/database-lifecycle), [sync and async](/docs/guides/sync-and-async), and [parameters and results](/docs/guides/parameters-and-results). The [generated API reference](/api) lists public exports and method signatures.
+Choose an optional [ORM or query builder](/docs/integrations/orms) for Drizzle, TypeORM, MikroORM, or Kysely. Each host has its own companion packages and installation steps.

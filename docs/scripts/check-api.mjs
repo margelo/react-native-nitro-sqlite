@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { resolveSourcePath } from '../site-repository.mjs'
+import {
+  gitRevision,
+  repositoryUrl,
+  resolveSourcePath,
+} from '../site-repository.mjs'
+
+const sourcePrefix = `${repositoryUrl}/blob/${gitRevision}/`
 
 const api = JSON.parse(
   readFileSync(
@@ -20,13 +26,44 @@ const deprecatedExports = [
   'NitroSQLiteNative',
   'NitroSQLiteError',
   'NitroSQLiteExceptionType',
-  'TypeOrmNitroSQLiteConnection',
 ]
 
+const drizzleExports = [
+  'drizzle',
+  'migrate',
+  'useMigrations',
+  'NitroSQLiteDatabase',
+  'MigrationConfig',
+  'MigrationState',
+]
+
+const ormExports = Object.fromEntries(
+  ['react-native-nitro-sqlite', 'nitro-sqlite'].flatMap((host) => [
+    [
+      `${host}-kysely`,
+      [
+        'createNitroSQLiteDialect',
+        'openNitroSQLiteExecutor',
+        'NitroSQLiteDialectOptions',
+      ],
+    ],
+    [`${host}-mikro-orm`, ['NitroSQLiteDriver', 'NitroSQLiteDriverOptions']],
+    [
+      `${host}-typeorm`,
+      ['typeORMDriver', 'TypeOrmConnection', 'TypeOrmNitroSQLiteConnection'],
+    ],
+  ]),
+)
+
 const requiredExports = {
-  'react-native-nitro-sqlite-typeorm': [
-    'typeORMDriver',
-    'TypeOrmNitroSQLiteConnection',
+  ...ormExports,
+  'nitro-sqlite-drizzle': drizzleExports,
+  'nitro-sqlite-vec': [
+    'registerVectorExtensions',
+    'createVectorTable',
+    'knnSearch',
+    'isVecAvailable',
+    'vecVersion',
   ],
   'react-native-nitro-sqlite/plugin': [
     'default',
@@ -55,6 +92,7 @@ const requiredExports = {
     'QueryResultRows',
     'QueryColumnMetadata',
     'TypeOrmConnection',
+    'TypeOrmNitroSQLiteConnection',
     'typeORMDriver',
     ...deprecatedExports,
   ],
@@ -98,6 +136,8 @@ const requiredExports = {
   ],
 }
 
+requiredExports['nitro-sqlite'] = requiredExports['react-native-nitro-sqlite']
+
 for (const [packageName, exports] of Object.entries(requiredExports)) {
   const packageReflection = api.children?.find(
     (child) => child.name === packageName,
@@ -133,13 +173,22 @@ const requiredMembers = {
       'transaction',
       'execute',
       'executeAsync',
+      'executeRaw',
+      'executeRawAsync',
       'executeBatch',
       'executeBatchAsync',
       'loadFile',
       'loadFileAsync',
     ],
     ConnectionOptions: ['encryptionKey'],
-    Transaction: ['commit', 'rollback', 'execute', 'executeAsync'],
+    Transaction: [
+      'commit',
+      'rollback',
+      'execute',
+      'executeAsync',
+      'executeRaw',
+      'executeRawAsync',
+    ],
     SQLiteError: ['type', 'fromError'],
     NativeSQLite: [
       'open',
@@ -150,6 +199,8 @@ const requiredMembers = {
       'detach',
       'execute',
       'executeAsync',
+      'executeRaw',
+      'executeRawAsync',
       'executeBatch',
       'executeBatchAsync',
       'loadFile',
@@ -229,7 +280,7 @@ for (const page of pages) {
     )
     assert.match(
       content,
-      /\*\*Source files:\*\* \[(?:TypeScript|JavaScript|C\+\+|C|Kotlin|Swift)\]\(https:\/\/github\.com\/margelo\/nitro-sqlite\/blob\/[^)]+\)/,
+      /\*\*Source files:\*\* \[(?:TypeScript|JavaScript|C\+\+|C|Kotlin|Swift)\]\(https:\/\/github\.com\/[^/]+\/[^/]+\/blob\/[^)]+\)/,
       `Missing language-labeled source link: ${page}`,
     )
     assert.match(
@@ -239,21 +290,30 @@ for (const page of pages) {
     )
   }
 
+  for (const [sourceLine] of content.matchAll(
+    /^(?:\*\*Source files:\*\*|Defined in:).+$/gm,
+  )) {
+    for (const [, href] of sourceLine.matchAll(/\]\(([^)]+)\)/g)) {
+      assert.ok(
+        href.startsWith(sourcePrefix),
+        `Source link uses another repository or revision in ${page}: ${href}`,
+      )
+    }
+  }
+
   const route = page.endsWith('index.mdx')
     ? `/api/${page.slice(0, -'/index.mdx'.length)}`.replace(/\/$/, '')
     : `/api/${page.slice(0, -4)}`
   for (const [, href] of content.matchAll(/\]\(([^)\s]+)\)/g)) {
-    const sourcePath = href.match(
-      /^https:\/\/github\.com\/margelo\/nitro-sqlite\/blob\/[^/]+\/(packages\/[^#]+)#L\d+$/,
-    )?.[1]
-    if (sourcePath) {
+    if (href.startsWith(sourcePrefix)) {
+      const sourcePath = decodeURIComponent(
+        href.slice(sourcePrefix.length).split('#')[0],
+      )
       assert.equal(
         resolveSourcePath(sourcePath),
         sourcePath,
         `API source link points to materialized output: ${sourcePath}`,
       )
-    }
-    if (sourcePath?.startsWith('packages/integrations/react-native/typeorm/')) {
       assert.ok(
         existsSync(new URL(`../../${sourcePath}`, import.meta.url)),
         `Missing source file in ${page}: ${href}`,
@@ -291,6 +351,27 @@ for (const page of pages) {
               .replace(/\s+/g, '-') === fragment,
         ),
         `Missing API link heading in ${page}: ${href}`,
+      )
+    }
+  }
+}
+
+for (const host of ['react-native-nitro-sqlite', 'nitro-sqlite']) {
+  const nativeResultLink = `[\`NativeQueryResultBinding\`](/api/${host}/type-aliases/NativeQueryResultBinding)`
+  for (const name of ['NativeSQLite', 'NativePreparedStatement']) {
+    const page = `${host}/hybrid-objects/${name}.mdx`
+    const content = readFileSync(new URL(page, output), 'utf8')
+    for (const method of ['execute', 'executeAsync']) {
+      const returnType =
+        method === 'executeAsync'
+          ? `\`Promise\`&lt;${nativeResultLink}&gt;`
+          : nativeResultLink
+      const signature = content
+        .split('\n')
+        .find((line) => line.startsWith(`**${method}**`))
+      assert.ok(
+        signature?.endsWith(`: ${returnType}`),
+        `Missing linked return signature: ${host}.${name}.${method}`,
       )
     }
   }
@@ -343,6 +424,18 @@ for (const name of deprecatedExports) {
     `Missing rendered replacement link: ${name}`,
   )
 }
+for (const name of [
+  'TypeOrmConnection',
+  'TypeOrmNitroSQLiteConnection',
+  'typeORMDriver',
+]) {
+  const legacy = corePackage.children.find((child) => child.name === name)
+  assert.ok(
+    legacy?.comment?.blockTags?.some((tag) => tag.tag === '@deprecated'),
+    `Missing TypeORM core deprecation: ${name}`,
+  )
+}
+
 assert.ok(
   corePackageHome.indexOf('## Hybrid Objects') <
     corePackageHome.indexOf('## Classes'),
