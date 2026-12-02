@@ -12,7 +12,7 @@ import {
 } from './release-registry.ts'
 
 /** Build and validate all packages before publishing any package from the selected tag.
- * Checks internal versions, lockfiles, source cleanliness, existing publications and trusted publishers.
+ * Checks internal versions, repository metadata, lockfiles, source cleanliness, existing publications and trusted publishers.
  * Retries skip packages whose registry metadata records the same release commit.
  * A version npm still processes from an earlier attempt counts as published once verification confirms its commit.
  * @param version Exact version already committed and tagged by Release Please.
@@ -20,6 +20,9 @@ import {
  */
 export async function publishRelease(version: string): Promise<void> {
   validateReleaseVersions(version)
+  const repository = process.env.GITHUB_REPOSITORY
+  if (!repository) throw new Error('GITHUB_REPOSITORY is required.')
+  validateRepositoryMetadata(repository)
   const commit = git('rev-parse', 'HEAD')
   if (git('rev-list', '-n', '1', `v${version}`) !== commit)
     throw new Error('Release tag does not match HEAD.')
@@ -69,6 +72,36 @@ export async function publishRelease(version: string): Promise<void> {
   }
   // Verify after publishing every package, so npm's processing delays overlap.
   for (const name of pending) await verifyPublication(name, version, commit)
+}
+
+/** Require every published manifest to name this repository and its own directory.
+ * npm rejects a provenance bundle whose repository URL differs from the workflow's repository.
+ * @param repository GitHub owner and name, such as margelo/nitro-sqlite.
+ * @throws If a package's repository URL or directory differs.
+ */
+export function validateRepositoryMetadata(repository: string): void {
+  const url = `git+https://github.com/${repository}.git`
+  for (const name of releasePackages) {
+    const directory = packageDirectory(name)
+    const manifest: unknown = JSON.parse(
+      readFileSync(`${directory}/package.json`, 'utf8'),
+    )
+    const metadata =
+      manifest && typeof manifest === 'object' && 'repository' in manifest
+        ? manifest.repository
+        : undefined
+    const isRepositoryValid =
+      !!metadata &&
+      typeof metadata === 'object' &&
+      'url' in metadata &&
+      metadata.url === url &&
+      'directory' in metadata &&
+      metadata.directory === directory
+    if (!isRepositoryValid)
+      throw new Error(
+        `${name}: repository must have url ${url} and directory ${directory}.`,
+      )
+  }
 }
 
 function packageDirectory(name: string): string {

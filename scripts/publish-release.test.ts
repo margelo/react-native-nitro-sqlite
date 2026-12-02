@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { validateRepositoryMetadata } from './publish-release.ts'
 
 const script = fileURLToPath(new URL('./publish-release.ts', import.meta.url))
 const reactNativePackages = [
@@ -178,6 +180,26 @@ test('a retry continues when npm still processes a version from the same commit'
   )
 })
 
+test('every published package names this repository and its directory', () => {
+  const original = process.cwd()
+  try {
+    process.chdir(fileURLToPath(new URL('..', import.meta.url)))
+    validateRepositoryMetadata('margelo/nitro-sqlite')
+  } finally {
+    process.chdir(original)
+  }
+})
+
+test('a package without repository metadata prevents publishing any package', () => {
+  const result = runPublication({}, '1.0.0', 'nitro-sqlite')
+  assert.notEqual(result.status, 0)
+  assert.match(
+    result.stderr,
+    /Error: nitro-sqlite: repository must have url git\+https:\/\/github\.com\/margelo\/nitro-sqlite\.git/,
+  )
+  assert.deepEqual(result.calls, [])
+})
+
 test('other npm publish failures stop before the next package', () => {
   const result = runPublication({ PUBLISH_TEST_CORE_FAILS: '1' })
   assert.notEqual(result.status, 0)
@@ -188,6 +210,7 @@ test('other npm publish failures stop before the next package', () => {
 function runPublication(
   extraEnv: Record<string, string> = {},
   version = '1.0.0',
+  packageWithoutRepository?: string,
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'nitro-publish-test-'))
   const project = join(directory, 'project')
@@ -232,6 +255,14 @@ function runPublication(
           dependencies: Object.fromEntries(
             releasePackages.map((dependency) => [dependency, version]),
           ),
+          repository:
+            name === packageWithoutRepository
+              ? undefined
+              : {
+                  type: 'git',
+                  url: 'git+https://github.com/margelo/nitro-sqlite.git',
+                  directory: path,
+                },
         }),
       )
     }
@@ -305,6 +336,7 @@ function runPublication(
           ...process.env,
           ...extraEnv,
           PATH: bin + ':' + process.env.PATH,
+          GITHUB_REPOSITORY: 'margelo/nitro-sqlite',
           PUBLISH_TEST_LOG: log,
           PUBLISH_TEST_VERSION: version,
           PUBLISH_TEST_COMMIT: git('rev-parse', 'HEAD'),
@@ -316,7 +348,9 @@ function runPublication(
     return {
       status: result.status,
       stderr: result.stderr,
-      calls: readFileSync(log, 'utf8').trim().split('\n'),
+      calls: existsSync(log)
+        ? readFileSync(log, 'utf8').trim().split('\n')
+        : [],
     }
   } finally {
     rmSync(directory, { recursive: true, force: true })

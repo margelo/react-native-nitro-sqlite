@@ -37,7 +37,8 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/margelo/nitro-sqlite.git"
+    "url": "git+https://github.com/margelo/nitro-sqlite.git",
+    "directory": "packages/integrations/react-native/vec"
   },
   "author": "Christoph Pader",
   "license": "MIT",

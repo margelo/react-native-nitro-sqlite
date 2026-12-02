@@ -3,6 +3,11 @@
   "version": "11.0.0-alpha.0",
   "description": "SQLite for NitroUI, built with Nitro Modules",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/margelo/nitro-sqlite.git",
+    "directory": "packages/nitro-sqlite"
+  },
   "author": "Christoph Pader",
   "type": "module",
   "module": "./src/index.ts",
