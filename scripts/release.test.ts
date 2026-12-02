@@ -62,6 +62,41 @@ test('sibling maintenance patches do not cause duplicate versions on main', () =
   })
 })
 
+test('prerelease lines on sibling branches stay separate', () => {
+  fixture(() => {
+    git('switch', '-c', 'release/nitro-v1')
+    for (const version of [
+      '11.0.0-nitro-v1.0',
+      '11.0.0-nitro-v1.1',
+      '11.0.0-nitro-v1.2',
+    ])
+      release(version)
+    git('switch', 'main')
+    release('11.0.0-alpha.0')
+    for (const increment of ['11.0.0-alpha.1', 'prerelease']) {
+      const plan = releasePlan(increment)
+      assert.equal(plan.version, '11.0.0-alpha.1')
+      assert.equal(plan.baseline, '11.0.0-alpha.0')
+      assert.equal(plan.previousTag, 'v11.0.0-alpha.0')
+    }
+    // An exact version also counts the tags of its own channel.
+    assert.throws(() => releasePlan('11.0.0-nitro-v1.1'), /increase/)
+    git('switch', 'release/nitro-v1')
+    const plan = releasePlan('prerelease')
+    assert.equal(plan.version, '11.0.0-nitro-v1.3')
+    assert.equal(plan.previousTag, 'v11.0.0-nitro-v1.2')
+  })
+})
+
+test('increments from a prerelease with nonzero minor or patch follow semver', () => {
+  fixture(() => {
+    release('11.2.3-alpha.0')
+    assert.equal(releasePlan('patch').version, '11.2.3')
+    assert.equal(releasePlan('minor').version, '11.3.0')
+    assert.equal(releasePlan('major').version, '12.0.0')
+  })
+})
+
 test('rejects reused tags, non-increasing versions and malformed input', () => {
   fixture(() => {
     assert.throws(() => releasePlan('1.0.0'), /increase/)
@@ -541,6 +576,12 @@ function fixture(run: (directory: string) => void): void {
     process.chdir(original)
     rmSync(directory, { recursive: true, force: true })
   }
+}
+
+function release(version: string): void {
+  writeFileSync('package.json', JSON.stringify({ version }))
+  git('commit', '-am', `chore: release ${version}`)
+  git('tag', `v${version}`)
 }
 
 function git(...args: string[]): void {
