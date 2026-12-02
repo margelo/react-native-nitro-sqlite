@@ -2,9 +2,9 @@ import {
   NitroSQLite,
   NitroSQLiteError,
   NitroSQLiteExceptionType,
-} from 'react-native-nitro-sqlite'
-import { TEST_DB_NAME, testDb } from '@tests/db'
-import { expect, it } from '@tests/TestApi'
+} from '@example-sqlite/core'
+import { TEST_DB_NAME, testDb } from '../../../db'
+import { expect, it } from '../../../TestApi'
 
 export default function registerNamedParameterUnitTests() {
   it('binds repeated, prefixed and numbered placeholders by exact name', async () => {

@@ -5,7 +5,6 @@ import argparse
 import json
 import os
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
@@ -23,9 +22,8 @@ def main():
 
     root = pathlib.Path(__file__).resolve().parent.parent
     nitro = (args.nitro_root or root / "node_modules/react-native-nitro-modules").resolve()
-    # Nitro 0.37 moved the platform-independent and Apple sources into core folders.
-    nitro_cpp = nitro / "cpp/core" if (nitro / "apple/core").is_dir() else nitro / "cpp"
-    nitro_apple = nitro / "apple/core" if (nitro / "apple/core").is_dir() else nitro / "ios"
+    nitro_cpp = nitro / "cpp/core"
+    nitro_apple = nitro / "apple/core"
     react = root / "node_modules/react-native/ReactCommon"
     package = root / "packages/react-native-nitro-sqlite"
     cpp = package / "cpp"
@@ -36,20 +34,6 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="nitro-bindings-jsi-") as temporary:
         build = pathlib.Path(temporary)
-        headers = build / "headers"
-        headers.mkdir()
-        public_headers = build / "NitroModules"
-        public_headers.mkdir()
-        podspec = (nitro / "NitroModules.podspec").read_text()
-        public_list = podspec.split("s.public_header_files = [", 1)[1].split("]", 1)[0]
-        for pattern in re.findall(r'"([^"\n]+)"', public_list):
-            for header in nitro.glob(pattern):
-                (public_headers / header.name).symlink_to(header.resolve())
-        for tree in (nitro_cpp, nitro_apple):
-            for header in tree.rglob("*.hpp"):
-                target = headers / header.name
-                if not target.exists():
-                    target.symlink_to(header)
 
         sqlite = build / "sqlite.o"
         subprocess.run([
@@ -57,25 +41,28 @@ def main():
             str(cpp / "sqlite/sqlite3.c"), "-o", str(sqlite),
         ], check=True)
         sources = [cpp / name for name in (
-            "NitroSQLiteDatabaseConnections.cpp",
-            "NitroSQLiteDatabaseMigration.cpp",
-            "NitroSQLiteOperations.cpp",
+            "SQLiteDatabaseConnections.cpp",
+            "SQLiteDatabaseMigration.cpp",
+            "SQLiteOperations.cpp",
+            "SQLiteQueryResults.cpp",
+            "SQLiteJSON.cpp",
+            "NativeQueryResult.cpp",
         )]
         sources.extend((
             react / "jsi/jsi/jsi.cpp",
             react / "jsc/JSCRuntime.cpp",
-            nitro_apple / "platform/NitroLogger.cpp",
-            nitro_apple / "platform/ThreadUtils.cpp",
-            nitro_apple / "threading/UIThreadDispatcher.cpp",
+            nitro_apple / "src/NitroLogger.cpp",
+            nitro_apple / "src/ThreadUtils.cpp",
+            nitro_apple / "src/UIThreadDispatcher.cpp",
         ))
         sources.extend(
-            source for source in nitro_cpp.rglob("*.cpp")
+            source for source in (nitro_cpp / "src").glob("*.cpp")
             if source.name not in {
                 "InstallNitro.cpp", "HybridNitroModulesProxy.cpp",
-                "BoxedHybridObject.cpp", "HybridObjectRegistry.cpp",
+                "BoxedHybridObject.cpp", "HybridObjectRegistry.cpp", "HybridClassRegistry.cpp",
             }
         )
-        includes = (build, headers, cpp, cpp / "sqlite", generated,
+        includes = (nitro_cpp / "include", nitro_apple / "include", cpp, cpp / "sqlite", generated / "include",
                     react / "jsi", react, react / "jsc")
         defines = ["-DNITRO_SQLITE_TEST_STOCK_CONVERTER"] if args.stock_nitro_converter else []
         compiler = ["clang++", "-std=c++20", "-DNDEBUG", "-fblocks", *defines,
@@ -85,7 +72,9 @@ def main():
             subprocess.run([
                 *compiler, "-fsyntax-only",
                 str(generated / "HybridNitroSQLiteSpec.cpp"),
-                str(generated / "HybridNitroSQLitePreparedStatementSpec.cpp"),
+                str(generated / "HybridPreparedStatementSpec.cpp"),
+                str(cpp / "hybridObjects/HybridNitroSQLite.cpp"),
+                str(cpp / "hybridObjects/HybridPreparedStatement.cpp"),
             ], check=True)
         executable = build / "named-bindings-test"
         subprocess.run([

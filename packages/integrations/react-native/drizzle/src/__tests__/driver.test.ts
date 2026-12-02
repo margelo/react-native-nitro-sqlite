@@ -43,9 +43,11 @@ describe('drizzle', () => {
     await db.insert(files).values({ content: bytes, metadata })
 
     const params = execute.mock.calls[0]?.[1]
-    expect(params?.[0]).toBeInstanceOf(ArrayBuffer)
-    expect(params?.[1]).toBeInstanceOf(ArrayBuffer)
-    expect(params?.[0]).toEqual(Uint8Array.from([1, 2]).buffer)
+    if (!Array.isArray(params))
+      throw new Error('Expected positional parameters')
+    expect(params[0]).toBeInstanceOf(ArrayBuffer)
+    expect(params[1]).toBeInstanceOf(ArrayBuffer)
+    expect(params[0]).toEqual(Uint8Array.from([1, 2]).buffer)
     expect(await db.select().from(files)).toEqual([
       { content: Buffer.from([1, 2]), metadata },
     ])

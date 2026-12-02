@@ -15,6 +15,7 @@
 #include <variant>
 #include <optional>
 #include <vector>
+#include "SQLiteNamedQueryParams.hpp"
 #include <utility>
 
 namespace margelo::nitro::rnnitrosqlite {
@@ -25,13 +26,13 @@ namespace margelo::nitro::rnnitrosqlite {
   struct BatchQueryCommand final {
   public:
     std::string query     SWIFT_PRIVATE;
-    std::optional<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, std::vector<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>>> params     SWIFT_PRIVATE;
+    std::optional<std::variant<std::vector<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>, std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>> params     SWIFT_PRIVATE;
 
   public:
-    explicit BatchQueryCommand(std::string query, std::optional<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, std::vector<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>>> params): query(std::move(query)), params(std::move(params)) {}
+    explicit BatchQueryCommand(std::string query, std::optional<std::variant<std::vector<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>, std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>> params): query(std::move(query)), params(std::move(params)) {}
 
   public:
-    friend bool operator==(const BatchQueryCommand& lhs, const BatchQueryCommand& rhs) = default;
+    // BatchQueryCommand is not equatable because these properties are not equatable: params
   };
 
 } // namespace margelo::nitro::rnnitrosqlite

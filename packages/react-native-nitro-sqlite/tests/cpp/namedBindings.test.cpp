@@ -1,8 +1,8 @@
 #ifndef NITRO_SQLITE_TEST_STOCK_CONVERTER
-#include "NitroSQLiteNamedQueryParams.hpp"
+#include "SQLiteNamedQueryParams.hpp"
 #endif
-#include "NitroSQLiteOperations.hpp"
-#include "hybridObjects/NitroSQLiteBackgroundBindings.hpp"
+#include "SQLiteOperations.hpp"
+#include "hybridObjects/SQLiteBackgroundBindings.hpp"
 #include <JSCRuntime.h>
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/JSIConverter.hpp>
@@ -32,16 +32,13 @@ public:
 };
 
 // A zero-length buffer has no bytes to read, regardless of its storage pointer.
-class EmptyBufferWithoutReadableData final : public ArrayBuffer {
+class EmptyBufferWithoutReadableData final : public jsi::MutableBuffer {
 public:
   uint8_t* data() override {
     throw std::runtime_error("empty buffer data must not be read for async copying");
   }
   size_t size() const override {
     return 0;
-  }
-  bool isOwner() const noexcept override {
-    return false;
   }
 };
 
@@ -69,8 +66,8 @@ void checkUnicodeBinding(jsi::Runtime& runtime, const SQLiteConnectionPtr& conne
   auto bindings = JSIConverter<SQLiteQueryBindings>::fromJSI(runtime, input);
   const auto& named = std::get<SQLiteNamedQueryParams>(bindings);
   expect(named.size() == 1 && named.contains(name), "conversion must preserve the exact parameter name");
-  auto result = sqliteExecute(connection, "SELECT " + name, bindings);
-  expectNumber(result.results.data->rows.at(0).at(0), 42, "Unicode parameter must reach SQLite as 42, not NULL");
+  auto result = sqliteExecuteRaw(connection, "SELECT " + name, bindings);
+  expectNumber(result.rows.at(0).at(0), 42, "Unicode parameter must reach SQLite as 42, not NULL");
 
   auto roundTrip = JSIConverter<SQLiteNamedQueryParams>::toJSI(runtime, named).asObject(runtime);
   auto value = roundTrip.getProperty(runtime, jsi::String::createFromUtf8(runtime, name));
@@ -83,9 +80,9 @@ void checkUnsupportedValue(jsi::Runtime& runtime, const std::string& name) {
 }
 
 void checkBlob(const SQLiteConnectionPtr& connection, const SQLiteQueryBindings& bindings, const std::string& placeholder, double length) {
-  auto result =
-      sqliteExecute(connection, "SELECT typeof(" + placeholder + "), length(" + placeholder + "), " + placeholder + " IS NULL", bindings);
-  const auto& row = result.results.data->rows.at(0);
+  auto result = sqliteExecuteRaw(connection, "SELECT typeof(" + placeholder + "), length(" + placeholder + "), " + placeholder + " IS NULL",
+                                 bindings);
+  const auto& row = result.rows.at(0);
   expectText(row.at(0), "blob", "ArrayBuffer must bind as BLOB, not NULL");
   expectNumber(row.at(1), length, "BLOB length must match the buffer size");
   expectNumber(row.at(2), 0, "BLOB must remain distinct from SQL NULL");
@@ -119,7 +116,7 @@ int main() {
 
   for (const size_t size : {0, 3}) {
     auto buffer = ArrayBuffer::allocate(size);
-    std::fill_n(buffer->data(), size, 42);
+    std::fill_n(buffer.data(), size, 42);
     run("native positional BLOB size " + std::to_string(size), [&] { checkBlob(connection, SQLiteQueryParams{buffer}, "?1", size); });
     run("native named BLOB size " + std::to_string(size),
         [&] { checkBlob(connection, SQLiteNamedQueryParams{{":buffer", buffer}}, ":buffer", size); });
@@ -130,11 +127,12 @@ int main() {
   run("native moved empty named BLOB",
       [&] { checkBlob(connection, SQLiteNamedQueryParams{{":buffer", emptyVectorBuffer}}, ":buffer", 0); });
   run("async positional empty buffer snapshot", [&] {
-    SQLiteQueryBindings params = SQLiteQueryParams{std::make_shared<EmptyBufferWithoutReadableData>()};
+    SQLiteQueryBindings params = SQLiteQueryParams{ArrayBuffer(NativeArrayBuffer(std::make_shared<EmptyBufferWithoutReadableData>()))};
     checkBlob(connection, copyArrayBufferParamsForBackground(std::move(params)), "?1", 0);
   });
   run("async named empty buffer snapshot", [&] {
-    SQLiteQueryBindings params = SQLiteNamedQueryParams{{":buffer", std::make_shared<EmptyBufferWithoutReadableData>()}};
+    SQLiteQueryBindings params =
+        SQLiteNamedQueryParams{{":buffer", ArrayBuffer(NativeArrayBuffer(std::make_shared<EmptyBufferWithoutReadableData>()))}};
     checkBlob(connection, copyArrayBufferParamsForBackground(std::move(params)), ":buffer", 0);
   });
   run("JavaScript positional empty ArrayBuffer", [&] {
@@ -148,8 +146,8 @@ int main() {
   run("explicit null remains SQL NULL", [&] {
     auto input = evaluate(*runtime, "({':value': null})");
     auto result =
-        sqliteExecute(connection, "SELECT typeof(:value), :value IS NULL", JSIConverter<SQLiteQueryBindings>::fromJSI(*runtime, input));
-    const auto& row = result.results.data->rows.at(0);
+        sqliteExecuteRaw(connection, "SELECT typeof(:value), :value IS NULL", JSIConverter<SQLiteQueryBindings>::fromJSI(*runtime, input));
+    const auto& row = result.rows.at(0);
     expectText(row.at(0), "null", "explicit null must remain SQL NULL");
     expectNumber(row.at(1), 1, "SQL must recognize explicit null");
   });

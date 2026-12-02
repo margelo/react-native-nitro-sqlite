@@ -23,7 +23,6 @@ inline void copyArrayBufferParamsForBackgroundInPlace(SQLiteQueryBindings& bindi
       copyBuffer(value);
     }
   }
-
 }
 
 inline SQLiteQueryBindings copyArrayBufferParamsForBackground(SQLiteQueryBindings bindings) {

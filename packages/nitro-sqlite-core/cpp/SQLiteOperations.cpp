@@ -136,7 +136,7 @@ namespace {
       if (index == 0) {
         const auto diagnosticName = name.find('\0') == std::string::npos ? name : "<contains NUL>";
         throw SQLiteException::SqlExecution("Unknown SQL parameter name \"" + diagnosticName +
-                                                 "\". Use the exact placeholder, including its prefix.");
+                                            "\". Use the exact placeholder, including its prefix.");
       }
       bindValue(statement, index, value);
     }
