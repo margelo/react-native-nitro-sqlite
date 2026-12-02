@@ -1,5 +1,31 @@
 # Changelog
 
+## [11.0.0-nitro-v1.2](https://github.com/margelo/nitro-sqlite/compare/v11.0.0-nitro-v1.1...v11.0.0-nitro-v1.2) (2026-12-02)
+
+
+### 💨 Performance Improvements
+
+* avoid allocating default sync queue options ([#575](https://github.com/margelo/nitro-sqlite/issues/575)) ([7caed27](https://github.com/margelo/nitro-sqlite/commit/7caed278d8a97d7ed1f25f84ff979889dffaece9))
+* convert large synchronous results from compact native blocks ([#589](https://github.com/margelo/nitro-sqlite/issues/589)) ([ceccc6c](https://github.com/margelo/nitro-sqlite/commit/ceccc6c93a5d27c2ccd2c48630b4b82e1077977f))
+* convert result metadata with one runtime data lookup ([#577](https://github.com/margelo/nitro-sqlite/issues/577)) ([2bc9152](https://github.com/margelo/nitro-sqlite/commit/2bc915218dafc0b97e21e8a597622ec2d3fdc0a4))
+* defer RowBatchSender until the first full batch ([#566](https://github.com/margelo/nitro-sqlite/issues/566)) ([c3e4262](https://github.com/margelo/nitro-sqlite/commit/c3e4262a0101de72157928ab0287e28b133d4b41))
+* forward async connection operations by rvalue reference ([#567](https://github.com/margelo/nitro-sqlite/issues/567)) ([48ac0ba](https://github.com/margelo/nitro-sqlite/commit/48ac0ba6dad6c8b097789f12ce487749104ac1ca))
+* move column names into the final native result ([#563](https://github.com/margelo/nitro-sqlite/issues/563)) ([5038715](https://github.com/margelo/nitro-sqlite/commit/5038715eb6c18cf8afb592fac50634581be8ca9b))
+* move parameters into raw async operations ([#564](https://github.com/margelo/nitro-sqlite/issues/564)) ([3b23eb2](https://github.com/margelo/nitro-sqlite/commit/3b23eb20034d6f0ae4329f842a21dcbc712dd6e4))
+* port the Nitro V1 result-encoding optimizations to the release lane ([#561](https://github.com/margelo/nitro-sqlite/issues/561)) ([8ddd52c](https://github.com/margelo/nitro-sqlite/commit/8ddd52c0cfa94671ac9603968d0fd2cabf3bc9fa))
+* reuse statement cache entries on hits ([#562](https://github.com/margelo/nitro-sqlite/issues/562)) ([07e9fd2](https://github.com/margelo/nitro-sqlite/commit/07e9fd2b52bfc9a027c43d6555f04b756c4141f2))
+* reuse the inherited name probe as the first result row ([#574](https://github.com/margelo/nitro-sqlite/issues/574)) ([3105c29](https://github.com/margelo/nitro-sqlite/commit/3105c29a6cb9f4e71ece9130a9b7507cea890c94))
+
+
+### 🐛 Bug Fixes
+
+* keep inherited column names as own properties in direct rows ([#570](https://github.com/margelo/nitro-sqlite/issues/570)) ([86433ae](https://github.com/margelo/nitro-sqlite/commit/86433aed5ed6f0f83c1c715c037ab3fb103ba5a2))
+
+
+### 🏗️ Project configuration and build flow
+
+* prepare 11.0.0-nitro-v1.2 for the renamed repository ([#625](https://github.com/margelo/nitro-sqlite/issues/625)) ([c89b738](https://github.com/margelo/nitro-sqlite/commit/c89b7387b399aee6353589bc19fba2a22eee3c18))
+
 ## [11.0.0-nitro-v1.1](https://github.com/margelo/react-native-nitro-sqlite/compare/v11.0.0-nitro-v1.0...v11.0.0-nitro-v1.1) (2026-11-30)
 
 
