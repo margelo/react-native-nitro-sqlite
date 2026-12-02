@@ -3,14 +3,32 @@ title: macOS
 description: Installation, database storage, and Apple build options.
 ---
 
-Use Nitro SQLite 10.x and Nitro Modules 0.37.2 in a CocoaPods-based React Native macOS app. The 10.x SQLite pod declares macOS 10.15, and the app must also meet the minimums of React Native macOS and Xcode. React Native macOS 0.81 and 0.83 both require macOS 14.
+React Native macOS has no Swift Package Manager build of React Native yet, so Nitro SQLite builds through CocoaPods on macOS. Use React Native macOS 0.83 or later with Hermes. It requires macOS 14 and the same Xcode as iOS.
 
-The Nitro V1 prerelease requires React Native 0.88 or later. React Native macOS 0.83 lacks JSI APIs that Nitro V1 uses.
+CocoaPods support for Nitro V1 is not published yet. It needs a Nitro release with [CocoaPods support](https://github.com/margelo/nitro/pull/2054) and [support for older JSI versions](https://github.com/margelo/nitro/issues/2073), because React Native macOS 0.83 ships the JSI of React Native 0.83. Until then, use Nitro SQLite 10.x with Nitro Modules 0.37.2 on macOS, as described in the [10.4.0 macOS guide](https://github.com/margelo/nitro-sqlite/blob/v10.4.0/docs/content/docs/configuration/macos.mdx).
 
-Install the 10.x packages, then install Pods and rebuild:
+Install the packages, then load Nitro's CocoaPods helper in the Podfile and call its hooks:
+
+```ruby title="macos/Podfile"
+require Pod::Executable.execute_command('node', ['-p',
+  'require.resolve("react-native-nitro-modules/cocoapods.rb", { paths: [process.argv[1]] })', __dir__]).strip
+
+target 'MyApp-macOS' do
+  use_native_modules!
+  use_nitro_modules!
+
+  # use_react_native!(...)
+
+  post_install do |installer|
+    react_native_post_install(installer)
+    nitro_post_install(installer)
+  end
+end
+```
+
+Then install Pods and rebuild:
 
 ```sh
-npm install react-native-nitro-sqlite@10 react-native-nitro-modules@0.37.2
 cd macos && pod install
 ```
 
@@ -18,10 +36,10 @@ Databases use an app-specific Application Support directory. See [file locations
 
 ## Apple build options
 
-Use [Configuration](/docs/configuration) for shared `package.json` settings. For system SQLite, environment overrides, and additional compile flags, use the [10.x CocoaPods options](https://github.com/margelo/nitro-sqlite/blob/v10.4.0/docs/content/docs/configuration/ios.mdx#bundled-or-system-sqlite) from `macos`.
+The `RNNitroSQLite` pod reads the shared [Configuration](/docs/configuration) settings from `package.json` when you install Pods. It also accepts the environment overrides `NITRO_SQLITE_THREADSAFE` and `NITRO_SQLITE_PERFORMANCE_MODE`. To link Apple's system SQLite instead of the bundled copy, run `NITRO_SQLITE_USE_PHONE_VERSION=1 pod install`.
 
-For vector search, install `react-native-nitro-sqlite-vec@10` and run `NITRO_SQLITE_VEC=1 pod install` from `macos`. Rebuild and follow the [vector search guide](/docs/integrations/vector-search).
+For vector search, install `react-native-nitro-sqlite-vec` and run `NITRO_SQLITE_VEC=1 pod install` from `macos`. Rebuild and follow the [vector search guide](/docs/integrations/vector-search).
 
 ## Run the example
 
-Use the [example from the 10.4.0 tag](https://github.com/margelo/nitro-sqlite/tree/v10.4.0/example/macos). It requires macOS 14 or later. Install its workspace and Ruby dependencies, then run the `pods:macos` and `macos` scripts. To run Metro separately, use the `start` script and pass `--no-packager` to `macos`. For a release build, pass `--mode Release --no-packager`.
+The repository's `example/macos` app requires macOS 14 or later. Install the workspace and Ruby dependencies, then run the `pods:macos` and `macos` scripts from `example`. To run Metro separately, use the `start` script and pass `--no-packager` to `macos`. For a release build, pass `--mode Release --no-packager`. Until Nitro publishes its CocoaPods support, the example applies it through the patches in the repository's `patches` directory.
