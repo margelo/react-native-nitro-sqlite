@@ -228,7 +228,7 @@
       "peerDependencies": {
         "drizzle-orm": ">=0.45.4 <1.0.0",
         "react": ">=17.0.0",
-        "react-native-nitro-sqlite": ">=10.3.0",
+        "react-native-nitro-sqlite": ">=11.0.0-0",
       },
     },
     "packages/react-native-nitro-sqlite-kysely": {
@@ -286,7 +286,7 @@
       },
       "peerDependencies": {
         "expo": ">=55.0.0",
-        "react-native-nitro-sqlite": ">=9.0.0 || >=11.0.0-0",
+        "react-native-nitro-sqlite": ">=11.0.0-0",
       },
       "optionalPeers": [
         "expo",
