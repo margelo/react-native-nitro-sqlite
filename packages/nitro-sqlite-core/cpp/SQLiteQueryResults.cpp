@@ -4,6 +4,7 @@
 #include "sqlite/sqlite3.h"
 #include <algorithm>
 #include <string_view>
+#include <unordered_set>
 
 namespace margelo::nitro::nitrosqlite {
 
@@ -75,6 +76,10 @@ bool SQLiteQueryResultBuilder::startJSON() {
       key.push_back(':');
       _keys.push_back(std::move(key));
     }
+    _isLastColumnWithName.resize(_columnNames.size());
+    std::unordered_set<std::string_view> laterNames;
+    for (size_t columnIndex = _columnNames.size(); columnIndex-- > 0;)
+      _isLastColumnWithName[columnIndex] = laterNames.insert(_columnNames[columnIndex]).second;
   }
 
   auto& json = _json.emplace().json.stringRepresentation;
@@ -216,7 +221,7 @@ void SQLiteQueryResultBuilder::appendBufferedValue(size_t rowIndex, size_t colum
 void SQLiteQueryResultBuilder::appendPatch(size_t rowIndex, size_t columnIndex, SQLiteValue value) {
   _json->json.stringRepresentation.append("null");
   // A later column with the same alias wins, including over a BLOB or infinity.
-  if (std::find(_columnNames.begin() + columnIndex + 1, _columnNames.end(), _columnNames[columnIndex]) == _columnNames.end()) {
+  if (_isLastColumnWithName[columnIndex]) {
     _json->patches.push_back({rowIndex, _columnNames[columnIndex], std::move(value)});
   }
 }
