@@ -10,7 +10,7 @@ Install the 11.0.0 alpha from the `alpha` tag with `nitro-sqlite` and `drizzle-o
 bun add --exact nitro-sqlite@alpha nitro-sqlite-drizzle@alpha drizzle-orm@0.45.4
 ```
 
-See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for the other integrations.
+See the [companion installation guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms#install-on-nitroui) for the other integrations.
 
 
 ## Usage
@@ -33,7 +33,7 @@ const rows = await db.select().from(users)
 
 Every query is asynchronous. Inside `db.transaction()`, run queries through `tx`: a query awaited through `db` waits for the transaction and never completes.
 
-See the [Drizzle ORM integration guide](../../../../docs/content/docs/integrations/orms/drizzle.mdx) for migrations, `useMigrations`, and transactions.
+See the [Drizzle ORM integration guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms/drizzle) for migrations, `useMigrations`, and transactions.
 
 
 ## Migrations

@@ -12,9 +12,9 @@ Install the 11.0.0 alpha from the `alpha` tag. Save exact versions: npm otherwis
 bun add --exact nitro-sqlite@alpha
 ```
 
-The [NitroUI installation guide](../../docs/content/docs/nitro-ui/index.mdx) covers adding the adapter to your app and rebuilding for iOS or Android. The [example app](../../examples/nitro-ui/README.md) uses the adapter directly from the checkout.
+The [NitroUI installation guide](https://sqlite.margelo.com/docs/11.0-alpha/nitro-ui) covers adding the adapter to your app and rebuilding for iOS or Android. The [example app](https://sqlite.margelo.com/docs/11.0-alpha/nitro-ui#run-the-repository-example) uses the adapter directly from the checkout.
 
-The adapter includes SQLite, its native bindings, and the TypeScript API. Install only the adapter for your host. See [Supported platforms](../../docs/content/docs/supported-platforms.mdx) for React Native installation and usage.
+The adapter includes SQLite, its native bindings, and the TypeScript API. Install only the adapter for your host. See [Supported platforms](https://sqlite.margelo.com/docs/11.0-alpha/supported-platforms) for React Native installation and usage.
 
 On Android, the configured activity initializer records the application context before JavaScript starts. A custom runtime host must call `com.margelo.nitro.nitrosqlite.SQLiteModule.initialize(applicationContext)` before importing the package. The initializer keeps the application context across Activity recreation.
 

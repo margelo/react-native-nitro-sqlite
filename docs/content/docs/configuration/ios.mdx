@@ -15,7 +15,9 @@ In every build configuration of your Xcode app target, set `IPHONEOS_DEPLOYMENT_
 
 After setting the deployment target, run `npx react-native spm` from your app directory. If React Native is still integrated through CocoaPods, run `npx react-native spm add --deintegrate` instead.
 
-To keep non-React-Native pods after migration, remove the remaining React Native setup from the Podfile, including any leftover arguments and the `react_native_post_install` call. Keep your other pod declarations, run `pod install` from `ios`, then open the `.xcworkspace`. See the [React Native migration guide](https://github.com/facebook/react-native/blob/v0.88.1/packages/react-native/scripts/spm/__docs__/spm-scripts.md#keeping-non-rn-pods).
+### Keep other CocoaPods
+
+To keep non-React-Native pods after migration, remove the remaining React Native setup from the Podfile, including any leftover arguments and the `react_native_post_install` call. Keep your other pod declarations, run `pod install` from `ios`, then open the `.xcworkspace`. React Native includes the migration checklist in `node_modules/react-native/scripts/spm/__docs__/spm-scripts.md`.
 
 If CocoaPods warns about custom base configurations, use an app-owned `.xcconfig` for each affected configuration. Include the matching generated Pods `.xcconfig` first, then include `ReactNativeSPM/ReactNativeSPM.xcconfig`, so Xcode picks up both sets of build settings.
 

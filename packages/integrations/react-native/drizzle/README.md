@@ -4,7 +4,7 @@
 
 ## Installation
 
-Install the 11.0.0 alpha from the `alpha` tag. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds. See the [companion installation guide](../../../../docs/content/docs/integrations/orms/index.mdx) for peer dependencies.
+Install the 11.0.0 alpha from the `alpha` tag. Save exact versions: npm otherwise saves `^11.0.0-alpha.0`, which also matches the older `11.0.0-nitro-v1.x` builds. See the [companion installation guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms) for peer dependencies.
 
 ```bash
 npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-sqlite-drizzle@alpha drizzle-orm@0.45.4
@@ -30,7 +30,7 @@ const rows = await db.select().from(users)
 
 Every query is asynchronous. Inside `db.transaction()`, run queries through `tx`: a query awaited through `db` waits for the transaction and never completes.
 
-See the [Drizzle ORM guide](https://sqlite.margelo.com/docs/integrations/orms/drizzle) for migrations with Drizzle Kit, `useMigrations`, and transactions.
+See the [Drizzle ORM guide](https://sqlite.margelo.com/docs/11.0-alpha/integrations/orms/drizzle) for migrations with Drizzle Kit, `useMigrations`, and transactions.
 
 
 ## Migrations

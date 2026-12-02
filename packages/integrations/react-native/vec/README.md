@@ -14,7 +14,7 @@ npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-sqli
   ```bash
   npx react-native spm
   ```
-- **macOS:** the 11.0.0 alpha doesn't support macOS yet, so macOS apps stay on 10.x. Install `react-native-nitro-sqlite@10 react-native-nitro-sqlite-vec@10 react-native-nitro-modules@0.37.2` instead, then run `NITRO_SQLITE_VEC=1 pod install` from `macos/`. See the [macOS guide](https://sqlite.margelo.com/docs/configuration/macos).
+- **macOS:** the 11.0.0 alpha doesn't support macOS yet, so macOS apps stay on 10.x. Install `react-native-nitro-sqlite@10 react-native-nitro-sqlite-vec@10 react-native-nitro-modules@0.37.2` instead, then run `NITRO_SQLITE_VEC=1 pod install` from `macos/`. See the [macOS guide](https://sqlite.margelo.com/docs/10.5.x/configuration/macos).
 - **Android:** add this to `android/gradle.properties` and rebuild:
   ```properties
   nitroSqliteVec=true
@@ -58,4 +58,4 @@ const matches = knnSearch(db, 'embeddings', [0.1, 0.2, 0.25], 10)
 
 `knnSearch()` accepts a JSON vector string or a `number[]` and returns rows containing `rowid`, `distance`, and any selected columns. `createVectorTable()` and `knnSearch()` interpolate table and column identifiers into SQL, so only pass trusted identifiers.
 
-For the core SQLite API, see the [repository README](../../../../README.md).
+For the core SQLite API, see the [React Native API reference](https://sqlite.margelo.com/api/11.0-alpha/react-native-nitro-sqlite).
