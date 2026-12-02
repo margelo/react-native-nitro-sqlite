@@ -72,7 +72,7 @@ export function versionChoices(section: Section, slugs: string[] = []) {
     const source = section === 'docs' ? docs : api
     const page = source.getPage(slugs) ?? source.getPage([])
     return {
-      label: version.label,
+      version,
       url: page?.url ?? sectionUrl('docs', version),
     }
   })

@@ -8,7 +8,7 @@ import { site } from '@/lib/site'
 
 const homeChoices = versions.map((version) => ({
   url: sectionUrl('docs', version),
-  label: version.label,
+  version,
 }))
 
 export function homeOptions({
@@ -98,7 +98,7 @@ function Brand({ className = '' }: { className?: string }) {
         height={28}
         priority
       />
-      <span className="font-semibold tracking-[-0.045em] text-[1.05rem]">
+      <span className="font-semibold tracking-[-0.045em] text-[1.05rem] max-[28rem]:in-[header]:sr-only">
         NitroSQLite
       </span>
     </span>
