@@ -1,10 +1,10 @@
 import type {
-  NitroSQLiteQueryResult,
-  NitroSQLiteRawQueryResult,
-} from './specs/NitroSQLiteQueryResult.nitro'
+  NativeQueryResult,
+  NativeRawQueryResult,
+} from './specs/NativeQueryResult'
 
 /** Options for `open()` and `NitroSQLite.open()`. */
-export interface NitroSQLiteConnectionOptions {
+export interface ConnectionOptions {
   /** Database file name. Only one managed connection may use a name at a time. */
   name: string
   /** Directory relative to the platform's database directory. */
@@ -33,7 +33,7 @@ export interface NitroSQLiteConnectionOptions {
 }
 
 /** A managed connection bound to one database name. Do not use it after closing or deleting it. */
-export interface NitroSQLiteConnection {
+export interface Connection {
   /** Close the connection. Throws if a queued operation is running or pending. */
   close(): void
   /** Delete the database file and end this connection. Throws if the connection is busy.
@@ -90,7 +90,7 @@ export interface NitroSQLiteConnection {
    * `location` is a path to the SQL file; multi-line statements are unsupported.
    * @param location Path to the SQL file.
    * @returns Number of executed commands and affected rows.
-   * @throws NitroSQLiteError with native category CouldNotLoadFile on an import
+   * @throws SQLiteError with native category CouldNotLoadFile on an import
    * failure, including the path, failing SQL/line, and any rollback failure.
    * Completed commands are discarded when rollback succeeds.
    */
@@ -98,14 +98,17 @@ export interface NitroSQLiteConnection {
   /** Queue the file import and resolve with its command and row counts.
    * @param location Path to the SQL file.
    * @returns A promise of the command and affected row counts.
-   * @throws NitroSQLiteError with native category CouldNotLoadFile, preserving
+   * @throws SQLiteError with native category CouldNotLoadFile, preserving
    * the original import error and any rollback failure. Rejects asynchronously.
    */
   loadFileAsync(location: string): Promise<FileLoadResult>
   /** Listen for rows that this connection inserts, updates, or deletes.
    * SQLite reports each change through its update hook. NitroSQLite holds the changes until their
    * transaction commits, then calls the listener once with all of them, asynchronously on the JS
-   * thread. Rolled-back changes and changes from a failed statement are not reported.
+   * thread. Notifications wait for earlier work on the connection, so a listener can query it
+   * synchronously. When the last listener is removed, buffered changes are dropped before they can
+   * reach a replacement listener. Rolled-back changes and changes from a failed statement are not
+   * reported.
    * Changes made on other connections, `WITHOUT ROWID` tables, and rows deleted by
    * `ON CONFLICT REPLACE` are not reported either. Changes undone with `ROLLBACK TO` a savepoint
    * are still reported when the outer transaction commits.
@@ -139,7 +142,7 @@ export type DatabaseChangeListener = (changes: DatabaseChange[]) => void
 
 /** A registered change listener. */
 export interface DatabaseChangeSubscription {
-  /** Stop calling the listener. Repeated calls do nothing. */
+  /** Stop calling the listener, including for pending notifications. Repeated calls do nothing. */
   remove(): void
 }
 
@@ -181,13 +184,13 @@ export type QueryResultRow = Record<string, SQLiteValue>
 
 /** Query result with a row adapter for TypeORM-style consumers. */
 export type QueryResult<Row extends QueryResultRow = QueryResultRow> =
-  NitroSQLiteQueryResult & {
+  NativeQueryResult & {
     /** Query rows in a TypeORM-compatible collection. */
-    rows: NitroSQLiteQueryResultRows<Row>
+    rows: QueryResultRows<Row>
   }
 
 /** Indexable view of query rows. */
-export type NitroSQLiteQueryResultRows<
+export type QueryResultRows<
   Row extends Record<string, SQLiteValue> = Record<string, SQLiteValue>,
 > = {
   /** All returned rows. */
@@ -228,7 +231,7 @@ export type ExecuteAsyncQuery = <Row extends QueryResultRow = QueryResultRow>(
 export type ExecuteRawQuery = (
   query: string,
   params?: SQLiteQueryParams,
-) => NitroSQLiteRawQueryResult
+) => NativeRawQueryResult
 
 /** Queue one SQL statement and resolve with rows as arrays of column values.
  * @param query SQL statement with optional positional placeholders.
@@ -237,7 +240,7 @@ export type ExecuteRawQuery = (
 export type ExecuteRawAsyncQuery = (
   query: string,
   params?: SQLiteQueryParams,
-) => Promise<NitroSQLiteRawQueryResult>
+) => Promise<NativeRawQueryResult>
 
 /**
  * A reusable SQL statement bound to the connection that prepared it. Each
@@ -288,7 +291,7 @@ export type ExecutePreparedStatementAsync = <
  */
 export type ExecuteRawPreparedStatement = (
   params?: SQLiteQueryParams,
-) => NitroSQLiteRawQueryResult
+) => NativeRawQueryResult
 
 /**
  * Queue a prepared statement execution and resolve with rows as arrays of column values.
@@ -296,21 +299,25 @@ export type ExecuteRawPreparedStatement = (
  */
 export type ExecuteRawPreparedStatementAsync = (
   params?: SQLiteQueryParams,
-) => Promise<NitroSQLiteRawQueryResult>
+) => Promise<NativeRawQueryResult>
 
-/** Handle valid only while its transaction callback is active. */
+/** Handle valid only while its transaction callback and SQLite transaction are active.
+ * If SQLite implicitly rolls back the transaction, further queries reject before
+ * executing SQL, including queries already queued on the background worker.
+ * A caught ABORT constraint error leaves the transaction usable.
+ */
 export interface Transaction {
   /** Commit now. Marks completion only after SQLite accepts COMMIT.
    * On failure, only rollback remains available and the wrapper rejects unless
    * the callback explicitly rolls back. Throws while async queries are pending.
    */
-  commit(): NitroSQLiteQueryResult
+  commit(): NativeQueryResult
   /** Roll back now, including after a failed commit.
    * Marks completion only after SQLite accepts ROLLBACK. A failed rollback
    * rejects the transaction promise even if caught by the callback.
    * Throws while async queries are pending or after successful finalization.
    */
-  rollback(): NitroSQLiteQueryResult
+  rollback(): NativeQueryResult
   /** Execute within this transaction on the calling thread. */
   execute: ExecuteQuery
   /** Execute within this transaction on a background thread. */

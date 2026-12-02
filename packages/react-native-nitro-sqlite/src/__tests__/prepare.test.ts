@@ -6,7 +6,7 @@ import {
   isDatabaseOpen,
   openDatabaseQueue,
 } from '../DatabaseQueue'
-import type { NitroSQLitePreparedStatement } from '../specs/NitroSQLitePreparedStatement.nitro'
+import type { PreparedStatement } from '../specs/PreparedStatement.nitro'
 import { prepare } from '../operations/prepare'
 import { open } from '../operations/session'
 import { nativeRawResult, nativeResult } from './testUtils'
@@ -23,10 +23,9 @@ afterEach(() => {
   if (isDatabaseOpen(dbName)) closeDatabaseQueue(dbName)
 })
 
-function mockStatement(): NitroSQLitePreparedStatement {
+function mockStatement(): PreparedStatement {
   let finalized = false
   return {
-    name: 'PreparedStatement',
     toString: () => 'PreparedStatement',
     equals: () => false,
     dispose: jest.fn(),
@@ -141,7 +140,7 @@ it('runs raw executions through the statement queue', async () => {
   expect(() => statement.executeRaw()).toThrow('raw failed')
   jest.mocked(native.executeRawAsync).mockRejectedValueOnce('async raw failed')
   await expect(statement.executeRawAsync()).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
     message: 'async raw failed',
   })
   statement.finalize()
@@ -164,7 +163,7 @@ it('converts preparation and execution errors', async () => {
 
   jest.mocked(native.executeAsync).mockRejectedValueOnce('async failed')
   await expect(statement.executeAsync()).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
     message: 'async failed',
   })
   await expect(statement.executeAsync()).resolves.toMatchObject({

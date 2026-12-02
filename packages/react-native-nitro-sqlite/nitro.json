@@ -1,22 +1,13 @@
 {
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "react-native",
   "cxxNamespace": ["rnnitrosqlite"],
-  "ios": {
-    "iosModuleName": "RNNitroSQLite"
+  "apple": {
+    "moduleName": "RNNitroSQLite"
   },
   "android": {
-    "androidNamespace": ["rnnitrosqlite"],
-    "androidCxxLibName": "RNNitroSQLite"
-  },
-  "autolinking": {
-    "NitroSQLite": {
-      "cpp": "HybridNitroSQLite"
-    },
-    "NitroSQLiteOnLoad": {
-      "android": {
-        "language": "c++",
-        "implementationClassName": "LegacySQLiteOnLoad"
-      }
-    }
+    "namespace": ["rnnitrosqlite"],
+    "cxxLibName": "RNNitroSQLite"
   },
   "ignorePaths": ["node_modules", "example", "lib"]
 }

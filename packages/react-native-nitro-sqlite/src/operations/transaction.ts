@@ -11,14 +11,16 @@ import {
   executeRawAsyncNative,
   executeRawNative,
 } from './execute'
-import type { NitroSQLiteRawQueryResult } from '../specs/NitroSQLiteQueryResult.nitro'
-import NitroSQLiteError from '../NitroSQLiteError'
+import type { NativeRawQueryResult } from '../specs/NativeQueryResult'
+import SQLiteError from '../SQLiteError'
 import type { DatabaseQueueKey } from '../DatabaseQueue'
 
 /** Queue a transaction for an open managed connection.
  * Use only the supplied `tx` for work on this database inside the callback.
  * A successful callback commits unless it explicitly committed or rolled back;
  * a thrown error rolls back unless the transaction was already finalized.
+ * Statements reject before execution if SQLite has implicitly ended the transaction.
+ * A caught ABORT constraint error leaves the transaction usable.
  * Failed commits trigger rollback and rejection unless the callback explicitly rolls back.
  * If rollback also fails, the error cause is an AggregateError with both failures.
  * @param dbName Name of the open database.
@@ -26,7 +28,7 @@ import type { DatabaseQueueKey } from '../DatabaseQueue'
  * @param isExclusive Begin an exclusive transaction when true.
  * @param queueKey Managed connection queue identifier; defaults to the database name.
  * @returns The callback's result after the transaction finishes.
- * @throws NitroSQLiteError if BEGIN, the callback, COMMIT, or ROLLBACK fails.
+ * @throws SQLiteError if BEGIN, the callback, COMMIT, or ROLLBACK fails.
  */
 export const transaction = <Result = void>(
   dbName: string,
@@ -42,7 +44,7 @@ export const transaction = <Result = void>(
 
   const throwIfAsyncPending = () => {
     if (pendingAsyncStatements.size > 0) {
-      throw new NitroSQLiteError(
+      throw new SQLiteError(
         `Cannot run synchronous operation on transaction ${dbName} while async queries are pending. Await all tx.executeAsync calls first.`,
       )
     }
@@ -50,7 +52,7 @@ export const transaction = <Result = void>(
 
   const throwIfNotActive = () => {
     if (state.current.kind !== 'active') {
-      throw new NitroSQLiteError(
+      throw new SQLiteError(
         `Cannot execute query on finalized transaction: ${dbName}`,
       )
     }
@@ -79,29 +81,33 @@ export const transaction = <Result = void>(
     query: string,
     params?: SQLiteQueryParams,
   ): QueryResult<Row> =>
-    runOnTransaction(() => executeNative<Row>(dbName, query, params))
+    runOnTransaction(() => executeNative<Row>(dbName, query, params, true))
 
   const executeAsyncOnTransaction = <Row extends QueryResultRow = never>(
     query: string,
     params?: SQLiteQueryParams,
   ): Promise<QueryResult<Row>> =>
-    runAsyncOnTransaction(() => executeAsyncNative<Row>(dbName, query, params))
+    runAsyncOnTransaction(() =>
+      executeAsyncNative<Row>(dbName, query, params, true),
+    )
 
   const executeRawOnTransaction = (
     query: string,
     params?: SQLiteQueryParams,
-  ): NitroSQLiteRawQueryResult =>
-    runOnTransaction(() => executeRawNative(dbName, query, params))
+  ): NativeRawQueryResult =>
+    runOnTransaction(() => executeRawNative(dbName, query, params, true))
 
   const executeRawAsyncOnTransaction = (
     query: string,
     params?: SQLiteQueryParams,
-  ): Promise<NitroSQLiteRawQueryResult> =>
-    runAsyncOnTransaction(() => executeRawAsyncNative(dbName, query, params))
+  ): Promise<NativeRawQueryResult> =>
+    runAsyncOnTransaction(() =>
+      executeRawAsyncNative(dbName, query, params, true),
+    )
 
   const commit = () => {
     if (state.current.kind !== 'active') {
-      throw new NitroSQLiteError(
+      throw new SQLiteError(
         `Cannot execute commit on finalized transaction: ${dbName}`,
       )
     }
@@ -121,7 +127,7 @@ export const transaction = <Result = void>(
       state.current.kind !== 'active' &&
       state.current.kind !== 'commitFailed'
     ) {
-      throw new NitroSQLiteError(
+      throw new SQLiteError(
         `Cannot execute rollback on finalized transaction: ${dbName}`,
       )
     }
@@ -195,7 +201,7 @@ export const transaction = <Result = void>(
         }
       }
 
-      throw NitroSQLiteError.fromError(executionError)
+      throw SQLiteError.fromError(executionError)
     }
   })
 }
@@ -209,10 +215,10 @@ type TransactionState =
 function transactionFinalizationError(
   primary: unknown,
   rollback: unknown,
-): NitroSQLiteError {
-  const primaryError = NitroSQLiteError.fromError(primary)
-  const rollbackError = NitroSQLiteError.fromError(rollback)
-  return new NitroSQLiteError(
+): SQLiteError {
+  const primaryError = SQLiteError.fromError(primary)
+  const rollbackError = SQLiteError.fromError(rollback)
+  return new SQLiteError(
     `${primaryError.message}\nRollback failed: ${rollbackError.message}`,
     {
       cause: new AggregateError(

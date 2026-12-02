@@ -1,7 +1,7 @@
-import NitroSQLiteError from './NitroSQLiteError'
+import SQLiteError from './SQLiteError'
 
 export interface QueuedOperation {
-  kind: 'statement' | 'exclusive'
+  kind: 'statement' | 'exclusive' | 'notification'
   /**
    * Starts the operation
    */
@@ -13,6 +13,7 @@ export type DatabaseQueue = {
   inProgress: boolean
   activeStatements: number
   draining: boolean
+  isNotifying: boolean
 }
 
 /** Identity of a managed connection's operation queue. Application code should
@@ -24,7 +25,7 @@ const databaseQueues = new Map<DatabaseQueueKey, DatabaseQueue>()
 
 export function openDatabaseQueue(dbName: DatabaseQueueKey) {
   if (isDatabaseOpen(dbName)) {
-    throw new NitroSQLiteError(
+    throw new SQLiteError(
       `Database ${String(dbName)} is already open. There is already a connection to the database.`,
     )
   }
@@ -34,6 +35,7 @@ export function openDatabaseQueue(dbName: DatabaseQueueKey) {
     inProgress: false,
     activeStatements: 0,
     draining: false,
+    isNotifying: false,
   })
 }
 
@@ -41,7 +43,7 @@ export function closeDatabaseQueue(dbName: DatabaseQueueKey) {
   const databaseQueue = getDatabaseQueue(dbName)
 
   if (databaseQueue.inProgress || databaseQueue.queue.length > 0) {
-    throw new NitroSQLiteError(
+    throw new SQLiteError(
       `Cannot close database ${String(dbName)}. The database is busy with another operation.`,
     )
   }
@@ -60,7 +62,7 @@ export function throwIfDatabaseIsNotOpen(dbName: DatabaseQueueKey) {
 export function getDatabaseQueue(dbName: DatabaseQueueKey) {
   const queue = databaseQueues.get(dbName)
   if (queue === undefined)
-    throw new NitroSQLiteError(
+    throw new SQLiteError(
       `Database ${String(dbName)} is not open. There is no connection to the database.`,
     )
 
@@ -81,9 +83,17 @@ export function queueStatementAsync<Result>(
   return enqueueOperation(dbName, 'statement', callback)
 }
 
+/** Deliver a change batch in queue order once earlier work has finished.
+ * A synchronous read by a listener runs in the notification's queue slot.
+ */
+export function queueNotification(queue: DatabaseQueue, notify: () => void) {
+  queue.queue.push({ kind: 'notification', start: notify })
+  startNextOperations(queue)
+}
+
 function enqueueOperation<Result>(
   dbName: DatabaseQueueKey,
-  kind: QueuedOperation['kind'],
+  kind: 'statement' | 'exclusive',
   callback: () => Promise<Result>,
 ): Promise<Result> {
   let databaseQueue: DatabaseQueue
@@ -96,6 +106,7 @@ function enqueueOperation<Result>(
   // Nothing is waiting and no transaction or synchronous call holds the queue.
   const canStartStatementNow =
     kind === 'statement' &&
+    !databaseQueue.isNotifying &&
     databaseQueue.queue.length === 0 &&
     (!databaseQueue.inProgress || databaseQueue.activeStatements > 0)
   if (canStartStatementNow) return startStatement(databaseQueue, callback)
@@ -166,7 +177,7 @@ function startStatement<Result>(
 
 function finishOperation(
   databaseQueue: DatabaseQueue,
-  kind: QueuedOperation['kind'],
+  kind: 'statement' | 'exclusive',
 ) {
   if (kind === 'statement') {
     databaseQueue.activeStatements--
@@ -187,11 +198,11 @@ function startNextOperations(queue: DatabaseQueue) {
   queue.draining = true
   try {
     while (queue.queue.length > 0) {
-      const exclusiveIndex = queue.queue.findIndex(
-        (operation) => operation.kind === 'exclusive',
+      const barrierIndex = queue.queue.findIndex(
+        (operation) => operation.kind !== 'statement',
       )
       const statementCount =
-        exclusiveIndex === -1 ? queue.queue.length : exclusiveIndex
+        barrierIndex === -1 ? queue.queue.length : barrierIndex
 
       if (statementCount > 0) {
         const statements = queue.queue.splice(0, statementCount)
@@ -203,9 +214,20 @@ function startNextOperations(queue: DatabaseQueue) {
 
       if (queue.activeStatements > 0) return
 
+      const operation = queue.queue.shift()!
+      if (operation.kind === 'notification') {
+        queue.isNotifying = true
+        try {
+          operation.start()
+        } finally {
+          queue.isNotifying = false
+        }
+        continue
+      }
+
       queue.inProgress = true
-      queue.queue.shift()!.start()
-      return
+      operation.start()
+      if (queue.inProgress) return
     }
   } finally {
     queue.draining = false
@@ -215,12 +237,17 @@ function startNextOperations(queue: DatabaseQueue) {
 export function startOperationSync<Result>(
   dbName: DatabaseQueueKey,
   callback: () => Result,
+  options?: { requiresEmptyQueue?: boolean },
 ): Result {
   const databaseQueue = getDatabaseQueue(dbName)
 
-  // Database is busy - cannot execute synchronously
-  if (databaseQueue.inProgress || databaseQueue.queue.length > 0) {
-    throw new NitroSQLiteError(
+  const canUseNotificationSlot =
+    databaseQueue.isNotifying && !options?.requiresEmptyQueue
+  if (
+    databaseQueue.inProgress ||
+    (databaseQueue.queue.length > 0 && !canUseNotificationSlot)
+  ) {
+    throw new SQLiteError(
       `Cannot run synchronous operation on database. Database ${String(dbName)} is busy with another operation.`,
     )
   }

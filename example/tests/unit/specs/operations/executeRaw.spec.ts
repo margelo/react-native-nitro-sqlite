@@ -1,8 +1,4 @@
-import {
-  expect,
-  isNitroSQLiteError,
-  TEST_ERROR_CODES,
-} from '@tests/unit/common'
+import { expect, isSQLiteError, TEST_ERROR_CODES } from '@tests/unit/common'
 import { describe, it } from '@tests/TestApi'
 import { testDb } from '@tests/db'
 
@@ -131,14 +127,14 @@ export default function registerExecuteRawUnitTests() {
         testDb.executeRaw('SELECT * FROM missing_table')
         throw new Error(TEST_ERROR_CODES.EXPECT_NITRO_SQLITE_ERROR)
       } catch (error) {
-        expect(isNitroSQLiteError(error)).toBe(true)
+        expect(isSQLiteError(error)).toBe(true)
       }
 
       try {
         await testDb.executeRawAsync('SELECT * FROM missing_table')
         throw new Error(TEST_ERROR_CODES.EXPECT_PROMISE_REJECTION)
       } catch (error) {
-        expect(isNitroSQLiteError(error)).toBe(true)
+        expect(isSQLiteError(error)).toBe(true)
       }
     })
   })

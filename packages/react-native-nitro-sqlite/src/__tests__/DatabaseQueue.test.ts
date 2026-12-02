@@ -3,12 +3,13 @@ import {
   getDatabaseQueue,
   isDatabaseOpen,
   openDatabaseQueue,
+  queueNotification,
   queueOperationAsync,
   queueStatementAsync,
   startOperationSync,
   throwIfDatabaseIsNotOpen,
 } from '../DatabaseQueue'
-import NitroSQLiteError from '../NitroSQLiteError'
+import SQLiteError from '../SQLiteError'
 import { deferred } from './testUtils'
 
 const dbName = 'queue-test'
@@ -20,7 +21,7 @@ afterEach(() => {
 describe('DatabaseQueue', () => {
   it('tracks open connections and rejects duplicate or missing connections', () => {
     expect(isDatabaseOpen(dbName)).toBe(false)
-    expect(() => throwIfDatabaseIsNotOpen(dbName)).toThrow(NitroSQLiteError)
+    expect(() => throwIfDatabaseIsNotOpen(dbName)).toThrow(SQLiteError)
     expect(() => getDatabaseQueue(dbName)).toThrow('not open')
     expect(() => closeDatabaseQueue(dbName)).toThrow('not open')
 
@@ -57,6 +58,37 @@ describe('DatabaseQueue', () => {
       expect(() => startOperationSync(dbName, () => 1)).toThrow('busy')
       expect(() => closeDatabaseQueue(dbName)).toThrow('busy')
     })
+  })
+
+  it('only lets operations that do not require an empty queue use a notification slot', async () => {
+    openDatabaseQueue(dbName)
+    const prior = deferred<void>()
+    const first = queueStatementAsync(dbName, () => prior.promise)
+    const order: string[] = []
+    const blocked = jest.fn()
+
+    queueNotification(getDatabaseQueue(dbName), () => {
+      startOperationSync(dbName, () => order.push('omitted options'))
+      startOperationSync(dbName, () => order.push('explicit false'), {
+        requiresEmptyQueue: false,
+      })
+      expect(() =>
+        startOperationSync(dbName, blocked, { requiresEmptyQueue: true }),
+      ).toThrow('busy')
+    })
+    const last = queueStatementAsync(dbName, async () =>
+      order.push('later work'),
+    )
+
+    prior.resolve()
+    await Promise.all([first, last])
+    expect(blocked).not.toHaveBeenCalled()
+    expect(order).toEqual(['omitted options', 'explicit false', 'later work'])
+    expect(
+      startOperationSync(dbName, () => 'available', {
+        requiresEmptyQueue: true,
+      }),
+    ).toBe('available')
   })
 
   it('runs async operations in order, including after a rejection', async () => {
@@ -110,6 +142,23 @@ describe('DatabaseQueue', () => {
       activeStatements: 0,
     })
     await expect(queueOperationAsync(dbName, async () => 1)).resolves.toBe(1)
+  })
+
+  it('runs work already queued behind a synchronously throwing exclusive operation', async () => {
+    openDatabaseQueue(dbName)
+    const prior = deferred<void>()
+    const first = queueStatementAsync(dbName, () => prior.promise)
+    const failed = queueOperationAsync(dbName, () => {
+      throw new Error('exclusive sync failure')
+    })
+    const nextStatement = jest.fn(async () => 42)
+    const next = queueStatementAsync(dbName, nextStatement)
+
+    prior.resolve()
+    await first
+    await expect(failed).rejects.toThrow('exclusive sync failure')
+    expect(nextStatement).toHaveBeenCalledTimes(1)
+    await expect(next).resolves.toBe(42)
   })
 
   it('submits a burst of statements before waiting for native results', async () => {

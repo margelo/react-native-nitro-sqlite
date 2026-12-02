@@ -1,24 +1,24 @@
 import type {
-  NitroSQLiteQueryResult,
-  NitroSQLiteRawQueryResult,
-} from '../specs/NitroSQLiteQueryResult.nitro'
+  NativeQueryResult,
+  NativeRawQueryResult,
+} from '../specs/NativeQueryResult'
 import type { SQLiteValue } from '../types'
 
 export function nativeResult(
   results: Record<string, SQLiteValue>[] = [],
-): NitroSQLiteQueryResult {
-  return { rowsAffected: results.length, results } as NitroSQLiteQueryResult
+): NativeQueryResult {
+  return { rowsAffected: results.length, results } as NativeQueryResult
 }
 
 export function nativeRawResult(
   columnNames: string[] = [],
   rows: SQLiteValue[][] = [],
-): NitroSQLiteRawQueryResult {
+): NativeRawQueryResult {
   return {
     rowsAffected: rows.length,
     columnNames,
     rows,
-  } as NitroSQLiteRawQueryResult
+  } as NativeRawQueryResult
 }
 
 export function deferred<T>() {

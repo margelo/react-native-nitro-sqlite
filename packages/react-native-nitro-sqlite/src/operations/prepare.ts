@@ -1,14 +1,14 @@
 import { HybridNitroSQLite } from '../nitro'
-import NitroSQLiteError from '../NitroSQLiteError'
+import SQLiteError from '../SQLiteError'
 import type {
   PreparedStatement,
   QueryResult,
   QueryResultRow,
   SQLiteQueryParams,
 } from '../types'
-import type { NitroSQLiteRawQueryResult } from '../specs/NitroSQLiteQueryResult.nitro'
+import type { NativeRawQueryResult } from '../specs/NativeQueryResult'
 import { buildJSQueryResult } from './execute'
-import { rejectWithNitroSQLiteError } from '../nativePromise'
+import { rejectWithSQLiteError } from '../nativePromise'
 import { queueStatementAsync, startOperationSync } from '../DatabaseQueue'
 import type { DatabaseQueueKey } from '../DatabaseQueue'
 
@@ -43,7 +43,7 @@ export function prepare(
             buildJSQueryResult(nativeStatement.execute(params)),
           )
         } catch (error) {
-          throw NitroSQLiteError.fromError(error)
+          throw SQLiteError.fromError(error)
         }
       },
       // Chained instead of `async`, which would add promise layers to every execution.
@@ -56,31 +56,31 @@ export function prepare(
           nativeStatement
             .executeAsync(params)
             .then((result) => buildJSQueryResult<Row>(result)),
-        ).catch(rejectWithNitroSQLiteError),
-      executeRaw: (params?: SQLiteQueryParams): NitroSQLiteRawQueryResult => {
+        ).catch(rejectWithSQLiteError),
+      executeRaw: (params?: SQLiteQueryParams): NativeRawQueryResult => {
         try {
           return startOperationSync(queueKey, () =>
             nativeStatement.executeRaw(params),
           )
         } catch (error) {
-          throw NitroSQLiteError.fromError(error)
+          throw SQLiteError.fromError(error)
         }
       },
       executeRawAsync: (
         params?: SQLiteQueryParams,
-      ): Promise<NitroSQLiteRawQueryResult> =>
+      ): Promise<NativeRawQueryResult> =>
         queueStatementAsync(queueKey, () =>
           nativeStatement.executeRawAsync(params),
-        ).catch(rejectWithNitroSQLiteError),
+        ).catch(rejectWithSQLiteError),
       finalize: () => {
         try {
           startOperationSync(queueKey, () => nativeStatement.finalize())
         } catch (error) {
-          throw NitroSQLiteError.fromError(error)
+          throw SQLiteError.fromError(error)
         }
       },
     }
   } catch (error) {
-    throw NitroSQLiteError.fromError(error)
+    throw SQLiteError.fromError(error)
   }
 }

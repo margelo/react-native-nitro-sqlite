@@ -1,9 +1,9 @@
-import { open, type NitroSQLiteConnection } from 'react-native-nitro-sqlite'
+import { open, type Connection } from 'react-native-nitro-sqlite'
 
 export function createBenchmarkDatabase(
   name: string,
   schema: string,
-): NitroSQLiteConnection {
+): Connection {
   const db = open({ name })
   try {
     db.execute('DROP TABLE IF EXISTS Bench')
@@ -17,10 +17,7 @@ export function createBenchmarkDatabase(
 
 // Apps usually run SQLite in WAL mode, where synchronous=NORMAL commits
 // without waiting for the disk.
-export function createAppDatabase(
-  name: string,
-  schema: string[],
-): NitroSQLiteConnection {
+export function createAppDatabase(name: string, schema: string[]): Connection {
   open({ name }).delete()
   const db = open({ name })
   try {
@@ -37,7 +34,7 @@ export function createAppDatabase(
   }
 }
 
-export function disposeBenchmarkDatabase(db: NitroSQLiteConnection): void {
+export function disposeBenchmarkDatabase(db: Connection): void {
   db.close()
   db.delete()
 }

@@ -20,6 +20,12 @@ COMMIT;
 
 Use `ROLLBACK` instead of `COMMIT` to discard both updates. Without an explicit transaction, SQLite starts transactions automatically and commits when the last active statement finishes.
 
+## Constraint errors and implicit rollback
+
+SQLite's default `ABORT` conflict policy undoes the failed statement and leaves the transaction active. You can catch that error and continue. `INSERT OR ROLLBACK` instead discards the entire transaction and returns the connection to autocommit mode. SQLite can also roll back automatically after some resource or I/O errors.
+
+A `SAVEPOINT` outside a transaction starts a new transaction. Releasing that outermost savepoint commits its changes. It cannot restore an earlier transaction that SQLite already rolled back. See [SQLite's conflict policies](https://www.sqlite.org/lang_conflict.html).
+
 ## Check application rules
 
 Atomicity does not check whether the sender has enough funds. Check application rules within the transaction or enforce them through schema constraints before committing.

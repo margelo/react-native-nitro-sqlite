@@ -1,4 +1,4 @@
-import type { HybridObject } from 'react-native-nitro-modules'
+import { Android, iOS, type HybridObject } from 'react-native-nitro-modules'
 import type {
   BatchQueryCommand,
   BatchQueryResult,
@@ -7,21 +7,48 @@ import type {
   SQLiteQueryParams,
 } from '../types'
 import type {
-  NitroSQLiteQueryResult,
-  NitroSQLiteQueryRows,
-  NitroSQLiteRawQueryResult,
-} from './NitroSQLiteQueryResult.nitro'
-import type { NitroSQLitePreparedStatement } from './NitroSQLitePreparedStatement.nitro'
+  NativeQueryResultBinding,
+  NativeQueryRows,
+  NativeRawQueryResult,
+} from './NativeQueryResult'
+import type { PreparedStatement } from './PreparedStatement.nitro'
+
+export * from '#nitro/NitroSQLite'
 
 /** Native database operations exposed through `NitroSQLite.native`.
  * These calls bypass the managed connection queue. Coordinate them with any
  * transaction or pending operation on the same database yourself.
  */
-export interface NitroSQLite
-  extends HybridObject<{
-    ios: 'c++'
-    android: 'c++'
-  }> {
+@iOS({
+  language: 'c++',
+  implementation: {
+    className: 'HybridNitroSQLite',
+    include: '"hybridObjects/HybridNitroSQLite.hpp"',
+  },
+})
+@Android({
+  language: 'c++',
+  implementation: {
+    className: 'HybridNitroSQLite',
+    include: '"hybridObjects/HybridNitroSQLite.hpp"',
+  },
+})
+export declare class NitroSQLite extends HybridObject {
+  /** Create a root with its own default and independent connections.
+   * @param databaseDirectory Directory that database names and relative
+   * locations resolve against, usually `PlatformContext.databaseDirectory`.
+   * @param temporaryDirectory Directory for SQLite's temporary files. SQLite
+   * reads it once per process, so the first root that passes one sets it.
+   * @param legacyDatabaseDirectory Directory that databases are moved out of
+   * when they are opened, attached, or dropped.
+   * @throws If SQLite's temporary directory can't be configured.
+   */
+  constructor(
+    databaseDirectory: string,
+    temporaryDirectory?: string,
+    legacyDatabaseDirectory?: string,
+  )
+
   /** Open a name-based default connection, creating the database unless `readOnly` is true.
    * @param dbName Database file name and default connection key.
    * @param location Directory relative to the platform database directory.
@@ -88,13 +115,18 @@ export interface NitroSQLite
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
    * @param params Positional values bound to SQL placeholders.
+   * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
+   * The check runs under the connection lock, including for queued background calls.
+   * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
+   * @throws If the connection is closed or a required transaction has ended.
    * @returns Native query rows, affected row count, insert ID, and metadata.
    */
   execute(
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
-  ): NitroSQLiteQueryResult
+    requireTransaction?: boolean,
+  ): NativeQueryResultBinding
   /** Execute one SQL statement on a background thread.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
@@ -106,15 +138,20 @@ export interface NitroSQLite
    * @param rowBatchId Without `onRows`, sends the same batches to the handler set with
    * `setRowBatchHandler`, tagged with this ID. Unlike `onRows`, no function crosses to native code
    * for each query.
+   * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
+   * The check runs under the connection lock, including for queued background calls.
+   * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
+   * @throws If the connection is closed or a required transaction has ended.
    * @returns A promise of the native query result.
    */
   executeAsync(
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
-    onRows?: (rows: NitroSQLiteQueryRows) => void,
+    onRows?: (rows: NativeQueryRows) => void,
     rowBatchId?: number,
-  ): Promise<NitroSQLiteQueryResult>
+    requireTransaction?: boolean,
+  ): Promise<NativeQueryResultBinding>
   /** Set the function that receives row batches for `executeAsync` calls made with a `rowBatchId`.
    * The managed API sets it on its first async query and relies on it, so replacing it leaves managed
    * async queries with batched rows waiting for rows that never arrive.
@@ -125,13 +162,14 @@ export interface NitroSQLite
    * fails, batches that were not posted yet are dropped.
    */
   setRowBatchHandler(
-    handler: (rowBatchId: number, rows: NitroSQLiteQueryRows) => void,
+    handler: (rowBatchId: number, rows: NativeQueryRows) => void,
   ): void
   /** Report committed row changes on a connection, or stop reporting them.
    * While a handler is set, SQLite's update hook records each inserted, updated, or deleted row.
    * A rollback discards the recorded changes, and so does a statement that throws. Once no
    * transaction is open, the handler receives the recorded changes, asynchronously on the JS thread.
-   * Closing the connection removes the handler.
+   * A replacement handler receives only changes recorded after it was set. Closing the
+   * connection removes the handler.
    * @param dbName Name or ID of an open database connection.
    * @param handler Receives each batch of committed changes. Omit it to stop reporting changes.
    */
@@ -143,31 +181,41 @@ export interface NitroSQLite
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
    * @param params Positional values bound to SQL placeholders.
+   * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
+   * The check runs under the connection lock, including for queued background calls.
+   * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
+   * @throws If the connection is closed or a required transaction has ended.
    * @returns Column names, rows as value arrays, affected row count, and insert ID.
    */
   executeRaw(
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
-  ): NitroSQLiteRawQueryResult
+    requireTransaction?: boolean,
+  ): NativeRawQueryResult
   /** Execute one SQL statement on a background thread, returning rows as arrays of column values.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
    * @param params Positional values bound to SQL placeholders.
+   * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
+   * The check runs under the connection lock, including for queued background calls.
+   * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
+   * @throws If the connection is closed or a required transaction has ended.
    * @returns A promise of the native raw query result.
    */
   executeRawAsync(
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
-  ): Promise<NitroSQLiteRawQueryResult>
+    requireTransaction?: boolean,
+  ): Promise<NativeRawQueryResult>
   /** Prepare one SQL statement on an open native connection for repeated execution.
    * Finalize the returned statement before closing its connection.
    * @param dbName Name or ID of an open database connection.
    * @param query SQL statement with optional positional placeholders.
    * @returns A native statement with synchronous and asynchronous execution methods.
    */
-  prepare(dbName: string, query: string): NitroSQLitePreparedStatement
+  prepare(dbName: string, query: string): PreparedStatement
   /** Execute commands in one exclusive transaction on the calling thread.
    * An empty batch throws; a failed command rolls back the batch.
    * @param dbName Name of an open database.

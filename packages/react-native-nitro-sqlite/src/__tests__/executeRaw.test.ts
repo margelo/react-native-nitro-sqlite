@@ -7,7 +7,7 @@ import {
   isDatabaseOpen,
   openDatabaseQueue,
 } from '../DatabaseQueue'
-import NitroSQLiteError from '../NitroSQLiteError'
+import SQLiteError from '../SQLiteError'
 import { deferred, nativeRawResult, nativeResult } from './testUtils'
 
 const dbName = 'execute-raw-test'
@@ -96,7 +96,7 @@ it('normalizes native errors and releases the managed queue after failure', asyn
   jest.mocked(HybridNitroSQLite.executeRaw).mockImplementationOnce(() => {
     throw new Error('raw failed')
   })
-  expect(() => NitroSQLite.executeRaw(dbName, query)).toThrow(NitroSQLiteError)
+  expect(() => NitroSQLite.executeRaw(dbName, query)).toThrow(SQLiteError)
   expect(NitroSQLite.executeRaw(dbName, query)).toBe(raw)
 
   jest
@@ -105,7 +105,7 @@ it('normalizes native errors and releases the managed queue after failure', asyn
   await expect(
     NitroSQLite.executeRawAsync(dbName, query),
   ).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
     message: 'raw async failed',
   })
   await expect(NitroSQLite.executeRawAsync(dbName, query)).resolves.toBe(raw)
@@ -121,7 +121,7 @@ it('rejects instead of throwing when the native raw call throws synchronously', 
     pending = NitroSQLite.executeRawAsync(dbName, query)
   }).not.toThrow()
   await expect(pending).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
     message: 'raw bind failed',
   })
 })

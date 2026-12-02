@@ -3,25 +3,21 @@ title: Getting Started
 description: Install Nitro SQLite, rebuild your React Native app, and run your first query.
 ---
 
-Nitro SQLite gives React Native apps a local SQLite database on iOS, macOS, visionOS, and Android. Start by installing its native package and Nitro Modules, then open a database with `open()`.
+Nitro SQLite gives React Native apps a local SQLite database on iOS and Android in the Nitro V1 prerelease. The stable 10.x line also supports macOS and visionOS. Start by installing its native package and Nitro Modules, then open a database with `open()`.
 
 ## 1. Install the packages
 
-Nitro SQLite requires React Native 0.75 or newer, React 17 or newer, and `react-native-nitro-modules` 0.37.1 or newer.
+Nitro SQLite is built with Nitro V1, which requires React Native 0.88 or newer with the New Architecture. iOS builds require Xcode with Swift 6.4 or newer. Install the Nitro version that Nitro SQLite was built with, because the generated native bindings must match it:
 
 ```sh
-npm install react-native-nitro-sqlite react-native-nitro-modules
+npm install react-native-nitro-sqlite@nitro-v1 react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101
 ```
 
 ## 2. Set up the native project
 
-The default database location needs no custom SQLite settings. If your project has an `ios` directory, install the native pods after adding the packages:
+For iOS, follow the [React Native SwiftPM setup](/docs/configuration/ios#set-up-swift-package-manager). If your app uses Expo prebuild, follow the [Expo setup](/docs/configuration/expo#generate-and-rebuild) to generate the Xcode project and set up SwiftPM before building.
 
-```sh
-npx pod-install
-```
-
-Android needs no additional Nitro SQLite configuration for the default setup. For a React Native macOS project, install CocoaPods from its `macos` directory. Use [Configuration](/docs/configuration) for the shared `package.json` options. The [iOS](/docs/configuration/ios), [Android](/docs/configuration/android), and [macOS](/docs/configuration/macos) pages cover platform settings and build alternatives.
+Android needs no additional Nitro SQLite configuration for the default setup. For macOS and visionOS, install Nitro SQLite 10.x with Nitro Modules 0.37.2 and reinstall Pods in your platform's native project. The [macOS setup](/docs/configuration/macos) describes the stable macOS example, and the [10.x CocoaPods options](https://github.com/margelo/nitro-sqlite/blob/v10.4.0/docs/content/docs/configuration/ios.mdx) cover Apple build settings for both platforms. Use [Configuration](/docs/configuration) for the shared `package.json` options.
 
 ## 3. Rebuild the app
 
@@ -45,8 +41,6 @@ npx expo run:android
 
 > [!NOTE]
 > Expo Go does not include Nitro SQLite. Use a native build after adding the package.
-
-Expo's run commands generate native directories when they do not exist. If your project keeps generated native directories, follow [Expo's prebuild guidance](https://docs.expo.dev/develop/development-builds/introduction/) to refresh them after adding a native dependency, then rebuild.
 
 For optional features such as FTS5, vector search, or iOS App Groups, use the [Expo config plugin](/docs/configuration/expo).
 

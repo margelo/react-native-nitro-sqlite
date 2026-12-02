@@ -1,5 +1,5 @@
 import type BetterSqlite3 from 'better-sqlite3'
-import type { NitroSQLiteRawQueryResult } from '../specs/NitroSQLiteQueryResult.nitro'
+import type { NativeRawQueryResult } from '../specs/NativeQueryResult'
 import type {
   BatchQueryCommand,
   QueryResult,
@@ -48,7 +48,7 @@ export function executePreparedRaw(
   database: Database,
   statement: Statement,
   params?: SQLiteQueryParams,
-): NitroSQLiteRawQueryResult {
+): NativeRawQueryResult {
   const bindings = getBindings(statement.source, params)
   let columnNames: string[] = []
   let rows: SQLiteValue[][] = []
@@ -73,7 +73,7 @@ export function executePreparedRaw(
     insertId,
     columnNames,
     rows,
-  } as NitroSQLiteRawQueryResult
+  } as NativeRawQueryResult
 }
 
 /** @internal Execute one SQL statement and return rows as arrays of column values. */
@@ -81,7 +81,7 @@ export function executeRawQuery(
   database: Database,
   query: string,
   params?: SQLiteQueryParams,
-): NitroSQLiteRawQueryResult {
+): NativeRawQueryResult {
   return executePreparedRaw(database, database.prepare(query), params)
 }
 

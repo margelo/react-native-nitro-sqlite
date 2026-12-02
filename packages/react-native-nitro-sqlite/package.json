@@ -2,25 +2,40 @@
   "name": "react-native-nitro-sqlite",
   "version": "10.5.0",
   "description": "Fast SQLite library for React Native built using Nitro Modules",
-  "main": "./lib/module/index",
+  "main": "./lib/commonjs/index",
   "module": "./lib/module/index",
-  "types": "./lib/typescript/index.d.ts",
-  "source": "./src/index",
-  "react-native": "./src/index",
+  "types": "./lib/typescript/module/index.d.ts",
+  "react-native": "./lib/module/index",
   "exports": {
     ".": {
-      "react-native": "./src/index.ts",
-      "types": "./lib/typescript/index.d.ts",
-      "default": "./lib/module/index.js"
+      "import": {
+        "types": "./lib/typescript/module/index.d.ts",
+        "default": "./lib/module/index.js"
+      },
+      "require": {
+        "types": "./lib/typescript/commonjs/index.d.ts",
+        "default": "./lib/commonjs/index.js"
+      }
     },
     "./errors": {
-      "react-native": "./src/errors.ts",
-      "types": "./lib/typescript/errors.d.ts",
-      "default": "./lib/module/errors.js"
+      "import": {
+        "types": "./lib/typescript/module/errors.d.ts",
+        "default": "./lib/module/errors.js"
+      },
+      "require": {
+        "types": "./lib/typescript/commonjs/errors.d.ts",
+        "default": "./lib/commonjs/errors.js"
+      }
     },
     "./mock": {
-      "types": "./lib/typescript/mock.d.ts",
-      "default": "./lib/module/mock.js"
+      "import": {
+        "types": "./lib/typescript/module/mock.d.ts",
+        "default": "./lib/module/mock.js"
+      },
+      "require": {
+        "types": "./lib/typescript/commonjs/mock.d.ts",
+        "default": "./lib/commonjs/mock.js"
+      }
     },
     "./app.plugin.js": "./app.plugin.js",
     "./plugin": {
@@ -40,6 +55,7 @@
     "RNNitroSQLite.podspec",
     "app.plugin.js",
     "plugin/build",
+    "plugin/src/reserved-flags.json",
     "!plugin/build/*.tsbuildinfo",
     "!lib/typescript/example",
     "!android/build",
@@ -47,11 +63,12 @@
     "!ios/build",
     "!**/__tests__",
     "!**/__fixtures__",
-    "!**/__mocks__"
+    "!**/__mocks__",
+    "Package.swift"
   ],
   "scripts": {
-    "build": "bun typecheck && bob build && tsc -p plugin/tsconfig.build.json",
-    "specs": "bun typecheck && bun nitrogen --logLevel=\"debug\"",
+    "build": "bun typecheck && bob build && node scripts/install-nitrogen-runtime.mjs && tsc -p plugin/tsconfig.build.json",
+    "specs": "bun typecheck && nitrogen --log-level=debug",
     "typecheck": "tsc --noEmit && tsc -p plugin --noEmit",
     "lint": "eslint \"**/*.{js,ts,tsx,mts}\" --fix",
     "test": "jest",
@@ -86,18 +103,18 @@
     "better-sqlite3": "^13.0.3",
     "expo": "~58.0.26",
     "jest": "^30.2.0",
-    "nitrogen": "0.37.2",
+    "nitrogen": "1.0.0-alpha.nightly.138.g43e09c161101",
     "react": "19.3.1",
     "react-native": "0.88.1",
     "react-native-builder-bob": "^0.44.1",
-    "react-native-nitro-modules": "0.37.2",
+    "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
     "typeorm": "1.1.2"
   },
   "peerDependencies": {
     "better-sqlite3": "^12.11.1 || ^13.0.3",
     "react": ">=17.0.0",
-    "react-native": ">=0.75.0",
-    "react-native-nitro-modules": ">=0.35.0",
+    "react-native": ">=0.88.0",
+    "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
     "expo": ">=55.0.0"
   },
   "peerDependenciesMeta": {
@@ -105,6 +122,9 @@
       "optional": true
     },
     "expo": {
+      "optional": true
+    },
+    "react-native-nitro-modules": {
       "optional": true
     }
   },
@@ -148,9 +168,17 @@
     "output": "lib",
     "targets": [
       [
+        "commonjs",
+        {
+          "esm": true,
+          "configFile": "./babel.config.commonjs.js"
+        }
+      ],
+      [
         "module",
         {
-          "esm": true
+          "esm": true,
+          "configFile": "./babel.config.module.js"
         }
       ],
       [
@@ -160,6 +188,15 @@
           "project": "tsconfig.build.json"
         }
       ]
+    ]
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "swiftpmConfig": {
+    "name": "RNNitroSQLite",
+    "dependencies": [
+      "react-native-nitro-modules"
     ]
   }
 }

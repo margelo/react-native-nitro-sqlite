@@ -1,16 +1,22 @@
 import { Platform } from 'react-native'
-import { NitroModules } from 'react-native-nitro-modules'
 import { describe, expect, it } from 'react-native-harness'
-import type { NitroSQLiteNative } from 'react-native-nitro-sqlite'
+import { NitroSQLite } from '@nitro-sqlite/specs/NitroSQLite.nitro'
+import { PlatformContext } from '@nitro-sqlite/specs/PlatformContext.nitro'
 
 describe('Android database directories', () => {
   const androidTest = Platform.OS === 'android' ? it : it.skip
 
   androidTest(
-    'opens a file under filesDir before the JS entry point runs',
+    'opens a database under filesDir and supports file-backed temporary storage',
     () => {
-      const root =
-        NitroModules.createHybridObject<NitroSQLiteNative>('NitroSQLite')
+      const { databaseDirectory, temporaryDirectory, legacyDatabaseDirectory } =
+        PlatformContext
+      expect(temporaryDirectory).toMatch(/\/cache$/)
+      const root = new NitroSQLite(
+        databaseDirectory,
+        temporaryDirectory,
+        legacyDatabaseDirectory,
+      )
       const name = 'native-directories.sqlite'
       const location = 'native-directory-test'
       root.open(name, location)

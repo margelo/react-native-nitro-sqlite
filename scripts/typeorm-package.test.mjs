@@ -73,7 +73,16 @@ test('packed core isolates TypeORM and the dedicated package preserves legacy im
       const packageRoot = join(directory, 'node_modules', packageName)
       assert.ok(existsSync(join(packageRoot, 'src/index.ts')))
       assert.ok(existsSync(join(packageRoot, 'lib/module/index.js')))
-      assert.ok(existsSync(join(packageRoot, 'lib/typescript/index.d.ts')))
+      assert.ok(
+        existsSync(
+          join(
+            packageRoot,
+            packageName === coreName
+              ? 'lib/typescript/module/index.d.ts'
+              : 'lib/typescript/index.d.ts',
+          ),
+        ),
+      )
       assert.equal(existsSync(join(packageRoot, 'src/__tests__')), false)
     }
 
@@ -94,7 +103,7 @@ test('packed core isolates TypeORM and the dedicated package preserves legacy im
       assert.deepEqual(coreFromAdapter, resolve(context, coreName, platform))
       assert.equal(
         coreFromAdapter.filePath,
-        join(directory, 'node_modules', coreName, 'src/index.ts'),
+        join(directory, 'node_modules', coreName, 'lib/module/index.js'),
       )
     }
 
@@ -136,12 +145,17 @@ test('packed core isolates TypeORM and the dedicated package preserves legacy im
       join(directory, 'adapter.test.js'),
       `
       jest.mock('react-native-nitro-modules', () => ({ NitroModules: {
-        createHybridObject: jest.fn(() => ({
-          open: jest.fn(), close: jest.fn(),
-          execute: jest.fn(() => ({ rowsAffected: 0, results: [] })),
-          executeAsync: jest.fn(async () => ({ rowsAffected: 0, results: [] })),
-        })),
-      } }))
+        getHybridClass: jest.fn((name) =>
+          name === 'rnnitrosqlite.PlatformContext'
+            ? { databaseDirectory: '/data/databases', temporaryDirectory: '/data/cache' }
+            : class {
+                open = jest.fn()
+                close = jest.fn()
+                execute = jest.fn(() => ({ rowsAffected: 0, results: [] }))
+                executeAsync = jest.fn(async () => ({ rowsAffected: 0, results: [] }))
+              },
+        ),
+      } }), { virtual: true })
       const { typeORMDriver: driver } = require('${adapterName}')
       const { typeORMDriver: legacyDriver, NitroSQLite } = require('${coreName}')
       const { DataSource } = require('typeorm')

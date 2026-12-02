@@ -13,7 +13,7 @@
     "expo": "~58.0.26",
     "react": "19.3.1",
     "react-native": "0.88.1",
-    "react-native-nitro-modules": "0.37.2",
+    "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
     "react-native-nitro-sqlite": "workspace:*",
     "react-native-nitro-sqlite-vec": "workspace:*"
   },

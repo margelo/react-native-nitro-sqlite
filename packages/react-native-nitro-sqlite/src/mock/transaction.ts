@@ -1,5 +1,5 @@
 import type BetterSqlite3 from 'better-sqlite3'
-import NitroSQLiteError from '../NitroSQLiteError'
+import SQLiteError from '../SQLiteError'
 import type { QueryResultRow, SQLiteQueryParams, Transaction } from '../types'
 import { executeQuery, executeRawQuery } from './query'
 
@@ -8,15 +8,22 @@ export async function runTransaction<Result>(
   database: InstanceType<typeof BetterSqlite3>,
   callback: (tx: Transaction) => Promise<Result>,
 ): Promise<Result> {
-  let finished = false
+  const state: { kind: 'active' | 'finished' | 'ended' } = { kind: 'active' }
   const pending = new Set<Promise<unknown>>()
   const assertActive = () => {
-    if (finished) throw new NitroSQLiteError('Transaction is finalized.')
+    if (state.kind === 'finished')
+      throw new SQLiteError('Transaction is finalized.')
+    if (state.kind === 'ended' || !database.inTransaction) {
+      state.kind = 'ended'
+      throw new SQLiteError(
+        'Cannot execute query because SQLite ended the transaction',
+      )
+    }
   }
   const assertSync = () => {
     assertActive()
     if (pending.size > 0) {
-      throw new NitroSQLiteError(
+      throw new SQLiteError(
         'Await all tx.executeAsync calls before a synchronous transaction operation.',
       )
     }
@@ -32,7 +39,7 @@ export async function runTransaction<Result>(
   const finish = (query: 'COMMIT' | 'ROLLBACK') => {
     assertSync()
     const result = executeQuery(database, query)
-    finished = true
+    state.kind = 'finished'
     return result
   }
   const tx: Transaction = {
@@ -46,9 +53,10 @@ export async function runTransaction<Result>(
     ) => {
       assertActive()
       return track(
-        Promise.resolve().then(() =>
-          executeQuery<Row>(database, query, params),
-        ),
+        Promise.resolve().then(() => {
+          assertActive()
+          return executeQuery<Row>(database, query, params)
+        }),
       )
     },
     executeRaw: (query, params) => {
@@ -58,7 +66,10 @@ export async function runTransaction<Result>(
     executeRawAsync: async (query, params) => {
       assertActive()
       return track(
-        Promise.resolve().then(() => executeRawQuery(database, query, params)),
+        Promise.resolve().then(() => {
+          assertActive()
+          return executeRawQuery(database, query, params)
+        }),
       )
     },
     commit: () => finish('COMMIT'),
@@ -68,11 +79,13 @@ export async function runTransaction<Result>(
   database.exec('BEGIN TRANSACTION')
   try {
     const result = await callback(tx)
-    if (!finished) finish('COMMIT')
+    if (state.kind === 'ended')
+      throw new SQLiteError('SQLite ended the transaction')
+    if (state.kind === 'active') finish('COMMIT')
     return result
   } catch (error) {
-    if (!finished) {
-      finished = true
+    if (state.kind !== 'finished') {
+      state.kind = 'finished'
       await Promise.allSettled(pending)
       if (database.inTransaction) database.exec('ROLLBACK')
     }

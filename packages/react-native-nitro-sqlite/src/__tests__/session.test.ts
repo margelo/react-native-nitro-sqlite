@@ -123,7 +123,7 @@ describe('open', () => {
       .mocked(HybridNitroSQLite.executeRawAsync)
       .mockRejectedValueOnce('async raw failed')
     await expect(db.executeRawAsync('SELECT 6')).rejects.toMatchObject({
-      name: 'NitroSQLiteError',
+      name: 'SQLiteError',
       message: 'async raw failed',
     })
     db.close()
@@ -302,11 +302,11 @@ describe('open', () => {
 
     expect(() => db.attach('other', 'alias')).toThrow('attach failed')
     await expect(db.loadFileAsync('/tmp/missing.sql')).rejects.toMatchObject({
-      name: 'NitroSQLiteError',
+      name: 'SQLiteError',
       message: 'load failed',
     })
     await expect(db.loadFileAsync('/tmp/bad.sql')).rejects.toMatchObject({
-      name: 'NitroSQLiteError',
+      name: 'SQLiteError',
       message: 'path conversion failed',
     })
     await expect(db.loadFileAsync('/tmp/valid.sql')).resolves.toEqual({

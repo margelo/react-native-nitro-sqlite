@@ -90,6 +90,8 @@ await migrate(db, migrations)
 
 Calls using the same connection wait for earlier migration calls before checking which migrations are pending. React Strict Mode can replay `useMigrations` without applying the same migration twice. If a migration fails, its transaction rolls back and a later call can retry it.
 
+Changing the database or migration bundle returns pending state on the first render with the new inputs. Earlier queued or running migrations still finish after an input change or unmount, but their results do not replace the state for the current inputs.
+
 ## Transactions
 
 Run every query inside a transaction through `tx`:
@@ -103,6 +105,36 @@ await db.transaction(async (tx) => {
 })
 ```
 
-A transaction holds the connection until its callback finishes. A query awaited through `db` inside the callback, including a query prepared from `db`, waits for the transaction and never completes. Nested `tx.transaction()` calls use savepoints.
+A transaction holds the connection until its callback finishes. A query awaited through `db` inside the callback, including a query prepared from `db`, waits for the transaction and never completes.
 
-`tx.rollback()` rolls back the transaction and rejects it with a `NitroSQLiteError` whose message is `Rollback`, not Drizzle's `TransactionRollbackError`. The `behavior` option of `db.transaction()` is ignored: transactions start with `BEGIN`. See [transactions](/docs/guides/transactions) for how Nitro SQLite runs them.
+### Nested transactions
+
+SQLite savepoints form a stack inside one transaction. Releasing a savepoint keeps its changes inside the outer transaction. Rolling back to a savepoint undoes changes since that savepoint. Savepoints cannot isolate overlapping callbacks.
+
+Nested `tx.transaction()` calls use savepoints. Await each nested call before starting another on the same handle, using its parent handle for queries, or returning from the parent callback. Use the child handle to nest further:
+
+```ts
+await db.transaction(async (tx) => {
+  await tx.transaction(async (child) => {
+    await child.insert(notes).values({ title: 'Passport' })
+    await child.transaction(async (grandchild) => {
+      await grandchild.insert(notes).values({ title: 'Tickets' })
+    })
+  })
+  await tx.transaction(async (child) => {
+    await child.insert(notes).values({ title: 'Packed' })
+  })
+})
+```
+
+Overlapping nested calls on the same handle reject before executing SQL or invoking the second callback. This includes siblings started with `Promise.all()` and nested calls made through an ancestor handle. Top-level transactions still wait for earlier transactions on their connection. Separate connections have separate scopes.
+
+Catch a nested callback's rejection in its parent to continue after a rollback. The driver rolls back and releases the savepoint before rejecting. Savepoint setup or cleanup failures force the outer transaction to roll back, even if caught. When callback and cleanup both fail, the error's `cause` is an `AggregateError` containing both errors.
+
+If a callback returns or throws with an active child, the driver waits for that child to settle, then rejects the parent and rolls back its work. Always await the child yourself.
+
+Queries through a finished child handle reject after either release or rollback, including prepared queries created through that handle. This applies while its parent remains active. Continue through the parent or start and await another child.
+
+`tx.rollback()` rolls back the transaction and rejects it with a `SQLiteError` whose message is `Rollback`. The `behavior` option of `db.transaction()` is ignored: transactions start with `BEGIN`. See [transactions](/docs/guides/transactions) for how Nitro SQLite runs them.
+
+If a statement implicitly rolls back the entire SQLite transaction, later queries and nested transactions reject before running SQL. Catching a default `ABORT` constraint error keeps the transaction active and allows further queries and nested transactions. See [constraint errors and implicit rollback](/docs/concepts/transactions#constraint-errors-and-implicit-rollback).

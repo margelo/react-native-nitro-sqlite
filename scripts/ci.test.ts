@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -37,6 +43,7 @@ test('release configuration changes only select release automation checks', () =
   for (const file of [
     'release-please-config.json',
     '.release-please-manifest.json',
+    'tsconfig.release.json',
   ]) {
     assert.deepEqual(enabled(selectChecks([file], false)), ['release'], file)
   }
@@ -49,7 +56,6 @@ test('platform changes only select their platform', () => {
   )
   assert.deepEqual(enabled(selectChecks(['example/ios/Podfile'], false)), [
     'ios',
-    'ios_linkage',
   ])
   assert.deepEqual(enabled(selectChecks(['example/macos/Podfile'], false)), [
     'macos',
@@ -58,9 +64,7 @@ test('platform changes only select their platform', () => {
 
 test('shared native sources retain lifecycle and platform coverage', () => {
   const checks = selectChecks(
-    [
-      'packages/react-native-nitro-sqlite/cpp/NitroSQLiteDatabaseConnections.cpp',
-    ],
+    ['packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseConnections.cpp'],
     false,
   )
   assert.deepEqual(enabled(checks), [
@@ -70,6 +74,18 @@ test('shared native sources retain lifecycle and platform coverage', () => {
     'ios',
     'macos',
   ])
+})
+
+test('native result conversion sources select the C++ tests', () => {
+  for (const file of [
+    'packages/react-native-nitro-sqlite/cpp/NativeQueryResult.cpp',
+    'packages/react-native-nitro-sqlite/cpp/results/NativeQueryResult.hpp',
+    'packages/react-native-nitro-sqlite/cpp/results/QueryColumnMetadata.hpp',
+    'packages/react-native-nitro-sqlite/cpp/results/ColumnType.hpp',
+  ]) {
+    assert.ok(existsSync(join(root, file)), file)
+    assert.equal(selectChecks([file], false).cpp_tests, true, file)
+  }
 })
 
 test('generated platform bindings do not trigger the other mobile platform', () => {
@@ -149,11 +165,23 @@ test('Harness patches retain both mobile and desktop coverage', () => {
   assert.equal(checks.macos, true)
 })
 
-test('Ruby dependency changes retain both Apple platforms', () => {
+test('Ruby dependency changes only select macOS', () => {
   const checks = selectChecks(['example/Gemfile'], false)
-  assert.equal(checks.ios, true)
   assert.equal(checks.macos, true)
+  assert.equal(checks.ios, false)
   assert.equal(checks.android, false)
+})
+
+test('Swift package changes select iOS without Android', () => {
+  for (const file of [
+    'packages/react-native-nitro-sqlite/Package.swift',
+    'packages/react-native-nitro-sqlite-vec/Package.swift',
+    'patches/react-native-screens+4.30.0.patch',
+  ]) {
+    const checks = selectChecks([file], false)
+    assert.equal(checks.ios, true)
+    assert.equal(checks.android, false)
+  }
 })
 
 test('a full run selects every check even without file changes', () => {
@@ -240,96 +268,23 @@ test('the CLI routes real Git commits', () => {
   }
 })
 
-test('the real iOS Podfile honors both CI matrix modes and retains the local default', () => {
-  const script = `
-    module Pod
-      class Config
-        def self.instance = new
-        def installation_root = '/stub'
-      end
-      module Executable
-        def self.execute_command(*) = '/stub/react_native_pods.rb'
-      end
-      module UI
-        def self.puts(*) = nil
-      end
-    end
-    class String
-      def green = self
-    end
-    def require(*) = true
-    def min_ios_version_supported = '15.1'
-    def platform(*) = nil
-    def prepare_react_native_project! = nil
-    def use_frameworks!(linkage:) = STDOUT.puts("frameworks=#{linkage}")
-    def target(*) = yield
-    def use_native_modules! = { reactNativePath: '/stub' }
-    def use_react_native!(**) = nil
-    def post_install(*) = nil
-    load ARGV.fetch(0)
-  `
-  for (const [mode, expected] of [
-    ['static', 'frameworks=static'],
-    ['', ''],
-    [undefined, 'frameworks=static'],
-  ]) {
-    const env = { ...process.env }
-    if (mode === undefined) {
-      delete env.USE_FRAMEWORKS
-    } else {
-      env.USE_FRAMEWORKS = mode
-    }
-    const result = spawnSync(
-      'ruby',
-      ['-e', script, join(root, 'example/ios/Podfile')],
-      { env, encoding: 'utf8' },
-    )
-    assert.equal(result.status, 0, result.stderr)
-    assert.equal(result.stdout.trim(), expected)
-  }
-})
-
-test('the iOS matrix adds linkage and Xcode configurations only when selected', () => {
+test('the iOS SwiftPM matrix uses Xcode 27 and builds before booting the simulator', () => {
   const workflow = readFileSync(
     join(root, '.github/workflows/test-harness-ios.yml'),
     'utf8',
   )
   const match = workflow.match(
-    /fromJSON\(inputs.full && '([^']+)' \|\| inputs.linkage && '([^']+)' \|\| '([^']+)'\)/,
+    /fromJSON\(inputs.full && '([^']+)' \|\| '([^']+)'\)/,
   )
   assert.ok(match)
-  const [full, linkage, routine] = match
-    .slice(1)
-    .map((matrix): unknown => JSON.parse(matrix))
-  const staticFrameworks = {
-    name: 'static_frameworks',
-    frameworks: 'static',
-    xcode: '26.5',
-  }
-  const noFrameworks = { name: 'no_frameworks', frameworks: '', xcode: '26.5' }
-  assert.deepEqual(routine, [staticFrameworks])
-  assert.deepEqual(linkage, [staticFrameworks, noFrameworks])
-  assert.deepEqual(full, [
-    staticFrameworks,
-    noFrameworks,
-    { name: 'static_frameworks', frameworks: 'static', xcode: '26.2' },
-  ])
-})
-
-test('linkage-sensitive iOS changes select both framework modes', () => {
-  for (const file of [
-    'packages/react-native-nitro-sqlite/RNNitroSQLite.podspec',
-    'packages/react-native-nitro-sqlite/ios/sqlite-config.rb',
-    'example/ios/Podfile',
-  ]) {
-    assert.equal(selectChecks([file], false).ios_linkage, true, file)
-  }
-  const sharedSource = selectChecks(
-    ['packages/react-native-nitro-sqlite/cpp/NitroSQLiteOperations.cpp'],
-    false,
+  assert.deepEqual(JSON.parse(match[1]), [{ xcode: '27.0' }, { xcode: '27.1' }])
+  assert.deepEqual(JSON.parse(match[2]), [{ xcode: '27.0' }])
+  assert.match(workflow, /runs-on: xcode-27/)
+  assert.match(workflow, /-project NitroSQLiteExample\.xcodeproj/)
+  assert.match(
+    workflow,
+    /name: Generate Swift packages\b[\s\S]*name: Build App\b[\s\S]*name: Start iOS simulator\b/,
   )
-  assert.equal(sharedSource.ios, true)
-  assert.equal(sharedSource.ios_linkage, false)
 })
 
 function enabled(checks: ReturnType<typeof selectChecks>): string[] {

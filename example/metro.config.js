@@ -21,7 +21,13 @@ const config = {
       acc[name] = path.join(__dirname, 'node_modules', name)
       return acc
     }, {}),
-    resolveRequest,
+    resolveRequest(context, moduleName, platform) {
+      // Quick Base64 only provides CocoaPods on iOS. The Buffer API works with either codec.
+      if (platform === 'ios' && moduleName === 'react-native-quick-base64') {
+        return resolveRequest(context, 'base64-js', platform)
+      }
+      return resolveRequest(context, moduleName, platform)
+    },
     sourceExts: [...defaultConfig.resolver.sourceExts, 'sql'],
   },
 
