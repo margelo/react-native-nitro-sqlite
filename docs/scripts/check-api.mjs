@@ -214,7 +214,7 @@ for (const page of pages) {
     )
     assert.match(
       content,
-      /\*\*Source files:\*\* \[(?:TypeScript|JavaScript|C\+\+|C|Kotlin|Swift)\]\(https:\/\/github\.com\/margelo\/react-native-nitro-sqlite\/blob\/[^)]+\)/,
+      /\*\*Source files:\*\* \[(?:TypeScript|JavaScript|C\+\+|C|Kotlin|Swift)\]\(https:\/\/github\.com\/margelo\/nitro-sqlite\/blob\/[^)]+\)/,
       `Missing language-labeled source link: ${page}`,
     )
     assert.match(
