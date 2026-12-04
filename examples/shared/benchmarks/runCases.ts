@@ -1,5 +1,6 @@
 import { open, type Connection } from '@example-sqlite/core'
 import type { MemoryMeasurement } from './memoryTypes'
+import { describeBenchmarkError } from './errors'
 
 export interface BenchmarkFixture {
   database: Connection
@@ -160,14 +161,14 @@ async function runCase(
       label: benchmark.label,
       status: 'failed',
       sqliteSettings,
-      error: error instanceof Error ? error.message : String(error),
+      error: describeBenchmarkError(error),
     }
   }
 
   try {
     await fixture?.dispose()
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = describeBenchmarkError(error)
     result = {
       id: benchmark.id,
       label: benchmark.label,
@@ -217,7 +218,7 @@ async function measureJsTimerDelay(
   }
 }
 
-async function readEnvironment(
+export async function readEnvironment(
   buildLabel: string,
   runtime: BenchmarkRuntime,
 ): Promise<BenchmarkReport['environment']> {
@@ -258,7 +259,7 @@ async function readEnvironment(
   }
 }
 
-function readSQLiteSettings(db: Connection): SQLiteSettings {
+export function readSQLiteSettings(db: Connection): SQLiteSettings {
   const journal = db
     .execute<{ journal_mode: string }>('PRAGMA journal_mode')
     .rows.item(0)
@@ -269,12 +270,12 @@ function readSQLiteSettings(db: Connection): SQLiteSettings {
   return { journalMode: journal.journal_mode, synchronous: sync.synchronous }
 }
 
-function percentile(values: number[], fraction: number): number {
+export function percentile(values: number[], fraction: number): number {
   const sorted = [...values].sort((a, b) => a - b)
   const index = Math.ceil(fraction * sorted.length) - 1
   return sorted[Math.max(0, index)] ?? 0
 }
 
-function sleep(ms: number): Promise<void> {
+export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }

@@ -1,6 +1,8 @@
 #import <React/RCTBridgeModule.h>
 #import <mach/mach.h>
 #import <stdlib.h>
+#import <sys/resource.h>
+#import <sys/stat.h>
 #import <sys/sysctl.h>
 
 @interface BenchmarkMemory : NSObject <RCTBridgeModule>
@@ -11,6 +13,8 @@
   dispatch_source_t _timer;
   uint64_t _baselineBytes;
   uint64_t _peakBytes;
+  NSString *_walPath;
+  uint64_t _peakWalBytes;
 }
 
 RCT_EXPORT_MODULE()
@@ -22,7 +26,8 @@ RCT_EXPORT_MODULE()
   return _queue;
 }
 
-RCT_EXPORT_METHOD(startSampling:(RCTPromiseResolveBlock)resolve
+RCT_EXPORT_METHOD(startSampling:(NSString *)walPath
+                  resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
   if (_timer != nil) {
     reject(@"already_sampling", @"Memory sampling is already running", nil);
@@ -36,6 +41,8 @@ RCT_EXPORT_METHOD(startSampling:(RCTPromiseResolveBlock)resolve
   }
 
   _peakBytes = _baselineBytes;
+  _walPath = [walPath copy];
+  _peakWalBytes = 0;
   _timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, self.methodQueue);
   dispatch_source_set_timer(_timer, dispatch_time(DISPATCH_TIME_NOW, 0),
                             20 * NSEC_PER_MSEC, 2 * NSEC_PER_MSEC);
@@ -57,12 +64,29 @@ RCT_EXPORT_METHOD(stopSampling:(RCTPromiseResolveBlock)resolve
   [self updatePeak];
   dispatch_source_cancel(_timer);
   _timer = nil;
-  resolve(@{
+  NSMutableDictionary *result = [@{
     @"metric": @"physicalFootprint",
     @"baselineBytes": @(_baselineBytes),
     @"peakBytes": @(_peakBytes),
     @"intervalMs": @20
-  });
+  } mutableCopy];
+  if (_walPath != nil) {
+    result[@"peakWalBytes"] = @(_peakWalBytes);
+    _walPath = nil;
+  }
+  resolve(result);
+}
+
+RCT_EXPORT_METHOD(getProcessCpuMs:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+  struct rusage usage;
+  if (getrusage(RUSAGE_SELF, &usage) != 0) {
+    reject(@"cpu_unknown", @"Could not read process CPU time", nil);
+    return;
+  }
+  double userMs = usage.ru_utime.tv_sec * 1000.0 + usage.ru_utime.tv_usec / 1000.0;
+  double systemMs = usage.ru_stime.tv_sec * 1000.0 + usage.ru_stime.tv_usec / 1000.0;
+  resolve(@(userMs + systemMs));
 }
 
 RCT_EXPORT_METHOD(getDeviceIdentifier:(RCTPromiseResolveBlock)resolve
@@ -94,11 +118,16 @@ RCT_EXPORT_METHOD(getDeviceIdentifier:(RCTPromiseResolveBlock)resolve
       dispatch_source_cancel(self->_timer);
       self->_timer = nil;
     }
+    self->_walPath = nil;
   });
 }
 
 - (void)updatePeak {
   _peakBytes = MAX(_peakBytes, [self currentFootprint]);
+  struct stat info;
+  if (_walPath != nil && stat(_walPath.fileSystemRepresentation, &info) == 0) {
+    _peakWalBytes = MAX(_peakWalBytes, (uint64_t)info.st_size);
+  }
 }
 
 - (uint64_t)currentFootprint {

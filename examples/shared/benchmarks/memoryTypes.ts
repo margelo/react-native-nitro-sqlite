@@ -5,6 +5,7 @@ export type MemoryMeasurement =
       baselineBytes: number
       peakBytes: number
       increaseBytes: number
+      peakWalBytes?: number
       intervalMs: number
     }
   | { status: 'unavailable'; reason: string }

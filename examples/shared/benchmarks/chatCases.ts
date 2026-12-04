@@ -51,7 +51,7 @@ export interface ChatClient {
 }
 
 export const chatCases: BenchmarkCase[] = [
-  ...createChatCases('chat', 'Chat', sqlClient),
+  ...createChatCases('chat', 'Chat', createSqlChatClient),
   {
     id: 'chat-launch',
     label: 'Chat · 20 launches: open, check schema, load inbox',
@@ -78,7 +78,7 @@ export function createChatCases(
   ]
 }
 
-function sqlClient(db: NitroSQLiteConnection): ChatClient {
+export function createSqlChatClient(db: NitroSQLiteConnection): ChatClient {
   return {
     inbox: async () => (await db.executeAsync<InboxRow>(INBOX_SQL)).rows._array,
     page: async (conversationId, before) =>

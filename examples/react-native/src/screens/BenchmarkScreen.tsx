@@ -11,6 +11,10 @@ import {
 } from 'react-native'
 import { benchmarkCases } from '../../../shared/benchmarks/cases'
 import {
+  runReaderConnectionBenchmark,
+  type ReaderConnectionReport,
+} from '../benchmarks/readerConnections'
+import {
   runBenchmarkCases,
   type BenchmarkReport,
   type BenchmarkResult,
@@ -20,7 +24,9 @@ import {
 export function BenchmarkScreen() {
   const [buildLabel, setBuildLabel] = useState('')
   const [results, setResults] = useState<BenchmarkResult[]>([])
-  const [report, setReport] = useState<BenchmarkReport>()
+  const [report, setReport] = useState<
+    BenchmarkReport | ReaderConnectionReport
+  >()
   const [status, setStatus] = useState('Ready')
   const [isRunning, setIsRunning] = useState(false)
 
@@ -57,6 +63,34 @@ export function BenchmarkScreen() {
     }
   }, [buildLabel])
 
+  const startReaderComparison = useCallback(async () => {
+    setResults([])
+    setReport(undefined)
+    setStatus('Reading SQLite settings')
+    setIsRunning(true)
+
+    try {
+      const nextReport = await runReaderConnectionBenchmark(
+        buildLabel.trim(),
+        (workload, blocks) =>
+          setStatus(`Running ${workload} · ${blocks} blocks complete`),
+      )
+      setReport(nextReport)
+      setStatus(
+        nextReport.status === 'complete'
+          ? 'Finished reader comparison'
+          : 'Reader comparison failed. Partial results available: ' +
+              nextReport.error,
+      )
+    } catch (error) {
+      setStatus(
+        `Reader comparison failed: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    } finally {
+      setIsRunning(false)
+    }
+  }, [buildLabel])
+
   const shareReport = useCallback(async () => {
     if (report == null) return
     await Share.share({ message: JSON.stringify(report, null, 2) })
@@ -85,6 +119,14 @@ export function BenchmarkScreen() {
           style={[styles.button, isRunning && styles.disabled]}
         >
           <Text style={styles.buttonText}>Run suite</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          disabled={isRunning}
+          onPress={startReaderComparison}
+          style={[styles.button, isRunning && styles.disabled]}
+        >
+          <Text style={styles.buttonText}>Compare readers</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -187,7 +229,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  actions: { flexDirection: 'row', gap: 12 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   button: {
     backgroundColor: '#1769aa',
     borderRadius: 6,
