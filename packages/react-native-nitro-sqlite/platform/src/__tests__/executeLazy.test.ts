@@ -1,6 +1,6 @@
 jest.mock('../nitro')
 
-import NitroSQLiteError from '../NitroSQLiteError'
+import SQLiteError from '../SQLiteError'
 import { HybridNitroSQLite } from '../nitro'
 import { executeLazy, executeLazyAsync } from '../operations/executeLazy'
 import { open } from '../operations/session'
@@ -86,9 +86,9 @@ it('normalizes native errors from lazy queries', async () => {
     .mocked(HybridNitroSQLite.executeLazyAsync)
     .mockRejectedValue('invalid SQL')
 
-  expect(() => executeLazy(dbName, query)).toThrow(NitroSQLiteError)
+  expect(() => executeLazy(dbName, query)).toThrow(SQLiteError)
   await expect(executeLazyAsync(dbName, query)).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
     message: 'invalid SQL',
   })
 })

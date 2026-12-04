@@ -3,7 +3,7 @@ import type {
   NativeRawQueryResult,
 } from '../specs/NativeQueryResult'
 import type { SQLiteValue } from '../types'
-import type { NitroSQLiteLazyQueryResult } from '../specs/NitroSQLiteLazyQueryResult'
+import type { NativeLazyQueryResult } from '../specs/NativeLazyQueryResult'
 
 export function nativeResult(
   results: Record<string, SQLiteValue>[] = [],
@@ -24,7 +24,7 @@ export function nativeRawResult(
 
 export function nativeLazyResult(
   value: SQLiteValue,
-): NitroSQLiteLazyQueryResult {
+): NativeLazyQueryResult {
   const row = { value }
   return {
     rowsAffected: 0,
