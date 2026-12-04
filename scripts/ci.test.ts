@@ -240,6 +240,21 @@ test('platform test overlays do not rebuild native apps', () => {
   assert.equal(checks.macos, false)
 })
 
+test('cursor implementation and declaration edits retain host C++ regression coverage', () => {
+  for (const extension of ['cpp', 'hpp']) {
+    for (const root of [
+      'packages/nitro-sqlite-core/cpp',
+      'packages/react-native-nitro-sqlite/cpp',
+    ]) {
+      const checks = selectChecks(
+        [`${root}/SQLiteReadCursor.${extension}`],
+        false,
+      )
+      assert.equal(checks.cpp_tests, true)
+    }
+  }
+})
+
 test('generated platform bindings do not trigger the other mobile platform', () => {
   const checks = selectChecks(
     [

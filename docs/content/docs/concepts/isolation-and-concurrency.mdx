@@ -30,3 +30,24 @@ A WAL read transaction sees a snapshot of committed data from when it began. It 
 WAL mode persists in the database file. Settings such as `busy_timeout` and `foreign_keys` belong to each connection and need to be set again when opening another one.
 
 For Nitro SQLite APIs, see [multiple connections](/docs/guides/multiple-connections). For the order of calls on one connection, see [sync and async](/docs/guides/sync-and-async#connection-ordering).
+
+## Cursor locks and errors
+
+A cursor keeps a read transaction open between pages. In rollback-journal mode,
+that read lock prevents a writer from committing. With the default zero busy
+timeout, an autocommit write or explicit `COMMIT` fails immediately with
+`SQLITE_BUSY`. Close or exhaust the cursor before retrying the write. A writer's
+busy timeout only waits for a bounded time. It cannot release an idle cursor's
+lock. A synchronous write can also prevent JavaScript from closing that cursor
+until the timeout expires.
+
+WAL allows a writer to commit while a cursor holds its snapshot. The snapshot can
+still prevent a checkpoint from truncating the WAL. Choose the journal mode for
+your application's concurrency needs and close partial reads promptly.
+
+Cursor preparation and page errors expose SQLite's result code as
+`SQLiteError.sqliteCode`. Use `error.sqliteCode & 0xff` to read the primary
+code. Code 5 is `SQLITE_BUSY` and code 6 is `SQLITE_LOCKED`. Not all native
+operations report a code, so check for `undefined`. A failed page closes its
+cursor. After releasing the conflicting lock, open a new cursor to retry the
+query. Do not retry a page on the failed cursor.

@@ -46,11 +46,19 @@ export default class SQLiteError extends Error {
    */
   readonly type: SQLiteExceptionType | undefined
 
+  /** SQLite result code for native operations that report it, otherwise `undefined`.
+   * Includes extended codes. Use `sqliteCode & 0xff` for the primary code, such as
+   * 5 (`SQLITE_BUSY`) or 6 (`SQLITE_LOCKED`). Cursor prepare and page failures report it.
+   */
+  readonly sqliteCode: number | undefined
+
   /** Create an error with a message and optional cause. */
   constructor(message: string, options?: ErrorOptions) {
     super(message, options)
     this.name = SQLITE_ERROR_NAME
-    this.type = getNativeExceptionType(message)
+    const nativeError = parseNativeException(message)
+    this.type = nativeError?.type
+    this.sqliteCode = nativeError?.sqliteCode
 
     // Maintains proper prototype chain for instanceof checks
     Object.setPrototypeOf(this, SQLiteError.prototype)
@@ -88,9 +96,12 @@ export default class SQLiteError extends Error {
   }
 }
 
-function getNativeExceptionType(
-  message: string,
-): SQLiteExceptionType | undefined {
+function parseNativeException(message: string):
+  | {
+      type: SQLiteExceptionType | undefined
+      sqliteCode: number | undefined
+    }
+  | undefined {
   const prefixStart = message.indexOf(NATIVE_EXCEPTION_PREFIX)
   if (prefixStart === -1) return undefined
 
@@ -99,5 +110,9 @@ function getNativeExceptionType(
   if (typeEnd === -1) return undefined
 
   const type = message.slice(typeStart, typeEnd)
-  return Object.values(SQLiteExceptionType).find((value) => value === type)
+  const code = message.slice(typeEnd + 1).match(/^\[SQLiteCode=(\d+)\]/)
+  return {
+    type: Object.values(SQLiteExceptionType).find((value) => value === type),
+    sqliteCode: code ? Number(code[1]) : undefined,
+  }
 }

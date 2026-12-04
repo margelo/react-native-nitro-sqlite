@@ -4,6 +4,7 @@
 #include <iostream>
 #include <optional>
 #include <string>
+#include <unordered_map>
 
 const std::string NITRO_SQLITE_EXCEPTION_PREFIX = "[NativeNitroSQLiteException]";
 
@@ -39,11 +40,15 @@ public:
   explicit SQLiteException(const char* message) : SQLiteException(SQLiteExceptionType::UnknownError, message) {}
   explicit SQLiteException(const std::string& message) : SQLiteException(SQLiteExceptionType::UnknownError, message) {}
   SQLiteException(const SQLiteExceptionType& type, const char* message) : SQLiteException(type, std::string(message)) {}
-  SQLiteException(const SQLiteExceptionType& type, const std::string& message)
-      : _exceptionString(NITRO_SQLITE_EXCEPTION_PREFIX + "[" + typeToString(type) + "] " + message) {}
+  /** Preserve an optional SQLite result code across Nitro's string-based exception bridge. */
+  SQLiteException(const SQLiteExceptionType& type, const std::string& message, std::optional<int> sqliteCode = std::nullopt)
+      : _exceptionString(NITRO_SQLITE_EXCEPTION_PREFIX + "[" + typeToString(type) + "]" +
+                         (sqliteCode ? "[SQLiteCode=" + std::to_string(*sqliteCode) + "]" : "") + " " + message),
+        _sqliteCode(sqliteCode) {}
 
 private:
   const std::string _exceptionString;
+  const std::optional<int> _sqliteCode;
 
 public:
   [[nodiscard]] const char* what() const noexcept override {
@@ -59,8 +64,13 @@ public:
     return SQLiteException(SQLiteExceptionType::UnableToAttachToDatabase, dbName + " is not open");
   }
 
-  static SQLiteException SqlExecution(const std::string& errorMessage) {
-    return SQLiteException(SQLiteExceptionType::SqlExecutionError, errorMessage);
+  /** SQLite result code when supplied by the failing operation, otherwise no value. */
+  [[nodiscard]] std::optional<int> sqliteCode() const noexcept {
+    return _sqliteCode;
+  }
+
+  static SQLiteException SqlExecution(const std::string& errorMessage, std::optional<int> sqliteCode = std::nullopt) {
+    return SQLiteException(SQLiteExceptionType::SqlExecutionError, errorMessage, sqliteCode);
   }
 
   static SQLiteException DatabaseFileNotFound(const std::string& dbFilePath) {

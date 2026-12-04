@@ -112,3 +112,37 @@ describe('SQLiteError', () => {
     expect(error.message).toBe('[NativeNitroSQLiteException][SqlExecutionError')
   })
 })
+
+it.each([5, 6, 517])(
+  'preserves SQLite result code %s across the native bridge',
+  (code) => {
+    const error = NitroSQLiteError.fromError(
+      new Error(
+        `[NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=${code}] database is locked`,
+      ),
+    )
+    expect(error.type).toBe(NitroSQLiteExceptionType.SqlExecutionError)
+    expect(error.sqliteCode).toBe(code)
+  },
+)
+
+it('leaves SQLite result codes absent for ordinary errors', () => {
+  expect(
+    new NitroSQLiteError('failed [SQLiteCode=5]').sqliteCode,
+  ).toBeUndefined()
+})
+
+it.each([
+  '[NativeNitroSQLiteException][SqlExecutionError] SQL contains [NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=5]',
+  '[NativeNitroSQLiteException][FutureError] SQL contains [NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=5]',
+])('does not parse a code from a later native marker: %s', (message) => {
+  expect(new NitroSQLiteError(message).sqliteCode).toBeUndefined()
+})
+
+it('takes the code only from the same first native category', () => {
+  const error = new NitroSQLiteError(
+    'Exception in HostFunction: [NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=1] SQL contains [NativeNitroSQLiteException][SqlExecutionError][SQLiteCode=5]',
+  )
+  expect(error.type).toBe(NitroSQLiteExceptionType.SqlExecutionError)
+  expect(error.sqliteCode).toBe(1)
+})
