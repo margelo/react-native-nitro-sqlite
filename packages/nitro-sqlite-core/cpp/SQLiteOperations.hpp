@@ -28,7 +28,8 @@ public:
   /** Reset and execute with new bindings. The execution mode selects storage for large results.
    * Throws after finalization or connection closure. With cancellation, only reads outside transactions are allowed.
    */
-  NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode, SQLiteOperationCancellation* cancellation = nullptr);
+  NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode,
+                            SQLiteOperationCancellation* cancellation = nullptr);
   /** Reset and execute with new bindings, returning rows as arrays of column values. */
   NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryParams>& params, SQLiteOperationCancellation* cancellation = nullptr);
   /** Release the native statement. Repeated calls are safe. */
@@ -72,14 +73,16 @@ void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& al
  */
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
                                 const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode,
-                                const SQLiteRowBatchHandler& onRows = nullptr, bool requireTransaction = false, SQLiteOperationCancellation* cancellation = nullptr);
+                                const SQLiteRowBatchHandler& onRows = nullptr, bool requireTransaction = false,
+                                SQLiteOperationCancellation* cancellation = nullptr);
 
 /** Execute one statement, returning rows as arrays of column values.
  * With cancellation, only reads outside transactions are allowed.
  * @param requireTransaction Reject under the execution lock if SQLite has ended the transaction.
  */
 NativeRawQueryResult sqliteExecuteRaw(const SQLiteConnectionPtr& connection, const std::string& query,
-                                      const std::optional<SQLiteQueryParams>& params, bool requireTransaction = false, SQLiteOperationCancellation* cancellation = nullptr);
+                                      const std::optional<SQLiteQueryParams>& params, bool requireTransaction = false,
+                                      SQLiteOperationCancellation* cancellation = nullptr);
 
 SQLiteOperationResult sqliteExecuteCommand(const SQLiteConnectionPtr& connection, const std::string& query,
                                            const std::optional<SQLiteQueryParams>& params = std::nullopt);

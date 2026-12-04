@@ -55,7 +55,7 @@ public:
 
   static SQLiteException DatabaseAlreadyOpen(const std::string& dbName) {
     return SQLiteException(SQLiteExceptionType::DatabaseCannotBeOpened,
-                                "Database " + dbName + " is already open. There is already a connection to the database.");
+                           "Database " + dbName + " is already open. There is already a connection to the database.");
   }
 
   static SQLiteException DatabaseNotOpen(const std::string& dbName) {
