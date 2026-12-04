@@ -15,13 +15,13 @@ export default function registerExecuteLazyUnitTests() {
     expect(lazy.rows.toArray()).toEqual([])
   })
 
-  it('converts native async rows only when read and caches them by index', async () => {
+  it('caches native async rows by index without invoking inherited setters', async () => {
     const key = 'nitroSQLiteLazyTestValue'
-    let conversions = 0
+    let setterCalls = 0
     Object.defineProperty(Object.prototype, key, {
       configurable: true,
       set(this: object, value: unknown) {
-        if (typeof value === 'number') conversions++
+        if (typeof value === 'number') setterCalls++
         Object.defineProperty(this, key, {
           value,
           enumerable: true,
@@ -42,18 +42,18 @@ export default function registerExecuteLazyUnitTests() {
       for (const index of [-1, 0.5, 600, NaN, Infinity]) {
         expect(rows.item(index)).toBe(undefined)
       }
-      expect(conversions).toBe(0)
+      expect(setterCalls).toBe(0)
       const { item } = rows
       const last = item(599)
       expect(last).toEqual({ [key]: 600 })
       expect(rows.item(599)).toBe(last)
-      expect(conversions).toBe(1)
+      expect(setterCalls).toBe(0)
       const all = rows.toArray()
-      expect(conversions).toBe(600)
+      expect(setterCalls).toBe(0)
       expect(all[0]).toEqual({ [key]: 1 })
       expect(all[599]).toBe(last)
       expect(rows.toArray()[599]).toBe(last)
-      expect(conversions).toBe(600)
+      expect(setterCalls).toBe(0)
     } finally {
       Reflect.deleteProperty(Object.prototype, key)
     }
