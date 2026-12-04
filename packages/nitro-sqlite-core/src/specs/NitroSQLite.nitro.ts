@@ -112,7 +112,7 @@ export declare class NitroSQLite extends HybridObject {
   /** Execute one SQL statement synchronously on the calling thread.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional placeholders.
-   * @param params Positional values or a record keyed by exact placeholder names, including their prefixes.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
    * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
    * The check runs under the connection lock, including for queued background calls.
@@ -129,7 +129,7 @@ export declare class NitroSQLite extends HybridObject {
   /** Execute one SQL statement on a background thread.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional placeholders.
-   * @param params Positional values or a record keyed by exact placeholder names, including their prefixes.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
    * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @param onRows Receives leading rows in batches, in order, while SQLite still reads the rest, so
    * JavaScript can convert a batch while the next one is read. Batched rows are not repeated in the
@@ -180,7 +180,7 @@ export declare class NitroSQLite extends HybridObject {
   /** Execute one SQL statement synchronously on the calling thread, returning rows as arrays of column values.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional placeholders.
-   * @param params Positional values or a record keyed by exact placeholder names, including their prefixes.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
    * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
    * The check runs under the connection lock, including for queued background calls.
@@ -197,7 +197,7 @@ export declare class NitroSQLite extends HybridObject {
   /** Execute one SQL statement on a background thread, returning rows as arrays of column values.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional placeholders.
-   * @param params Positional values or a record keyed by exact placeholder names, including their prefixes.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
    * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
    * The check runs under the connection lock, including for queued background calls.
