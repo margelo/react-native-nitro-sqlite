@@ -1,4 +1,4 @@
-#include "NitroSQLiteLogs.hpp"
+#include "SQLiteLogs.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <new>
@@ -20,7 +20,7 @@ void operator delete(void* memory) noexcept {
   std::free(memory);
 }
 
-static_assert(noexcept(margelo::nitro::rnnitrosqlite::detail::logWindows("Warning", "message")));
+static_assert(noexcept(margelo::nitro::nitrosqlite::detail::logWindows("Warning", "message")));
 
 int wmain(int argc, wchar_t** argv) {
   if (argc > 1) {

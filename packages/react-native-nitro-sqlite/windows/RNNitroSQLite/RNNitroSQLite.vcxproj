@@ -57,17 +57,9 @@
         $(SQLitePackageDir)\cpp;
         $(SQLitePackageDir)\cpp\hybridObjects;
         $(SQLitePackageDir)\cpp\sqlite;
-        $(SQLitePackageDir)\nitrogen\generated\shared\c++;
-        $(NitroCoreDir)\core;
-        $(NitroCoreDir)\entrypoint;
-        $(NitroCoreDir)\jsi;
-        $(NitroCoreDir)\platform;
-        $(NitroCoreDir)\prototype;
-        $(NitroCoreDir)\registry;
-        $(NitroCoreDir)\templates;
-        $(NitroCoreDir)\threading;
-        $(NitroCoreDir)\utils;
-        $(NitroModulesDir)\cpp\threading;
+        $(SQLitePackageDir)\nitrogen\generated\shared\c++\include;
+        $(SQLitePackageDir)\nitrogen\generated\apple\c++\include;
+        $(NitroModulesDir)\include;
         $(IntDir)NitroHeaders;
         %(AdditionalIncludeDirectories)
       </AdditionalIncludeDirectories>
@@ -81,11 +73,15 @@
   <ItemGroup>
     <ClCompile Include="ReactPackageProvider.cpp" />
     <ClCompile Include="NitroPlatform.cpp" />
+    <ClCompile Include="WindowsPlatformContext.cpp" />
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
-    <ClCompile Include="$(NitroCoreDir)\**\*.cpp">
+    <ClCompile Include="$(NitroCoreDir)\src\*.cpp" Exclude="$(NitroCoreDir)\src\ArrayBuffer.cpp">
       <ForcedIncludeFiles>NitroStandardHeaders.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
     </ClCompile>
-    <ClCompile Include="$(SQLitePackageDir)\cpp\**\*.cpp;$(SQLitePackageDir)\nitrogen\generated\shared\c++\*.cpp" />
+    <ClCompile Include="$(IntDir)NitroHeaders\ArrayBuffer.cpp">
+      <ForcedIncludeFiles>NitroStandardHeaders.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="$(SQLitePackageDir)\cpp\**\*.cpp;$(SQLitePackageDir)\nitrogen\generated\shared\c++\*.cpp;$(SQLitePackageDir)\nitrogen\generated\apple\c++\*.cpp;$(SQLitePackageDir)\nitrogen\generated\apple\RNNitroSQLiteAutolinking.cpp" />
     <ClCompile Include="$(SQLitePackageDir)\cpp\sqlite\sqlite3.c">
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
@@ -96,7 +92,7 @@
     <Import Project="$(ReactNativeWindowsDir)\PropertySheets\External\Microsoft.ReactNative.CppLib.targets" />
   </ImportGroup>
   <Target Name="GenerateNitroSQLiteHeaders" BeforeTargets="ClCompile">
-    <Error Condition="!Exists('$(NitroModulesDir)\package.json')" Text="Install react-native-nitro-modules 0.37.2 in the app before building Nitro SQLite for Windows." />
+    <Error Condition="!Exists('$(NitroModulesDir)\package.json')" Text="Install react-native-nitro-modules 1.0.0-alpha.nightly.138.g43e09c161101 in the app before building Nitro SQLite for Windows." />
     <Exec Command="node &quot;$(MSBuildThisFileDirectory)generate-nitro-headers.cjs&quot; &quot;$(NitroModulesDir)&quot; &quot;$(IntDir)NitroHeaders&quot;" />
   </Target>
 </Project>

@@ -1,6 +1,6 @@
 #pragma once
 
-// The Nitro 0.37.2 sources rely on headers included transitively by libc++.
+// Nitro core relies on standard headers included transitively by libc++.
 #include <exception>
 #include <functional>
 #include <memory>

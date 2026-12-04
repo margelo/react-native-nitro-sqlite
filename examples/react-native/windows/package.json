@@ -2,7 +2,7 @@
   "name": "nitro-sqlite-windows-smoke",
   "private": true,
   "version": "0.0.0",
-  "packageManager": "bun@1.3.1",
+  "packageManager": "bun@1.3.14",
   "scripts": {
     "windows:init": "react-native init-windows --name NitroSQLiteWindowsSmoke --template cpp-app --overwrite --no-telemetry",
     "windows:build": "react-native run-windows --arch x64 --release --no-packager --no-telemetry"
@@ -10,7 +10,7 @@
   "dependencies": {
     "react": "19.2.3",
     "react-native": "0.85.3",
-    "react-native-nitro-modules": "0.37.2",
+    "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
     "react-native-windows": "0.85.0"
   },
   "devDependencies": {

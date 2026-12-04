@@ -3,8 +3,8 @@
 #include <memory>
 #include <stdexcept>
 
-#include "NitroLogger.hpp"
-#include "ThreadUtils.hpp"
+#include <NitroModules/NitroLogger.hpp>
+#include <NitroModules/ThreadUtils.hpp>
 
 namespace margelo::nitro {
 

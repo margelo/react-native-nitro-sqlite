@@ -21,7 +21,7 @@
 #include <cstdio>
 #include <string>
 
-namespace margelo::nitro::rnnitrosqlite::detail {
+namespace margelo::nitro::nitrosqlite::detail {
 
 template <typename... Args>
 inline void logWindows(const char* level, const char* format, Args... args) noexcept {
@@ -48,14 +48,14 @@ inline void logWindows(const char* level, const char* format, Args... args) noex
   }
 }
 
-} // namespace margelo::nitro::rnnitrosqlite::detail
+} // namespace margelo::nitro::nitrosqlite::detail
 
-#define LOGV(...) margelo::nitro::rnnitrosqlite::detail::logWindows("Verbose", __VA_ARGS__)
-#define LOGD(...) margelo::nitro::rnnitrosqlite::detail::logWindows("Debug", __VA_ARGS__)
-#define LOGI(...) margelo::nitro::rnnitrosqlite::detail::logWindows("Info", __VA_ARGS__)
-#define LOGW(...) margelo::nitro::rnnitrosqlite::detail::logWindows("Warning", __VA_ARGS__)
-#define LOGE(...) margelo::nitro::rnnitrosqlite::detail::logWindows("Error", __VA_ARGS__)
-#define LOGSIMPLE(...) margelo::nitro::rnnitrosqlite::detail::logWindows("Info", __VA_ARGS__)
+#define LOGV(...) margelo::nitro::nitrosqlite::detail::logWindows("Verbose", __VA_ARGS__)
+#define LOGD(...) margelo::nitro::nitrosqlite::detail::logWindows("Debug", __VA_ARGS__)
+#define LOGI(...) margelo::nitro::nitrosqlite::detail::logWindows("Info", __VA_ARGS__)
+#define LOGW(...) margelo::nitro::nitrosqlite::detail::logWindows("Warning", __VA_ARGS__)
+#define LOGE(...) margelo::nitro::nitrosqlite::detail::logWindows("Error", __VA_ARGS__)
+#define LOGSIMPLE(...) margelo::nitro::nitrosqlite::detail::logWindows("Info", __VA_ARGS__)
 #else
 // LOGS NO ANDROID
 #include <stdio.h>

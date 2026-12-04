@@ -20,6 +20,8 @@ The alpha requires React Native 0.88 or newer with the New Architecture. iOS req
 
 11.0.0 doesn't support macOS and visionOS yet. For those platforms, use Nitro SQLite 10.x with Nitro Modules 0.37.2. See the [macOS setup](https://sqlite.margelo.com/docs/10.5.x/configuration/macos) and [supported platforms](https://sqlite.margelo.com/docs/11.0-alpha/supported-platforms).
 
+Packaged x64 Windows apps use React Native Windows 0.85 with React Native 0.85.3. Follow the [Windows setup](https://sqlite.margelo.com/docs/11.0-alpha/configuration/windows) for the Nitro pin and build limits.
+
 Rebuild the native app after installing. Expo projects need a development build, because Expo Go cannot load this native module. See the [React Native installation guide](https://sqlite.margelo.com/docs/11.0-alpha/react-native) and the [Expo configuration](https://sqlite.margelo.com/docs/11.0-alpha/configuration/expo).
 
 ## Usage

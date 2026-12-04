@@ -5,21 +5,14 @@
 #include "ReactPackageProvider.g.cpp"
 #endif
 
-#include "CallInvokerDispatcher.hpp"
-#include "HybridObjectRegistry.hpp"
-#include "InstallNitro.hpp"
-#include "NitroSQLiteUtils.hpp"
 #include <JSI/JsiApiContext.h>
 #include <NativeModules.h>
-#include <appmodel.h>
-#include <filesystem>
+#include <NitroModules/InstallNitro.hpp>
+#include <NitroModulesReactNative/detail/CallInvokerDispatcher.hpp>
+#include <RNNitroSQLite/RNNitroSQLiteAutolinking.hpp>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
-
-// WinNT also uses DELETE as an access-mask macro.
-#undef DELETE
-#include "HybridNitroSQLite.hpp"
 
 namespace winrt::RNNitroSQLite::implementation {
 
@@ -32,38 +25,35 @@ namespace {
   REACT_MODULE(NitroModules, L"NitroModules")
   struct NitroModules {
     REACT_INIT(initialize)
-    void initialize(React::ReactContext const& context) noexcept {
+    void initialize(React::ReactContext const& context, facebook::jsi::Runtime& runtime) noexcept {
       _context = context;
+      // Nitro 1 resolves the TurboModule without calling an exported install method.
+      if (auto error = installRuntime(runtime)) {
+        OutputDebugStringA(error->c_str());
+      }
     }
 
     REACT_SYNC_METHOD(install)
     std::optional<std::string> install() noexcept {
+      auto* runtime = TryGetOrCreateContextRuntime(_context);
+      if (runtime == nullptr) {
+        return "Nitro SQLite could not access the React Native Windows JSI runtime.";
+      }
+      return installRuntime(*runtime);
+    }
+
+  private:
+    std::optional<std::string> installRuntime(facebook::jsi::Runtime& runtime) noexcept {
       try {
-        auto* runtime = TryGetOrCreateContextRuntime(_context);
-        if (runtime == nullptr) {
-          return "Nitro SQLite could not access the React Native Windows JSI runtime.";
-        }
         auto callInvoker = _context.CallInvoker();
         if (!callInvoker) {
           return "Nitro SQLite could not access the React Native Windows JS call invoker.";
         }
 
         static std::once_flag registered;
-        std::call_once(registered, [] {
-          UINT32 packageNameLength = 0;
-          if (GetCurrentPackageFullName(&packageNameLength, nullptr) == APPMODEL_ERROR_NO_PACKAGE) {
-            throw std::runtime_error("Nitro SQLite on Windows requires a packaged app. Unpackaged apps are not supported.");
-          }
-          const auto applicationData = Windows::Storage::ApplicationData::Current();
-          if (!applicationData) {
-            throw std::runtime_error("Nitro SQLite on Windows requires packaged app storage. ApplicationData.Current is unavailable.");
-          }
-          const auto appData = applicationData.LocalFolder().Path();
-          HybridNitroSQLite::docPath = pathToUtf8(std::filesystem::path{appData.c_str()});
-          HybridObjectRegistry::registerHybridObjectConstructor("NitroSQLite", [] { return std::make_shared<HybridNitroSQLite>(); });
-        });
+        std::call_once(registered, [] { registerHybridClasses(); });
 
-        margelo::nitro::install(*runtime, std::make_shared<CallInvokerDispatcher>(std::move(callInvoker)));
+        margelo::nitro::install(runtime, std::make_shared<margelo::nitro::detail::CallInvokerDispatcher>(std::move(callInvoker)));
         return std::nullopt;
       } catch (const winrt::hresult_error& error) {
         return "Nitro SQLite Windows initialization failed: " + winrt::to_string(error.message());
@@ -74,7 +64,6 @@ namespace {
       }
     }
 
-  private:
     React::ReactContext _context;
   };
 

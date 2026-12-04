@@ -7,10 +7,10 @@ SQLite stores a database in a local file and can create journal files beside it.
 
 Use a packaged WinAppSDK x64 app with the React Native Windows 0.85 C++ template and its matching React Native version. Follow the [React Native Windows setup guide](https://microsoft.github.io/react-native-windows/docs/getting-started) for Visual Studio and Windows SDK requirements.
 
-Install Nitro SQLite and pin Nitro Modules to exactly **0.37.2**. The Windows build rejects every other Nitro Modules version, including newer versions. The broader peer dependency range applies to the other platforms:
+Install the Nitro SQLite alpha and pin Nitro Modules to exactly **1.0.0-alpha.nightly.138.g43e09c161101**. The Windows build rejects every other Nitro Modules version, including newer versions:
 
 ```sh
-npm install --save-exact react-native-nitro-sqlite react-native-nitro-modules@0.37.2
+npm install --save-exact react-native-nitro-sqlite@alpha react-native-nitro-modules@1.0.0-alpha.nightly.138.g43e09c161101
 ```
 
 Add this dependency override to your app's `react-native.config.js`. Nitro SQLite's Windows project builds the Nitro runtime and registers the `NitroModules` provider.
@@ -37,6 +37,6 @@ Windows uses bundled SQLite with thread safety, RTree, and the same default [per
 
 The Windows project does not read the `nitroSQLite` block in your app's `package.json`. `threadSafe`, `performanceMode`, and `enableRTree` are fixed on. `enableBatchAtomicWrite`, Android's `nitroSqliteFlags`, and the Apple environment and Pod settings do not configure Windows. Custom SQLite flags, system SQLite, SQLite SEE, and sqlite-vec are unsupported.
 
-Use a packaged x64 app. Unpackaged apps return an initialization error that explains the packaged-app requirement. ARM64 and Nitro V1 are unsupported.
+Use a packaged x64 app. Unpackaged apps return an initialization error that explains the packaged-app requirement. ARM64 is unsupported. Windows uses Nitro 1 with build-local compatibility copies for the JSI APIs available in React Native Windows 0.85. Other platforms retain the React Native 0.88 minimum. The React Native peer dependency warnings for Windows 0.85 reflect that broader minimum.
 
 SQLite warnings and errors appear in Visual Studio's Debug Output through `OutputDebugStringW`, including in Release builds. Attach a debugger to the app process to read them. Messages can include database and table names and exception text without redaction. Avoid sensitive data in those identifiers, and review captured diagnostics before sharing them.
