@@ -184,6 +184,9 @@ jobs:
       - name: Test C++ database lifecycle and SQLite symbols
         if: steps.select.outputs.cpp_tests == 'true'
         run: bash scripts/test-cpp.sh
+      - name: Compile lazy row conversion for both hosts
+        if: steps.select.outputs.cpp_tests == 'true'
+        run: bash scripts/check-lazy-cpp.sh
       - name: Check documentation
         if: steps.select.outputs.docs == 'true'
         run: |

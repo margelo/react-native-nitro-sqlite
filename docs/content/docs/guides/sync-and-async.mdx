@@ -76,3 +76,6 @@ Native calls bypass the JavaScript queue. If you use them alongside an `open()` 
 Native direct and prepared `execute()` methods return [`NativeQueryResult`](/api/react-native-nitro-sqlite/interfaces/NativeQueryResult). Their `executeAsync()` methods resolve to the same result shape.
 
 Call raw methods through `NitroSQLite.native`. Keep SQLite thread safety enabled when work can run across multiple database connections. Use React Native's [`threadSafe` setting](/docs/configuration#thread-safety) or retain the [NitroUI adapter's native default](/docs/configuration#nitroui-build-settings).
+
+SQLite produces each result row as it advances the statement. `NitroSQLite.native.executeLazy()` and `executeLazyAsync()` read the complete result into native memory and convert rows when you access them. Use `rows.item(index)` for one row or `rows.toArray()` for all rows in result order. Both use the same cached row objects. Native prepared statements offer the same methods. You can read the returned rows after the statement or connection closes.
+

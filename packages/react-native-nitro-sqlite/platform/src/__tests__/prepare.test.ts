@@ -34,6 +34,8 @@ function mockStatement(): PreparedStatement {
     },
     execute: jest.fn(() => nativeResult([{ value: 7 }])),
     executeAsync: jest.fn(async () => nativeResult([{ value: 8 }])),
+    executeLazy: jest.fn(),
+    executeLazyAsync: jest.fn(),
     executeRaw: jest.fn(() => nativeRawResult(['value'], [[9]])),
     executeRawAsync: jest.fn(async () => nativeRawResult(['value'], [[10]])),
     finalize: jest.fn(() => {

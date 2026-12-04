@@ -1,5 +1,6 @@
 #include "SQLiteOperations.hpp"
 #include "SQLiteException.hpp"
+#include "SQLiteLazyQueryRows.hpp"
 #include "SQLiteStatementGroup.hpp"
 #include "SQLiteStatementTail.hpp"
 #include "SQLiteUtils.hpp"
@@ -234,6 +235,22 @@ namespace {
     return names;
   }
 
+  std::optional<SQLiteQueryTableMetadata> getQueryMetadata(sqlite3_stmt* statement, const std::vector<std::string>& columnNames) {
+    std::optional<SQLiteQueryTableMetadata> metadata = std::nullopt;
+    for (int i = 0; i < static_cast<int>(columnNames.size()); i++) {
+      const std::string& columnName = columnNames[i];
+      ColumnType columnDeclaredType = mapSQLiteTypeToColumnType(sqlite3_column_decltype(statement, i));
+      auto columnMeta = QueryColumnMetadata(columnName, std::move(columnDeclaredType), i);
+
+      if (!metadata) {
+        metadata = std::make_optional<SQLiteQueryTableMetadata>();
+      }
+      metadata->insert({columnName, std::move(columnMeta)});
+    }
+
+    return metadata;
+  }
+
   NativeQueryResult executeStatement(sqlite3* db, sqlite3_stmt* statement, SQLiteExecutionMode mode,
                                      const SQLiteRowBatchHandler& onRows = nullptr) {
     std::optional<SQLiteQueryResultBuilder> rows;
@@ -254,21 +271,31 @@ namespace {
     }
 
     const auto& columnNames = rows->columnNames();
-    std::optional<SQLiteQueryTableMetadata> metadata = std::nullopt;
-    for (int i = 0; i < static_cast<int>(columnNames.size()); i++) {
-      const std::string& columnName = columnNames[i];
-      ColumnType columnDeclaredType = mapSQLiteTypeToColumnType(sqlite3_column_decltype(statement, i));
-      auto columnMeta = QueryColumnMetadata(columnName, std::move(columnDeclaredType), i);
-
-      if (!metadata) {
-        metadata = std::make_optional<SQLiteQueryTableMetadata>();
-      }
-      metadata->insert({columnName, std::move(columnMeta)});
-    }
+    auto metadata = getQueryMetadata(statement, columnNames);
 
     return NativeQueryResult(sqlite3_changes(db), static_cast<double>(sqlite3_last_insert_rowid(db)), rows->takeRows(/*isFinalBatch=*/true),
                              rowBatchCount == 0 ? std::nullopt : std::optional<double>(rowBatchCount * kRowBatchSize), std::move(metadata),
                              static_cast<double>(rowBatchCount));
+  }
+
+  NativeLazyQueryResult executeStatementLazy(sqlite3* db, sqlite3_stmt* statement) {
+    std::optional<std::vector<std::string>> columnNames;
+    std::vector<SQLiteQueryResultRow> rows;
+    consumeStatement(db, statement, [&](sqlite3_stmt* currentStatement) {
+      if (!columnNames)
+        columnNames = readResultColumnNames(db, currentStatement);
+      SQLiteQueryResultRow row;
+      row.reserve(columnNames->size());
+      for (size_t index = 0; index < columnNames->size(); index++) {
+        row.push_back(readSQLiteResultColumn(currentStatement, static_cast<int>(index)));
+      }
+      rows.push_back(std::move(row));
+    });
+    if (!columnNames)
+      columnNames = readResultColumnNames(db, statement);
+    auto metadata = getQueryMetadata(statement, *columnNames);
+    return NativeLazyQueryResult(sqlite3_changes(db), static_cast<double>(sqlite3_last_insert_rowid(db)),
+                                 std::make_shared<SQLiteLazyQueryRows>(std::move(*columnNames), std::move(rows)), std::move(metadata));
   }
 
   NativeRawQueryResult executeStatementRaw(sqlite3* db, sqlite3_stmt* statement) {
@@ -320,6 +347,11 @@ NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std
                                 const SQLiteRowBatchHandler& onRows, bool requireTransaction) {
   return executeCached(connection, query, params, requireTransaction,
                        [&](sqlite3* db, sqlite3_stmt* statement) { return executeStatement(db, statement, mode, onRows); });
+}
+
+NativeLazyQueryResult sqliteExecuteLazy(const SQLiteConnectionPtr& connection, const std::string& query,
+                                        const std::optional<SQLiteQueryParams>& params, bool requireTransaction) {
+  return executeCached(connection, query, params, requireTransaction, executeStatementLazy);
 }
 
 NativeRawQueryResult sqliteExecuteRaw(const SQLiteConnectionPtr& connection, const std::string& query,
@@ -418,6 +450,10 @@ auto SQLitePreparedStatement::executeBound(const std::optional<SQLiteQueryParams
 
 NativeQueryResult SQLitePreparedStatement::execute(const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode) {
   return executeBound(params, [mode](sqlite3* database, sqlite3_stmt* statement) { return executeStatement(database, statement, mode); });
+}
+
+NativeLazyQueryResult SQLitePreparedStatement::executeLazy(const std::optional<SQLiteQueryParams>& params) {
+  return executeBound(params, executeStatementLazy);
 }
 
 NativeRawQueryResult SQLitePreparedStatement::executeRaw(const std::optional<SQLiteQueryParams>& params) {

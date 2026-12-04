@@ -18,6 +18,7 @@
 #include <NitroModules/Callback.hpp>
 #include <functional>
 #include <RNNitroSQLite/DatabaseChange.hpp>
+#include <RNNitroSQLite/NativeLazyQueryResult.hpp>
 #include <RNNitroSQLite/NativeRawQueryResult.hpp>
 #include <memory>
 #include <RNNitroSQLite/HybridPreparedStatementSpec.hpp>
@@ -54,6 +55,8 @@ namespace margelo::nitro::rnnitrosqlite {
       clazz.registerHybridMethod("executeAsync", &HybridNitroSQLiteSpec::executeAsync);
       clazz.registerHybridMethod("setRowBatchHandler", &HybridNitroSQLiteSpec::setRowBatchHandler);
       clazz.registerHybridMethod("setChangeHandler", &HybridNitroSQLiteSpec::setChangeHandler);
+      clazz.registerHybridMethod("executeLazy", &HybridNitroSQLiteSpec::executeLazy);
+      clazz.registerHybridMethod("executeLazyAsync", &HybridNitroSQLiteSpec::executeLazyAsync);
       clazz.registerHybridMethod("executeRaw", &HybridNitroSQLiteSpec::executeRaw);
       clazz.registerHybridMethod("executeRawAsync", &HybridNitroSQLiteSpec::executeRawAsync);
       clazz.registerHybridMethod("prepare", &HybridNitroSQLiteSpec::prepare);

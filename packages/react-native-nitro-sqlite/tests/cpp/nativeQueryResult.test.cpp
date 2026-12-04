@@ -122,6 +122,37 @@ void checkManyAliases(jsi::Runtime& runtime) {
   }
 }
 
+void checkInheritedMetadata(jsi::Runtime& runtime) {
+  SQLiteQueryTableMetadata metadata;
+  for (const auto* name : {"liveSetter", "__proto__", "constructor"}) {
+    metadata.try_emplace(name, name, ColumnType::INT64, 0);
+  }
+  expect(evaluate(runtime, R"((() => {
+    Object.defineProperty(Object.prototype, 'liveSetter', {
+      configurable: true,
+      set() { throw new Error('metadata reached an inherited setter'); }
+    });
+    return true;
+  })())"),
+         "install metadata setter");
+  const NativeQueryResult result(0, std::nullopt, SQLiteQueryResults(), std::nullopt, metadata, 0);
+  for (const bool lazy : {false, true}) {
+    auto converted = lazy ? JSIConverter<SQLiteQueryTableMetadata>::toJSI(runtime, metadata)
+                          : JSIConverter<NativeQueryResult>::toJSI(runtime, result).asObject(runtime).getProperty(runtime, "metadata");
+    runtime.global().setProperty(runtime, "metadata", std::move(converted));
+    expect(evaluate(runtime, R"((() => {
+      return Object.getPrototypeOf(metadata) === Object.prototype &&
+        ['liveSetter', '__proto__', 'constructor'].every(name => {
+          const property = Object.getOwnPropertyDescriptor(metadata, name);
+          return property && property.enumerable && property.writable && property.configurable &&
+            property.value.name === name && property.value.type === 2 && property.value.index === 0;
+        });
+    })())"),
+           "metadata aliases must remain own data properties");
+  }
+  expect(evaluate(runtime, "delete Object.prototype.liveSetter"), "remove metadata setter");
+}
+
 } // namespace
 
 int main() {
@@ -131,6 +162,7 @@ int main() {
     checkOneLookupPerResult(*first);
     checkWithoutMetadata(*first);
     checkManyAliases(*first);
+    checkInheritedMetadata(*first);
     checkResult(*first, 1);
     checkResult(*second, 2);
     checkResult(*first, 3);

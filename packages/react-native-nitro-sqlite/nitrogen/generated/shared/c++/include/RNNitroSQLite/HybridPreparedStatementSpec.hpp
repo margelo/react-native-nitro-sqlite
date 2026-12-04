@@ -17,6 +17,7 @@
 #include <optional>
 #include <vector>
 #include <NitroModules/Promise.hpp>
+#include <RNNitroSQLite/NativeLazyQueryResult.hpp>
 #include <RNNitroSQLite/NativeRawQueryResult.hpp>
 
 namespace margelo::nitro::rnnitrosqlite {
@@ -58,6 +59,8 @@ namespace margelo::nitro::rnnitrosqlite {
       // Methods
       virtual margelo::nitro::rnnitrosqlite::NativeQueryResult execute(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
       virtual Promise<margelo::nitro::rnnitrosqlite::NativeQueryResult> executeAsync(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
+      virtual NativeLazyQueryResult executeLazy(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
+      virtual Promise<NativeLazyQueryResult> executeLazyAsync(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
       virtual NativeRawQueryResult executeRaw(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
       virtual Promise<NativeRawQueryResult> executeRawAsync(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
       virtual void finalize() = 0;

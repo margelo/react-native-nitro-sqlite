@@ -3,6 +3,7 @@
 #include "SQLiteDatabaseConnections.hpp"
 #include "results/NativeQueryResult.hpp"
 #include "sqlite/sqlite3.h"
+#include <NitroSQLite/NativeLazyQueryResult.hpp>
 #include <NitroSQLite/NativeRawQueryResult.hpp>
 #include <functional>
 #include <memory>
@@ -29,6 +30,8 @@ public:
    * Throws after finalization or connection closure.
    */
   NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode);
+  /** Reset and execute with new bindings, retaining the rows for on-demand conversion. */
+  NativeLazyQueryResult executeLazy(const std::optional<SQLiteQueryParams>& params);
   /** Reset and execute with new bindings, returning rows as arrays of column values. */
   NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryParams>& params);
   /** Release the native statement. Repeated calls are safe. */
@@ -72,6 +75,10 @@ void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& al
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
                                 const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode,
                                 const SQLiteRowBatchHandler& onRows = nullptr, bool requireTransaction = false);
+
+/** Execute one statement, retaining all rows independently of the connection for on-demand conversion. */
+NativeLazyQueryResult sqliteExecuteLazy(const SQLiteConnectionPtr& connection, const std::string& query,
+                                        const std::optional<SQLiteQueryParams>& params, bool requireTransaction = false);
 
 /** Execute one statement, returning rows as arrays of column values.
  * @param requireTransaction Reject under the execution lock if SQLite has ended the transaction.

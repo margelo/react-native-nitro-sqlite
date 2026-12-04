@@ -265,6 +265,27 @@ void HybridNitroSQLite::setRowBatchHandler(const Callback<void(double, SQLiteQue
   _rowBatchHandler = handler;
 }
 
+NativeLazyQueryResult HybridNitroSQLite::executeLazy(const std::string& dbName, const std::string& query,
+                                                     const std::optional<SQLiteQueryParams>& params,
+                                                     const std::optional<bool>& requireTransaction) {
+  return sqliteExecuteLazy(_connections.get(dbName), query, params, requireTransaction.value_or(false));
+}
+
+Promise<NativeLazyQueryResult> HybridNitroSQLite::executeLazyAsync(const std::string& dbName, const std::string& query,
+                                                                   const std::optional<SQLiteQueryParams>& params,
+                                                                   const std::optional<bool>& requireTransaction) {
+  const auto copiedParams = copyArrayBufferParamsForBackground(params);
+  SQLiteConnectionPtr connection;
+  try {
+    connection = _connections.get(dbName);
+  } catch (...) {
+    return Promise<NativeLazyQueryResult>::rejected(std::current_exception());
+  }
+  return enqueueConnectionOperation<NativeLazyQueryResult>(connection, [connection, query, copiedParams, requireTransaction]() {
+    return sqliteExecuteLazy(connection, query, copiedParams, requireTransaction.value_or(false));
+  });
+}
+
 void HybridNitroSQLite::setChangeHandler(const std::string& dbName,
                                          const std::optional<Callback<void(const std::vector<DatabaseChange>&)>>& handler) {
   const auto connection = _connections.get(dbName);

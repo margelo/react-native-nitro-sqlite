@@ -87,6 +87,11 @@
     ".github/actions/**",
     ".github/ci-paths.json",
     "scripts/ci*",
+    "bun.lock",
+    "package.json",
+    "examples/react-native/package.json",
+    "packages/react-native-nitro-sqlite/package.json",
+    "patches/react-native-nitro-modules*",
     "packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseMigration.*",
     "packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseConnections.*",
     "packages/react-native-nitro-sqlite/cpp/SQLiteExecuteBatch.*",
@@ -138,7 +143,10 @@
     "packages/nitro-sqlite/package.json",
     "packages/nitro-sqlite/nitro.json",
     "packages/nitro-sqlite/platform/cpp/**",
-    "packages/nitro-sqlite/src/specs/**"
+    "packages/nitro-sqlite/src/specs/**",
+    "packages/nitro-sqlite-core/cpp/SQLiteLazyQueryRows.*",
+    "packages/react-native-nitro-sqlite/cpp/SQLiteLazyQueryRows.*",
+    "scripts/check-lazy-cpp.sh"
   ],
   "docs": [
     ".github/workflows/**",

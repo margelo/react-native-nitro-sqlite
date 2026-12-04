@@ -22,6 +22,7 @@ target_sources(RNNitroSQLite PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/FileLoadResult.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridNitroSQLiteSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridPreparedStatementSpec.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/NativeLazyQueryResult.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/NativeRawQueryResult.cpp"
 )
 
