@@ -1,31 +1,8 @@
 #include "HybridPreparedStatement.hpp"
+#include "SQLiteBackgroundBindings.hpp"
 #include "SQLiteConnectionOperation.hpp"
-#include <NitroModules/ArrayBuffer.hpp>
 
 namespace margelo::nitro::nitrosqlite {
-
-namespace {
-
-  std::optional<SQLiteQueryParams> copyArrayBufferParamsForBackground(const std::optional<SQLiteQueryParams>& params) {
-    if (!params) {
-      return std::nullopt;
-    }
-
-    SQLiteQueryParams copiedParams;
-    copiedParams.reserve(params->size());
-
-    for (const auto& value : *params) {
-      if (value && std::holds_alternative<ArrayBuffer>(*value)) {
-        copiedParams.push_back(ArrayBuffer::copy(std::get<ArrayBuffer>(*value)));
-      } else {
-        copiedParams.push_back(value);
-      }
-    }
-
-    return copiedParams;
-  }
-
-} // namespace
 
 HybridPreparedStatement::HybridPreparedStatement(std::shared_ptr<SQLitePreparedStatement> statement) : _statement(std::move(statement)) {}
 

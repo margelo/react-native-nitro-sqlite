@@ -7,6 +7,7 @@
 #include "../SQLiteMacros.hpp"
 #include "../SQLiteOperations.hpp"
 #include "HybridPreparedStatement.hpp"
+#include "SQLiteBackgroundBindings.hpp"
 #include "SQLiteConnectionOperation.hpp"
 #include "SQLiteRowBatchSender.hpp"
 #include <chrono>
@@ -41,29 +42,6 @@ HybridNitroSQLite::HybridNitroSQLite(std::string databaseDirectory, const std::o
   if (temporaryDirectory) {
     configureTemporaryDirectory(*temporaryDirectory);
   }
-}
-
-// Copy any JS-backed ArrayBuffers on the JS thread so they can be safely
-// accessed from the connection's background worker.
-static std::optional<SQLiteQueryParams> copyArrayBufferParamsForBackground(const std::optional<SQLiteQueryParams>& params) {
-  if (!params) {
-    return std::nullopt;
-  }
-
-  SQLiteQueryParams copiedParams;
-  copiedParams.reserve(params->size());
-
-  for (const auto& value : *params) {
-    if (value && std::holds_alternative<ArrayBuffer>(*value)) {
-      const auto& buffer = std::get<ArrayBuffer>(*value);
-      const auto copiedBuffer = ArrayBuffer::copy(buffer);
-      copiedParams.push_back(copiedBuffer);
-    } else {
-      copiedParams.push_back(value);
-    }
-  }
-
-  return copiedParams;
 }
 
 // Replace JS-backed ArrayBuffers inside each grouped batch command with native copies, in place.
