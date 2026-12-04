@@ -58,12 +58,15 @@ public:
   /** Borrow the idle statement for @p sql, or return nullptr on a miss.
    * Keep @p checkout alive until the statement is returned with put() or the cache is cleared.
    */
-  sqlite3_stmt* take(const std::string& sql, Checkout& checkout) {
+  sqlite3_stmt* take(const std::string& sql, Checkout& checkout, bool* authorizedForRead = nullptr) {
     const auto found = _index.find(sql);
     if (found == _index.end() || found->second->checkout != nullptr) {
       return nullptr;
     }
     const auto entry = found->second;
+    if (authorizedForRead != nullptr) {
+      *authorizedForRead = entry->authorizedForRead;
+    }
     checkout._entry = entry;
     entry->checkout = &checkout;
     _checkedOut.splice(_checkedOut.begin(), _entries, entry);
@@ -73,7 +76,7 @@ public:
   /** Return a reset statement with cleared bindings, reusing its entry on a cache hit.
    * The first statement returned for @p sql wins if executions overlap.
    */
-  void put(const std::string& sql, sqlite3_stmt* statement, Checkout& checkout) {
+  void put(const std::string& sql, sqlite3_stmt* statement, Checkout& checkout, bool authorizedForRead = false) {
     auto position = checkout._entry;
     if (!position) {
       if (const auto found = _index.find(sql); found != _index.end()) {
@@ -94,10 +97,11 @@ public:
       entry.checkout->_entry.reset();
       entry.checkout = nullptr;
       entry.statement = statement;
+      entry.authorizedForRead = authorizedForRead;
       _entries.splice(_entries.begin(), _checkedOut, *position);
       return;
     }
-    _entries.emplace_front(Entry{sql, statement, nullptr});
+    _entries.emplace_front(Entry{sql, statement, nullptr, authorizedForRead});
     _index.emplace(_entries.front().sql, _entries.begin());
   }
 
@@ -121,6 +125,7 @@ private:
     std::string sql;
     sqlite3_stmt* statement;
     Checkout* checkout;
+    bool authorizedForRead;
   };
 
   // Skips whitespace and SQL comments, then returns the leading run of letters.

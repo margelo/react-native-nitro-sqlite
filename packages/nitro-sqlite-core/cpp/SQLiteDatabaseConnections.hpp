@@ -19,6 +19,8 @@
 
 namespace margelo::nitro::nitrosqlite {
 
+class SQLiteOperationCancellation;
+
 /** Runs operations in FIFO order on one dedicated thread. */
 class SerialWorker final {
 public:
@@ -32,6 +34,12 @@ public:
 
   /** Queue an operation. Exceptions it throws are logged and dropped. */
   void enqueue(std::function<void()> operation);
+  /** Queue a single-use cancellable operation. @p onCancelled runs once if the job is cancelled before execution.
+   * It may run on the submitting, cancelling, or worker thread. Its exceptions are logged and dropped,
+   * like exceptions from @p operation. A callback that throws is not retried.
+   */
+  void enqueue(std::function<void()> operation, const std::shared_ptr<SQLiteOperationCancellation>& cancellation,
+               std::function<void()> onCancelled);
 
 private:
   struct State;
@@ -64,6 +72,11 @@ struct SQLiteConnection final {
   void close() noexcept;
   /** Submit an operation to this connection's native FIFO worker. */
   void enqueueAsync(std::function<void()>&& operation);
+  /** Submit an operation that can be removed before it starts. */
+  void enqueueAsync(std::function<void()>&& operation, const std::shared_ptr<SQLiteOperationCancellation>& cancellation,
+                    std::function<void()> onCancelled);
+  /** Whether the installed authorizer must reject non-read actions. Guarded by mutex. */
+  bool isCancellableRead = false;
   /** Send committed row changes to @p handler, or stop recording them with std::nullopt.
    * A replacement handler receives only changes recorded after its registration. Does not wait
    * for the connection's running operation.
@@ -95,6 +108,7 @@ struct SQLiteConnection final {
   std::atomic<uint64_t> changeHandlerGeneration = 0;
 
 private:
+  SerialWorker& worker();
   // Separate from mutex so that registering a handler never waits for a running query.
   std::mutex changeHandlerMutex;
   std::optional<SQLiteChangeHandler> changeHandler;

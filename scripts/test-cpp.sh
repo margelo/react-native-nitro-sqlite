@@ -23,6 +23,7 @@ sh scripts/test-private-sqlite-symbols.sh
 clang \
   -std=c11 \
   -DSQLITE_THREADSAFE=2 \
+  -DSQLITE_OMIT_PROGRESS_CALLBACK=1 \
   -c packages/nitro-sqlite-core/cpp/sqlite/sqlite3.c \
   -o /tmp/sqlite3.o
 
@@ -154,6 +155,17 @@ clang++ \
   -pthread \
   -o /tmp/transactionGuardTests
 /tmp/transactionGuardTests
+
+clang++ \
+  -std=c++20 \
+  -Wall -Wextra -Werror \
+  -Ipackages/nitro-sqlite-core/cpp \
+  -Ipackages/nitro-sqlite-core/cpp/sqlite \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseConnections.cpp \
+  packages/nitro-sqlite-core/cpp/SQLiteDatabaseMigration.cpp \
+  packages/react-native-nitro-sqlite/tests/cpp/readCancellation.test.cpp \
+  /tmp/sqlite3.o -ldl -lm -pthread -o /tmp/readCancellationTests
+/tmp/readCancellationTests
 
 clang \
   -std=c11 \

@@ -4,6 +4,7 @@
 #include <iostream>
 #include <optional>
 #include <string>
+#include <unordered_map>
 
 const std::string NITRO_SQLITE_EXCEPTION_PREFIX = "[NativeNitroSQLiteException]";
 
@@ -16,7 +17,8 @@ enum SQLiteExceptionType {
   UnableToAttachToDatabase,
   SqlExecutionError,
   CouldNotLoadFile,
-  NoBatchCommandsProvided
+  NoBatchCommandsProvided,
+  OperationCancelled
 };
 
 inline std::unordered_map<SQLiteExceptionType, std::string> exceptionTypeStrings = {
@@ -28,7 +30,8 @@ inline std::unordered_map<SQLiteExceptionType, std::string> exceptionTypeStrings
     {UnableToAttachToDatabase, "UnableToAttachToDatabase"},
     {SqlExecutionError, "SqlExecutionError"},
     {CouldNotLoadFile, "CouldNotLoadFile"},
-    {NoBatchCommandsProvided, "NoBatchCommandsProvided"}};
+    {NoBatchCommandsProvided, "NoBatchCommandsProvided"},
+    {OperationCancelled, "OperationCancelled"}};
 
 inline std::string typeToString(SQLiteExceptionType type) {
   return exceptionTypeStrings[type];
@@ -61,6 +64,11 @@ public:
 
   static SQLiteException SqlExecution(const std::string& errorMessage) {
     return SQLiteException(SQLiteExceptionType::SqlExecutionError, errorMessage);
+  }
+
+  /** The caller cancelled a queued or running SQLite read. */
+  static SQLiteException Cancelled() {
+    return SQLiteException(SQLiteExceptionType::OperationCancelled, "SQLite read was cancelled");
   }
 
   static SQLiteException DatabaseFileNotFound(const std::string& dbFilePath) {

@@ -2,14 +2,16 @@
 #include "SQLiteDatabaseMigration.hpp"
 #include "SQLiteException.hpp"
 #include "SQLiteLogs.hpp"
+#include "SQLiteOperationCancellation.hpp"
+#include <algorithm>
 #include <array>
 #include <condition_variable>
 #include <cstring>
+#include <deque>
 #include <exception>
 #include <filesystem>
 #include <fstream>
 #include <memory>
-#include <queue>
 #include <stdexcept>
 #include <unordered_map>
 #include <vector>
@@ -39,8 +41,21 @@ namespace {
     return state;
   }
 
-  int readOnlyAuthorizer(void*, int action, const char*, const char*, const char*, const char*) {
-    return action == SQLITE_ATTACH ? SQLITE_DENY : SQLITE_OK;
+  int authorizeStatement(void* context, int action, const char*, const char* detail, const char*, const char*) {
+    const auto& connection = *static_cast<SQLiteConnection*>(context);
+    if (!connection.isCancellableRead) {
+      return connection.readOnly && action == SQLITE_ATTACH ? SQLITE_DENY : SQLITE_OK;
+    }
+    switch (action) {
+      case SQLITE_SELECT:
+      case SQLITE_READ:
+      case SQLITE_RECURSIVE:
+        return SQLITE_OK;
+      case SQLITE_FUNCTION:
+        return detail != nullptr && sqlite3_stricmp(detail, "load_extension") == 0 ? SQLITE_DENY : SQLITE_OK;
+      default:
+        return SQLITE_DENY;
+    }
   }
 
   struct IndependentId {
@@ -164,7 +179,12 @@ struct SerialWorker::State {
   const std::string name;
   std::mutex mutex;
   std::condition_variable condition;
-  std::queue<std::function<void()>> operations;
+  struct Job {
+    std::function<void()> operation;
+    std::shared_ptr<SQLiteOperationCancellation> cancellation;
+    std::function<void()> onCancelled;
+  };
+  std::deque<Job> operations;
   bool stopping = false;
 };
 
@@ -176,25 +196,27 @@ SerialWorker::SerialWorker(std::string name) : _state(std::make_shared<State>(st
     facebook::jni::ThreadScope jniScope;
 #endif
     while (true) {
-      std::function<void()> operation;
+      State::Job job;
       {
         std::unique_lock lock(state->mutex);
         state->condition.wait(lock, [&] { return state->stopping || !state->operations.empty(); });
         if (state->operations.empty()) {
           return;
         }
-        operation = std::move(state->operations.front());
-        state->operations.pop();
+        job = std::move(state->operations.front());
+        state->operations.pop_front();
       }
       try {
-        operation();
+        if (job.cancellation && job.cancellation->isCancelled()) {
+          job.onCancelled();
+        } else {
+          job.operation();
+        }
       } catch (const std::exception& error) {
         LOGE("Async operation on database %s failed while settling its promise: %s", state->name.c_str(), error.what());
       } catch (...) {
         LOGE("Async operation on database %s failed while settling its promise", state->name.c_str());
       }
-      // Releasing the operation may drop the last reference to the connection that owns this worker.
-      operation = nullptr;
     }
   });
 }
@@ -215,9 +237,50 @@ SerialWorker::~SerialWorker() {
 void SerialWorker::enqueue(std::function<void()> operation) {
   {
     std::lock_guard lock(_state->mutex);
-    _state->operations.push(std::move(operation));
+    _state->operations.push_back({std::move(operation), nullptr, nullptr});
   }
   _state->condition.notify_one();
+}
+
+void SerialWorker::enqueue(std::function<void()> operation, const std::shared_ptr<SQLiteOperationCancellation>& cancellation,
+                           std::function<void()> onCancelled) {
+  onCancelled = [name = _state->name, settle = std::move(onCancelled)] {
+    try {
+      settle();
+    } catch (const std::exception& error) {
+      LOGE("Cancelled operation on database %s failed while settling its promise: %s", name.c_str(), error.what());
+    } catch (...) {
+      LOGE("Cancelled operation on database %s failed while settling its promise", name.c_str());
+    }
+  };
+  const auto remove = [weakState = std::weak_ptr(_state), token = cancellation.get()] {
+    const auto state = weakState.lock();
+    if (!state) {
+      return;
+    }
+    State::Job cancelled;
+    {
+      std::lock_guard lock(state->mutex);
+      const auto job = std::find_if(state->operations.begin(), state->operations.end(),
+                                    [token](const auto& candidate) { return candidate.cancellation.get() == token; });
+      if (job == state->operations.end()) {
+        return;
+      }
+      cancelled = std::move(*job);
+      state->operations.erase(job);
+    }
+    cancelled.onCancelled();
+  };
+
+  {
+    std::lock_guard lock(_state->mutex);
+    if (cancellation->submit(remove)) {
+      _state->operations.push_back({std::move(operation), cancellation, std::move(onCancelled)});
+      _state->condition.notify_one();
+      return;
+    }
+  }
+  onCancelled();
 }
 
 namespace {
@@ -250,6 +313,8 @@ namespace {
 
 SQLiteConnection::SQLiteConnection(std::string connectionName, fs::path path, bool isReadOnly, sqlite3* handle)
     : name(std::move(connectionName)), physicalPath(canonicalDatabasePath(path)), readOnly(isReadOnly), database(handle) {
+  // Replacing an authorizer expires every statement, so install it only once.
+  sqlite3_set_authorizer(database, authorizeStatement, this);
   // Installed once, before any other thread can use the handle. They only record while a handler is set.
   sqlite3_update_hook(database, recordChange, this);
   sqlite3_rollback_hook(database, discardChanges, this);
@@ -269,11 +334,20 @@ void SQLiteConnection::requireActiveTransaction() const {
 }
 
 void SQLiteConnection::enqueueAsync(std::function<void()>&& operation) {
+  worker().enqueue(std::move(operation));
+}
+
+void SQLiteConnection::enqueueAsync(std::function<void()>&& operation, const std::shared_ptr<SQLiteOperationCancellation>& cancellation,
+                                    std::function<void()> onCancelled) {
+  worker().enqueue(std::move(operation), cancellation, std::move(onCancelled));
+}
+
+SerialWorker& SQLiteConnection::worker() {
   std::lock_guard lock(asyncWorkerMutex);
   if (!asyncWorker) {
     asyncWorker = std::make_unique<SerialWorker>(name);
   }
-  asyncWorker->enqueue(std::move(operation));
+  return *asyncWorker;
 }
 
 void SQLiteConnection::setChangeHandler(std::optional<SQLiteChangeHandler> handler) {
@@ -387,9 +461,6 @@ void DatabaseConnections::openKey(const std::string& key, const fs::path& path, 
     throw SQLiteException(SQLiteExceptionType::DatabaseCannotBeOpened, message);
   }
   applyEncryptionKey(database.get(), encryptionKey);
-  if (readOnly) {
-    sqlite3_set_authorizer(database.get(), readOnlyAuthorizer, nullptr);
-  }
   auto connection = std::make_shared<SQLiteConnection>(connectionLabel(key), physicalPath, readOnly, database.get());
   database.release();
   auto& liveConnections = processConnections().connections;
