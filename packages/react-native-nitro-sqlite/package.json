@@ -120,7 +120,7 @@
     "react-native": "0.88.1",
     "react-native-builder-bob": "^0.44.1",
     "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
-    "typeorm": "1.1.2",
+    "typeorm": "1.1.3",
     "expo": "~58.0.26"
   },
   "peerDependencies": {
