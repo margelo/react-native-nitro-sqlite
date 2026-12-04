@@ -1,6 +1,6 @@
 {
   "name": "nitro-sqlite-typeorm",
-  "version": "11.0.0-alpha.1",
+  "version": "11.0.0-alpha.2",
   "description": "TypeORM adapter for nitro-sqlite.",
   "source": "./src/index.ts",
   "main": "./src/index.ts",
@@ -44,7 +44,7 @@
     "typeorm": "^1.1.2"
   },
   "devDependencies": {
-    "nitro-sqlite": "11.0.0-alpha.1",
+    "nitro-sqlite": "11.0.0-alpha.2",
     "typeorm": "1.1.2",
     "typescript": "^6.0.3"
   }

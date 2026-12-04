@@ -1,5 +1,21 @@
 # Changelog
 
+## [11.0.0-alpha.2](https://github.com/margelo/nitro-sqlite/compare/v11.0.0-alpha.1...v11.0.0-alpha.2) (2026-12-04)
+
+
+### 🐛 Bug Fixes
+
+* **docs:** show focus in the version selector ([#646](https://github.com/margelo/nitro-sqlite/issues/646)) ([998b536](https://github.com/margelo/nitro-sqlite/commit/998b536d970cb0117d22cd270db90f79ccf7678e))
+* **release:** publish prereleases to latest for packages without a stable release ([#648](https://github.com/margelo/nitro-sqlite/issues/648)) ([6dbaed7](https://github.com/margelo/nitro-sqlite/commit/6dbaed71b8fec6d2c7eee3da88b0762f805dc758))
+
+
+### 📚 Documentation
+
+* add a README to the react-native-nitro-sqlite package ([#638](https://github.com/margelo/nitro-sqlite/issues/638)) ([75aab5a](https://github.com/margelo/nitro-sqlite/commit/75aab5a72fbb993a96bbfec954e49ad791a1cfb1))
+* add a themed version selector ([#645](https://github.com/margelo/nitro-sqlite/issues/645)) ([d00a5e3](https://github.com/margelo/nitro-sqlite/commit/d00a5e38fa680157d9e65fae7623ee0632d5496b))
+* link repository Markdown to published guides ([#644](https://github.com/margelo/nitro-sqlite/issues/644)) ([bdfa508](https://github.com/margelo/nitro-sqlite/commit/bdfa50838471d80464d7de20c4b1ac62fb4fc488))
+* serve stable guides by default and archive each minor release ([#643](https://github.com/margelo/nitro-sqlite/issues/643)) ([8899083](https://github.com/margelo/nitro-sqlite/commit/8899083cf1de820a37deff6c86ca5975721499f0))
+
 ## [11.0.0-alpha.1](https://github.com/margelo/nitro-sqlite/compare/v11.0.0-alpha.0...v11.0.0-alpha.1) (2026-12-02)
 
 
