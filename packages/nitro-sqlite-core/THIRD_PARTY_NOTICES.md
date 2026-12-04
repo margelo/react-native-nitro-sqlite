@@ -2,9 +2,12 @@
 
 The SQLite mock in `src/mock.ts` is adapted from the [Onyx SQLite mock](https://github.com/Expensify/react-native-onyx/blob/main/tests/unit/mocks/sqliteMock.ts), originally authored by Hubert Sosinski. Onyx provides that code under the following MIT license.
 
+The Windows package provider uses declarations from the [React Native Windows C++ library template](https://github.com/microsoft/react-native-windows/tree/react-native-windows_v0.85.0/vnext/templates/cpp-lib). Microsoft provides the template under the same MIT license.
+
 MIT License
 
 Copyright (c) 2020 Expensify Inc.
+Copyright (c) Microsoft Corporation and contributors. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

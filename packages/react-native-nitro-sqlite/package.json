@@ -53,6 +53,8 @@
     "nitrogen",
     "android",
     "ios",
+    "windows/RNNitroSQLite/*.*",
+    "react-native.config.js",
     "cpp",
     "RNNitroSQLite.podspec",
     "app.plugin.js",
@@ -198,7 +200,6 @@
       [
         "typescript",
         {
-          "tsc": "../../node_modules/.bin/tsc",
           "project": "tsconfig.build.json"
         }
       ]

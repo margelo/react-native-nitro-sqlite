@@ -47,6 +47,8 @@ For iOS, follow the [React Native SwiftPM setup](https://sqlite.margelo.com/docs
 
 For macOS and visionOS, use Nitro SQLite 10.x with Nitro Modules 0.37.2. See the [macOS setup](https://sqlite.margelo.com/docs/10.5.x/configuration/macos) for the macOS example and build options.
 
+Packaged x64 Windows apps use React Native Windows 0.85 with React Native 0.85.3. Follow the [Windows setup](https://sqlite.margelo.com/docs/11.0-alpha/configuration/windows) for the Nitro pin and build limits.
+
 Rebuild the native app after installing. Expo projects need a development build; Expo Go cannot load this native module. See the [React Native guide](https://sqlite.margelo.com/docs/11.0-alpha/react-native) for details. NitroUI uses its own [setup guide](https://sqlite.margelo.com/docs/11.0-alpha/nitro-ui) and Nitro version.
 
 The React Native SQLite build enables [R\*Tree indexes](https://sqlite.margelo.com/docs/11.0-alpha/concepts/queries-and-indexes#query-spatial-ranges) by default on Apple platforms and Android. Set `nitroSQLite.enableRTree` to `false` in your app's `package.json` to omit it from the native build.

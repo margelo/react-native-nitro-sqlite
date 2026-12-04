@@ -9,7 +9,11 @@ module.exports = {
   },
   overrides: [
     {
-      files: ['babel.config.shared.js', 'macos/**/*.{js,mjs}'],
+      files: [
+        'babel.config.shared.js',
+        'macos/**/*.{js,mjs}',
+        'windows/**/*.{js,mjs}',
+      ],
       parserOptions: {
         project: null,
       },

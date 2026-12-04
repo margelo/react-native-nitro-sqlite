@@ -19,6 +19,8 @@ The `react-native-nitro-sqlite` build reads `nitroSQLite` in your app's `package
 }
 ```
 
+Windows uses these defaults but does not read this configuration block. See the [Windows build limits](/docs/configuration/windows) before changing settings for a Windows app.
+
 All values are booleans. Rebuild the native app on every platform after changing them. On iOS with the 11.0.0 alpha, delete `~/Library/Caches/org.swift.swiftpm/manifests` before rebuilding so Swift Package Manager reads the new settings. On macOS and visionOS with Nitro SQLite 10.x, install Pods again before rebuilding.
 
 ## Thread safety
@@ -37,7 +39,7 @@ WAL databases default to `synchronous = NORMAL`, which can lose recent commits a
 
 When supplying custom flags, omit `SQLITE_ENABLE_RTREE` to disable it. Defining it as `0` still enables the module.
 
-For platform settings and alternative React Native build flags, see [iOS](/docs/configuration/ios), [Android](/docs/configuration/android), or [macOS](/docs/configuration/macos).
+For platform settings and alternative React Native build flags, see [iOS](/docs/configuration/ios), [Android](/docs/configuration/android), [macOS](/docs/configuration/macos), or [Windows](/docs/configuration/windows).
 
 ## NitroUI build settings
 
