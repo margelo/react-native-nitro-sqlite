@@ -3,7 +3,6 @@
 
 import os
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
@@ -22,20 +21,6 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="nitro-cursor-jsi-") as temporary:
         build = pathlib.Path(temporary)
-        headers = build / "headers"
-        headers.mkdir()
-        public_headers = build / "NitroModules"
-        public_headers.mkdir()
-        podspec = (nitro / "NitroModules.podspec").read_text()
-        public_list = podspec.split("s.public_header_files = [", 1)[1].split("]", 1)[0]
-        for pattern in re.findall(r'"([^"\n]+)"', public_list):
-            for header in nitro.glob(pattern):
-                (public_headers / header.name).symlink_to(header.resolve())
-        for tree in (nitro / "cpp/core", nitro / "apple/core"):
-            for header in tree.rglob("*.hpp"):
-                target = headers / header.name
-                if not target.exists():
-                    target.symlink_to(header)
 
         sqlite = build / "sqlite.o"
         subprocess.run([
@@ -44,28 +29,36 @@ def main():
         ], check=True)
 
         sources = [cpp / name for name in (
-            "NitroSQLiteDatabaseConnections.cpp",
-            "NitroSQLiteDatabaseMigration.cpp",
-            "NitroSQLiteReadCursor.cpp",
-            "NitroSQLiteOperations.cpp",
+            "SQLiteDatabaseConnections.cpp",
+            "SQLiteDatabaseMigration.cpp",
+            "SQLiteReadCursor.cpp",
+            "SQLiteOperations.cpp",
+            "SQLiteQueryResults.cpp",
+            "SQLiteJSON.cpp",
+            "NativeQueryResult.cpp",
             "hybridObjects/HybridNitroSQLiteCursor.cpp",
         )]
         sources.extend((
             generated / "HybridNitroSQLiteCursorSpec.cpp",
+            generated / "NitroSQLiteCursorPage.cpp",
+            root / "packages/react-native-nitro-sqlite/nitrogen/generated/apple/c++/HybridNitroSQLiteCursorSpecClass.cpp",
             react / "jsi/jsi/jsi.cpp",
             react / "jsc/JSCRuntime.cpp",
-            nitro / "apple/core/platform/NitroLogger.cpp",
-            nitro / "apple/core/platform/ThreadUtils.cpp",
-            nitro / "apple/core/threading/UIThreadDispatcher.cpp",
+            nitro / "apple/core/src/NitroLogger.cpp",
+            nitro / "apple/core/src/ThreadUtils.cpp",
+            nitro / "apple/core/src/UIThreadDispatcher.cpp",
         ))
         sources.extend(
             source for source in (nitro / "cpp/core").rglob("*.cpp")
             if source.name not in {
                 "InstallNitro.cpp", "HybridNitroModulesProxy.cpp",
-                "BoxedHybridObject.cpp", "HybridObjectRegistry.cpp",
+                "BoxedHybridObject.cpp", "HybridClassRegistry.cpp",
             }
         )
-        includes = (build, headers, cpp, cpp / "sqlite", generated, react / "jsi", react, react / "jsc")
+        includes = (
+            nitro / "cpp/core/include", nitro / "apple/core/include",
+            cpp, cpp / "sqlite", generated / "include", react / "jsi", react, react / "jsc",
+        )
         executable = build / "cursor-memory-test"
         subprocess.run([
             "clang++", "-std=c++20", "-DNDEBUG", "-fblocks",

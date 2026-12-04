@@ -33,6 +33,9 @@ private:
 };
 class TestDispatcher : public Dispatcher {
 public:
+  bool isOnDispatcher() override {
+    return std::this_thread::get_id() == owner;
+  }
   void runSync(std::function<void()>&& action) override {
     action();
   }
@@ -53,6 +56,7 @@ public:
   }
 
 private:
+  const std::thread::id owner = std::this_thread::get_id();
   std::mutex mutex;
   std::condition_variable condition;
   std::queue<std::function<void()>> actions;
@@ -90,10 +94,14 @@ int main() {
            "invalid arguments must throw before scheduling cursor work");
     const auto initial = runtime.sizes.back();
     const auto calls = runtime.sizes.size();
-    eval(runtime, "globalThis.done=false; cursor.readPage().then(p=>{globalThis.row=p.rows[0].id; "
+    eval(runtime, "globalThis.done=false; cursor.readPage().then(p=>{globalThis.row=p.rows[0].id; globalThis.columns=p.columns; "
                   "globalThis.done=true},e=>{globalThis.failure=e;globalThis.done=true})");
     settle(runtime, *dispatcher);
     expect(runtime.global().getProperty(runtime, "row").getNumber() == 1, "page value survives chaining");
+    expect(eval(runtime, "columns.length === 2 && columns[0].name === 'id' && columns[0].index === 0 && "
+                         "columns[0].type === 5 && columns[1].name === 'data' && columns[1].index === 1")
+               .getBool(),
+           "cursor metadata keeps column names, types, and positions");
     expect(runtime.sizes.size() > calls && runtime.sizes.back() == native->getExternalMemorySize(),
            "page settlement must refresh current pressure");
     expect(runtime.sizes.back() > initial, "page increases reader allocations");

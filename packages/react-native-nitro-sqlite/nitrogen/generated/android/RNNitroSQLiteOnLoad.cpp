@@ -9,6 +9,7 @@
 #include <NitroModules/HybridClassRegistry.hpp>
 #include <RNNitroSQLite/private/JHybridPlatformContextSpec.hpp>
 #include <RNNitroSQLite/HybridNitroSQLiteSpec.hpp>
+#include <RNNitroSQLite/HybridNitroSQLiteCursorSpec.hpp>
 #include <RNNitroSQLite/HybridPreparedStatementSpec.hpp>
 
 namespace margelo::nitro::rnnitrosqlite {
@@ -16,6 +17,7 @@ namespace margelo::nitro::rnnitrosqlite {
     margelo::nitro::rnnitrosqlite::JHybridPlatformContextSpec::CxxPart::registerNatives();
 
     HybridClassRegistry::registerHybridClass("rnnitrosqlite.NitroSQLite", HybridNitroSQLiteSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("rnnitrosqlite.NitroSQLiteCursor", HybridNitroSQLiteCursorSpec::Class::get());
     HybridClassRegistry::registerHybridClass("rnnitrosqlite.PlatformContext", JHybridPlatformContextSpec::Class::get());
     HybridClassRegistry::registerHybridClass("rnnitrosqlite.PreparedStatement", HybridPreparedStatementSpec::Class::get());
   }

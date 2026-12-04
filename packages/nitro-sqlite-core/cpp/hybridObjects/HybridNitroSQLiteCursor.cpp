@@ -6,9 +6,9 @@
 namespace margelo::nitro::nitrosqlite {
 
 HybridNitroSQLiteCursor::HybridNitroSQLiteCursor(std::shared_ptr<SQLiteReadCursor> cursor)
-    : HybridObject(TAG), _cursor(std::move(cursor)), _reader(_cursor->connection()) {}
+    : _cursor(std::move(cursor)), _reader(_cursor->connection()) {}
 
-std::shared_ptr<Promise<NitroSQLiteCursorPage>> HybridNitroSQLiteCursor::readPage() {
+Promise<NitroSQLiteCursorPage> HybridNitroSQLiteCursor::readPage() {
   std::lock_guard lock(_submissionMutex);
   const auto reader = _reader.lock();
   if (_closePromise || !reader) {
@@ -18,57 +18,69 @@ std::shared_ptr<Promise<NitroSQLiteCursorPage>> HybridNitroSQLiteCursor::readPag
     throw SQLiteException::SqlExecution("A cursor page is already pending");
   }
 
-  auto promise = enqueueConnectionOperation<NitroSQLiteCursorPage>(reader, [cursor = _cursor, reader] {
-    // Keep the worker available for close until this request has settled.
-    (void)reader;
-    try {
-      return sqliteReadCursorPage(*cursor);
-    } catch (...) {
-      cursor->close();
-      throw;
-    }
-  });
+  // Keep the weak pending marker alive only through native settlement, without retaining its page afterward.
+  auto promise = std::make_shared<Promise<NitroSQLiteCursorPage>>(Promise<NitroSQLiteCursorPage>::pending());
+  try {
+    reader->enqueueAsync([cursor = _cursor, reader, promise] {
+      (void)reader;
+      std::optional<NitroSQLiteCursorPage> page;
+      try {
+        page.emplace(sqliteReadCursorPage(*cursor));
+      } catch (...) {
+        cursor->close();
+        promise->reject(std::current_exception());
+        return;
+      }
+      // Dispatch can throw after resolve has settled the native promise.
+      promise->resolve(std::move(*page));
+    });
+  } catch (...) {
+    promise->reject(std::current_exception());
+  }
   _pendingRead = promise;
-  return promise;
+  return *promise;
 }
 
-std::shared_ptr<Promise<void>> HybridNitroSQLiteCursor::close() {
+Promise<void> HybridNitroSQLiteCursor::close() {
   std::lock_guard lock(_submissionMutex);
-  if (!_closePromise || _closePromise->isRejected()) {
+  if (!_closePromise || _closePromise->getErrorOrNull() != nullptr) {
     if (const auto reader = _reader.lock()) {
       _closePromise = enqueueConnectionOperation<void>(reader, [cursor = _cursor] { cursor->close(); });
     } else {
       _closePromise = Promise<void>::resolved();
     }
   }
-  return _closePromise;
+  return *_closePromise;
 }
 
 size_t HybridNitroSQLiteCursor::getExternalMemorySize() noexcept {
   return sizeof(*this) + _cursor->getExternalMemorySize();
 }
 
-void HybridNitroSQLiteCursor::loadHybridMethods() {
-  HybridNitroSQLiteCursorSpec::loadHybridMethods();
-  registerHybrids(this, [](Prototype& prototype) {
-    prototype.registerRawHybridMethod("readPage", 0, &HybridNitroSQLiteCursor::readPageRaw);
-    prototype.registerRawHybridMethod("close", 0, &HybridNitroSQLiteCursor::closeRaw);
+const std::shared_ptr<const HybridClass>& HybridNitroSQLiteCursor::Class::get() {
+  static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+    clazz.registerRawHybridMethod("readPage", 0, &HybridNitroSQLiteCursor::readPageRaw);
+    clazz.registerRawHybridMethod("close", 0, &HybridNitroSQLiteCursor::closeRaw);
   });
+  return hybridClass;
+}
+
+const std::shared_ptr<const HybridClass>& HybridNitroSQLiteCursor::getHybridClass() {
+  return Class::get();
 }
 
 jsi::Value HybridNitroSQLiteCursor::readPageRaw(jsi::Runtime& runtime, const jsi::Value& thisArg, const jsi::Value*, size_t count) {
   if (count != 0) {
     throw jsi::JSError(runtime, "`NitroSQLiteCursor.readPage` expected 0 arguments, but received " + std::to_string(count) + "!");
   }
-  return refreshMemoryOnSettlement(runtime, thisArg,
-                                   JSIConverter<std::shared_ptr<Promise<NitroSQLiteCursorPage>>>::toJSI(runtime, readPage()));
+  return refreshMemoryOnSettlement(runtime, thisArg, JSIConverter<Promise<NitroSQLiteCursorPage>>::toJSI(runtime, readPage()));
 }
 
 jsi::Value HybridNitroSQLiteCursor::closeRaw(jsi::Runtime& runtime, const jsi::Value& thisArg, const jsi::Value*, size_t count) {
   if (count != 0) {
     throw jsi::JSError(runtime, "`NitroSQLiteCursor.close` expected 0 arguments, but received " + std::to_string(count) + "!");
   }
-  return refreshMemoryOnSettlement(runtime, thisArg, JSIConverter<std::shared_ptr<Promise<void>>>::toJSI(runtime, close()));
+  return refreshMemoryOnSettlement(runtime, thisArg, JSIConverter<Promise<void>>::toJSI(runtime, close()));
 }
 
 jsi::Value HybridNitroSQLiteCursor::refreshMemoryOnSettlement(jsi::Runtime& runtime, const jsi::Value& thisArg, jsi::Value promise) {
@@ -78,7 +90,7 @@ jsi::Value HybridNitroSQLiteCursor::refreshMemoryOnSettlement(jsi::Runtime& runt
     auto& cached = _settlementWrappers[&runtime];
     const auto value = cached == nullptr ? jsi::Value::undefined() : cached->lock(runtime);
     if (!jsi::Value::strictEquals(runtime, value, thisArg)) {
-      auto cache = JSICache::getOrCreateCache(runtime);
+      auto& cache = JSICache::getOrCreateCache(runtime);
       cached = cache.makeShared(jsi::WeakObject(runtime, thisArg.asObject(runtime)));
     }
     wrapper = cached;

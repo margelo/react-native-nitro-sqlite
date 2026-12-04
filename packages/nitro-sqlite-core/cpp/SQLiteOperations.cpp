@@ -1,6 +1,6 @@
 #include "SQLiteOperations.hpp"
-#include "SQLiteReadCursor.hpp"
 #include "SQLiteException.hpp"
+#include "SQLiteReadCursor.hpp"
 #include "SQLiteStatementGroup.hpp"
 #include "SQLiteStatementTail.hpp"
 #include "SQLiteUtils.hpp"
@@ -298,7 +298,7 @@ std::shared_ptr<SQLiteReadCursor> sqliteOpenCursor(const SQLiteConnectionPtr& so
 }
 
 NitroSQLiteCursorPage sqliteReadCursorPage(SQLiteReadCursor& cursor) {
-  NitroSQLiteCursorPage page;
+  NitroSQLiteCursorPage page(SQLiteQueryResults{}, {}, false);
   std::optional<SQLiteQueryResultBuilder> rows;
   page.done = cursor.readPage([&](sqlite3_stmt* statement, int status) {
     if (!rows) {

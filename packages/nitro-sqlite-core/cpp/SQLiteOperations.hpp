@@ -1,10 +1,10 @@
 #pragma once
 
 #include "SQLiteDatabaseConnections.hpp"
-#include <NitroSQLite/NitroSQLiteCursorPage.hpp>
 #include "results/NativeQueryResult.hpp"
 #include "sqlite/sqlite3.h"
 #include <NitroSQLite/NativeRawQueryResult.hpp>
+#include <NitroSQLite/NitroSQLiteCursorPage.hpp>
 #include <functional>
 #include <memory>
 #include <mutex>

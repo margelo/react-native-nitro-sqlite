@@ -2,8 +2,8 @@
 
 #include "../SQLiteDatabaseConnections.hpp"
 #include "../SQLiteTypes.hpp"
-#include <NitroSQLite/HybridNitroSQLiteSpec.hpp>
 #include <NitroSQLite/HybridNitroSQLiteCursorSpec.hpp>
+#include <NitroSQLite/HybridNitroSQLiteSpec.hpp>
 #include <NitroSQLite/HybridPreparedStatementSpec.hpp>
 
 namespace margelo::nitro::nitrosqlite {
@@ -107,9 +107,9 @@ public:
   std::shared_ptr<HybridPreparedStatementSpec> prepare(const std::string& dbName, const std::string& query) override;
 
   /** Open a paged read on a private connection to the source's main database file. */
-  Promise<std::shared_ptr<HybridNitroSQLiteCursorSpec>>
-  openCursor(const std::string& dbName, const std::string& query, double pageSize, const std::optional<SQLiteQueryParams>& params,
-             const std::optional<std::string>& encryptionKey) override;
+  Promise<std::shared_ptr<HybridNitroSQLiteCursorSpec>> openCursor(const std::string& dbName, const std::string& query, double pageSize,
+                                                                   const std::optional<SQLiteQueryParams>& params,
+                                                                   const std::optional<std::string>& encryptionKey) override;
 
   /** Run a nonempty batch in one exclusive transaction on the calling thread.
    * A failed command rolls back the batch.

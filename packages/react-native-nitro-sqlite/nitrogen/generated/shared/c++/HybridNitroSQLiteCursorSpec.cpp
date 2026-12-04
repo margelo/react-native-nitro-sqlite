@@ -5,18 +5,10 @@
 /// Copyright © Marc Rousavy @ Margelo
 ///
 
-#include "HybridNitroSQLiteCursorSpec.hpp"
+#include <RNNitroSQLite/HybridNitroSQLiteCursorSpec.hpp>
 
 namespace margelo::nitro::rnnitrosqlite {
 
-  void HybridNitroSQLiteCursorSpec::loadHybridMethods() {
-    // load base methods/properties
-    HybridObject::loadHybridMethods();
-    // load custom methods/properties
-    registerHybrids(this, [](Prototype& prototype) {
-      prototype.registerHybridMethod("readPage", &HybridNitroSQLiteCursorSpec::readPage);
-      prototype.registerHybridMethod("close", &HybridNitroSQLiteCursorSpec::close);
-    });
-  }
+  HybridNitroSQLiteCursorSpec::~HybridNitroSQLiteCursorSpec() = default;
 
 } // namespace margelo::nitro::rnnitrosqlite

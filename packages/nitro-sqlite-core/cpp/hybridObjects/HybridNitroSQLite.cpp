@@ -1,5 +1,4 @@
 #include "HybridNitroSQLite.hpp"
-#include "HybridNitroSQLiteCursor.hpp"
 #include "../SQLiteDatabaseMigration.hpp"
 #include "../SQLiteException.hpp"
 #include "../SQLiteExecuteBatch.hpp"
@@ -7,6 +6,7 @@
 #include "../SQLiteLogs.hpp"
 #include "../SQLiteMacros.hpp"
 #include "../SQLiteOperations.hpp"
+#include "HybridNitroSQLiteCursor.hpp"
 #include "HybridPreparedStatement.hpp"
 #include "SQLiteConnectionOperation.hpp"
 #include "SQLiteRowBatchSender.hpp"
@@ -313,9 +313,10 @@ std::shared_ptr<HybridPreparedStatementSpec> HybridNitroSQLite::prepare(const st
   return std::make_shared<HybridPreparedStatement>(sqlitePrepare(_connections.get(dbName), query));
 }
 
-Promise<std::shared_ptr<HybridNitroSQLiteCursorSpec>>
-HybridNitroSQLite::openCursor(const std::string& dbName, const std::string& query, double pageSize,
-                              const std::optional<SQLiteQueryParams>& params, const std::optional<std::string>& encryptionKey) {
+Promise<std::shared_ptr<HybridNitroSQLiteCursorSpec>> HybridNitroSQLite::openCursor(const std::string& dbName, const std::string& query,
+                                                                                    double pageSize,
+                                                                                    const std::optional<SQLiteQueryParams>& params,
+                                                                                    const std::optional<std::string>& encryptionKey) {
   const auto source = _connections.get(dbName);
   return enqueueConnectionOperation<std::shared_ptr<HybridNitroSQLiteCursorSpec>>(
       source, [source, query, pageSize, params = copyArrayBufferParamsForBackground(params), encryptionKey]() {

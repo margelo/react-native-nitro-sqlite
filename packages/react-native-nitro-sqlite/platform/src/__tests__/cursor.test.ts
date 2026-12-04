@@ -22,7 +22,6 @@ afterEach(() => {
 
 function mockCursor() {
   return {
-    name: 'NitroSQLiteCursor',
     toString: () => 'NitroSQLiteCursor',
     equals: () => false,
     dispose: jest.fn(),
@@ -67,7 +66,7 @@ it('waits for the pending page before allowing another read', async () => {
 
   const firstPage = cursor.readPage()
   await expect(cursor.readPage()).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
     message: 'A cursor page is already pending',
   })
   expect(native.readPage).toHaveBeenCalledTimes(1)
@@ -77,7 +76,7 @@ it('waits for the pending page before allowing another read', async () => {
 
   native.readPage.mockRejectedValueOnce('read failed')
   await expect(cursor.readPage()).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
     message: 'read failed',
   })
   await cursor.close()
@@ -88,11 +87,11 @@ it('rejects opening on a closed or replaced source', async () => {
   const db = open({ name })
   db.close()
   await expect(db.openCursor(query)).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
   })
   const replacement = open({ name })
   await expect(db.openCursor(query)).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
   })
   expect(HybridNitroSQLite.openCursor).not.toHaveBeenCalled()
   replacement.close()

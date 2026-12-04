@@ -1,8 +1,8 @@
 #pragma once
 
 #include "../SQLiteReadCursor.hpp"
-#include "HybridNitroSQLiteCursorSpec.hpp"
 #include <NitroModules/JSIConverter.hpp>
+#include <NitroSQLite/HybridNitroSQLiteCursorSpec.hpp>
 #include <mutex>
 #include <unordered_map>
 
@@ -15,14 +15,21 @@ public:
   explicit HybridNitroSQLiteCursor(std::shared_ptr<SQLiteReadCursor> cursor);
 
   /** Read one page. Reject overlapping reads and reads after close or exhaustion. */
-  std::shared_ptr<Promise<NitroSQLiteCursorPage>> readPage() override;
+  Promise<NitroSQLiteCursorPage> readPage() override;
   /** Close after any pending page. Repeated calls wait for the same cleanup. */
-  std::shared_ptr<Promise<void>> close() override;
+  Promise<void> close() override;
   /** Report the cursor and its reader's sampled native allocations to the JavaScript GC. */
   size_t getExternalMemorySize() noexcept override;
 
 protected:
-  void loadHybridMethods() override;
+  const std::shared_ptr<const HybridClass>& getHybridClass() override;
+
+private:
+  struct Class {
+    using Base = HybridNitroSQLiteCursorSpec::Class;
+    static constexpr const char* name = "NitroSQLiteCursor";
+    static const std::shared_ptr<const HybridClass>& get();
+  };
 
 private:
   jsi::Value readPageRaw(jsi::Runtime& runtime, const jsi::Value& thisArg, const jsi::Value* args, size_t count);
@@ -33,7 +40,7 @@ private:
   std::weak_ptr<SQLiteConnection> _reader;
   std::mutex _submissionMutex;
   std::weak_ptr<Promise<NitroSQLiteCursorPage>> _pendingRead;
-  std::shared_ptr<Promise<void>> _closePromise;
+  std::optional<Promise<void>> _closePromise;
   std::unordered_map<jsi::Runtime*, BorrowingReference<jsi::WeakObject>> _settlementWrappers;
 };
 
