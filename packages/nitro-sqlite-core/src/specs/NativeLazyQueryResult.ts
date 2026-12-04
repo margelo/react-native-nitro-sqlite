@@ -13,6 +13,7 @@ export interface LazyQueryRows<Row extends QueryResultRow = QueryResultRow> {
 
   /** Return the row at a zero-based index, converting and caching it on first access.
    * An invalid or out-of-range index returns `undefined`.
+   * @param index Zero-based row index.
    */
   item(index: number): Row | undefined
 

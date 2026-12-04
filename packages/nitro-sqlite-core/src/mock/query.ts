@@ -6,6 +6,7 @@ import type {
 import type {
   BatchQueryCommand,
   ColumnType,
+  LazyQueryResult,
   QueryResult,
   QueryResultRow,
   SQLiteQueryParams,
@@ -109,6 +110,28 @@ export function executeQuery<Row extends QueryResultRow = QueryResultRow>(
   params?: SQLiteQueryParams,
 ): QueryResult<Row> {
   return executePrepared<Row>(database, database.prepare(query), params)
+}
+
+/** @internal Expose the lazy row API over the Node mock's already decoded rows. */
+export function asLazyQueryResult<Row extends QueryResultRow>({
+  rowsAffected,
+  insertId,
+  metadata,
+  rows,
+}: QueryResult<Row>): LazyQueryResult<Row> {
+  return {
+    rowsAffected,
+    insertId,
+    metadata,
+    rows: {
+      length: rows.length,
+      item: (index) =>
+        Number.isInteger(index) && index >= 0 && index < rows.length
+          ? rows.item(index)
+          : undefined,
+      toArray: () => rows._array.slice(),
+    },
+  }
 }
 
 /** @internal Execute a batch atomically and count affected rows. */

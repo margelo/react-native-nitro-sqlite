@@ -1,7 +1,7 @@
 import type BetterSqlite3 from 'better-sqlite3'
 import SQLiteError from '../SQLiteError'
 import type { QueryResultRow, SQLiteQueryParams, Transaction } from '../types'
-import { executeQuery, executeRawQuery } from './query'
+import { asLazyQueryResult, executeQuery, executeRawQuery } from './query'
 
 /** @internal Run a callback while the connection's exclusive queue item owns it. */
 export async function runTransaction<Result>(
@@ -24,7 +24,7 @@ export async function runTransaction<Result>(
     assertActive()
     if (pending.size > 0) {
       throw new SQLiteError(
-        'Await all tx.executeAsync calls before a synchronous transaction operation.',
+        'Await all tx.executeAsync, tx.executeRawAsync, and tx.executeLazyAsync calls before a synchronous transaction operation.',
       )
     }
   }
@@ -56,6 +56,19 @@ export async function runTransaction<Result>(
         Promise.resolve().then(() => {
           assertActive()
           return executeQuery<Row>(database, query, params)
+        }),
+      )
+    },
+    executeLazy: (query, params) => {
+      assertSync()
+      return asLazyQueryResult(executeQuery(database, query, params))
+    },
+    executeLazyAsync: async (query, params) => {
+      assertActive()
+      return track(
+        Promise.resolve().then(() => {
+          assertActive()
+          return asLazyQueryResult(executeQuery(database, query, params))
         }),
       )
     },

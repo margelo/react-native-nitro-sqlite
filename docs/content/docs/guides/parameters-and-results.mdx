@@ -33,6 +33,34 @@ SQLite INTEGER and REAL result values both arrive as JavaScript numbers. BLOB va
 
 SQLite uses the alias in `AS` as the result column name. Each column in a native NitroSQLite result is an own enumerable property of the row object. An alias such as `__proto__` holds the column value, and the row still inherits from `Object.prototype`.
 
+## Convert rows on demand
+
+SQLite produces rows one at a time as it advances a statement. NitroSQLite can read those rows into native memory, finish the statement, and then convert each row to a JavaScript object when you need it. This is useful when a query returns many rows and a screen reads only a small subset.
+
+```ts
+const { rows } = await db.executeLazyAsync<{ id: number; name: string }>(
+  'SELECT id, name FROM people WHERE age >= ? ORDER BY id',
+  [18],
+)
+
+console.log(rows.length)
+const firstPerson = rows.item(0)
+```
+
+`rows.length` counts the rows without converting them. `rows.item(index)` converts and caches a row on first access. It returns `undefined` for an invalid index. Use `rows.toArray()` to convert all remaining rows and get a new array in query order. Each element is the same object you get from `rows.item(index)`. The result also carries `rowsAffected`, `insertId`, and column `metadata`.
+
+Lazy `rows` only exposes `length`, `item()` and `toArray()`. It has no numeric index access or `_array`, and it cannot be iterated with `for...of` or spread. `JSON.stringify(result)` includes `rows.length` but omits row values. Convert the rows explicitly when serializing them:
+
+```ts
+const result = db.executeLazy('SELECT id, name FROM people')
+const json = JSON.stringify({ ...result, rows: result.rows.toArray() })
+```
+
+SQLite steps through the entire result before `executeLazy()` returns or `executeLazyAsync()` resolves. Unconverted rows occupy native memory while you hold the rows object or either accessor. Conversion releases each native row. Converting every row also releases the outer positional storage. Each cached row occupies JavaScript memory and keeps any BLOB buffers it references. If you drop a partially read result, garbage collection determines when its remaining native storage is released. You can read the rows after closing the connection or finalizing a prepared statement. Use SQL filters or pagination when you need to bound the number of rows SQLite reads and stores.
+
+Both lazy methods accept the same positional values as the eager methods. They are available on managed connections, transaction handles, prepared statements, and the name-based `NitroSQLite` helpers. For the exact managed result type, see [`LazyQueryResult`](/api/react-native-nitro-sqlite/type-aliases/LazyQueryResult).
+
+
 ## Rows as arrays
 
 A row object holds one value per column name, so when two result columns share a name, the later value replaces the earlier one. This happens in joins such as `SELECT users.id, pets.id ...`. `db.executeRaw()` and `db.executeRawAsync()` take the same arguments as `execute()` and `executeAsync()` but return each row as an array of values in column order, so every column is kept.

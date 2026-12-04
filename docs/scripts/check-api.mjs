@@ -77,6 +77,9 @@ const requiredExports = {
     'Connection',
     'ConnectionOptions',
     'QueryResult',
+    'LazyQueryResult',
+    'LazyQueryRows',
+    'NativeLazyQueryResult',
     'Transaction',
     'BatchQueryCommand',
     'SQLiteError',
@@ -162,6 +165,8 @@ const requiredMembers = {
       'executeAsync',
       'executeRaw',
       'executeRawAsync',
+      'executeLazy',
+      'executeLazyAsync',
       'executeBatch',
       'executeBatchAsync',
     ],
@@ -175,6 +180,8 @@ const requiredMembers = {
       'executeAsync',
       'executeRaw',
       'executeRawAsync',
+      'executeLazy',
+      'executeLazyAsync',
       'executeBatch',
       'executeBatchAsync',
       'loadFile',
@@ -188,7 +195,19 @@ const requiredMembers = {
       'executeAsync',
       'executeRaw',
       'executeRawAsync',
+      'executeLazy',
+      'executeLazyAsync',
     ],
+    PreparedStatement: ['executeLazy', 'executeLazyAsync', 'finalize'],
+    NativePreparedStatement: ['executeLazy', 'executeLazyAsync', 'finalize'],
+    NitroSQLitePreparedStatement: [
+      'executeLazy',
+      'executeLazyAsync',
+      'finalize',
+    ],
+    LazyQueryRows: ['length', 'item', 'toArray'],
+    LazyQueryResult: ['rows'],
+    NativeLazyQueryResult: ['rows'],
     SQLiteError: ['type', 'fromError'],
     NativeSQLite: [
       'open',
@@ -201,6 +220,8 @@ const requiredMembers = {
       'executeAsync',
       'executeRaw',
       'executeRawAsync',
+      'executeLazy',
+      'executeLazyAsync',
       'executeBatch',
       'executeBatchAsync',
       'loadFile',
@@ -237,7 +258,17 @@ for (const [packageName, symbols] of Object.entries(requiredMembers)) {
     const symbol = packageReflection.children.find(
       (child) => child.name === name,
     )
-    const actual = symbol?.type?.declaration?.children ?? symbol?.children ?? []
+    const target =
+      symbol?.target === undefined
+        ? symbol
+        : packageReflection.children.find((child) => child.id === symbol.target)
+    const actual =
+      target?.type?.declaration?.children ??
+      target?.children ??
+      target?.type?.types?.flatMap(
+        (type) => type.declaration?.children ?? [],
+      ) ??
+      []
 
     for (const member of members) {
       assert.ok(

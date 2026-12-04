@@ -60,6 +60,31 @@ describe('Node SQLite mock', () => {
     }
   })
 
+  it('exposes lazy results through queries, transactions, and prepared statements', async () => {
+    const database = open({ name: 'lazy' })
+    const query = 'SELECT ? AS value UNION ALL SELECT 2'
+    const first = database.executeLazy<{ value: number }>(query, [1])
+    const second = await database.executeLazyAsync(query, [8])
+    const third = await database.transaction(async (tx) =>
+      tx.executeLazyAsync(query, [9]),
+    )
+    const statement = database.prepare(query)
+    const fourth = await statement.executeLazyAsync([10])
+    statement.finalize()
+    database.close()
+
+    expect(first.rows.length).toBe(2)
+    expect(first.rows.item(0)?.value).toBe(1)
+    expect(first.rows.item(0.5)).toBeUndefined()
+    expect(first.rows.item(2)).toBeUndefined()
+    expect(first.rows.toArray()).toEqual([{ value: 1 }, { value: 2 }])
+    expect(first.rows.toArray()[1]).toBe(first.rows.item(1))
+    expect(first.rows.toArray()).not.toBe(first.rows.toArray())
+    expect(second.rows.item(0)).toEqual({ value: 8 })
+    expect(third.rows.item(0)).toEqual({ value: 9 })
+    expect(fourth.rows.item(0)).toEqual({ value: 10 })
+  })
+
   it('returns raw rows that keep repeated column names', async () => {
     const database = open({ name: 'raw' })
     database.execute('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)')
@@ -415,8 +440,10 @@ describe('Node SQLite mock', () => {
     const database = open({ name: 'pending.sqlite' })
     database.execute('CREATE TABLE notes (title TEXT)')
     await database.transaction(async (tx) => {
-      const insert = tx.executeAsync('INSERT INTO notes VALUES (?)', ['Draft'])
-      expect(() => tx.commit()).toThrow('Await all')
+      const insert = tx.executeLazyAsync('INSERT INTO notes VALUES (?)', [
+        'Draft',
+      ])
+      expect(() => tx.commit()).toThrow('tx.executeLazyAsync')
       expect(() => tx.rollback()).toThrow('Await all')
       expect(() => tx.execute('SELECT 1')).toThrow('Await all')
       await insert

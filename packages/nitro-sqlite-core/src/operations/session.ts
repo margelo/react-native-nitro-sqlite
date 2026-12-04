@@ -8,6 +8,7 @@ import type {
   SQLiteQueryParams,
   QueryResultRow,
   QueryResult,
+  LazyQueryResult,
 } from '../types'
 import { callNativeAsync } from '../nativePromise'
 import {
@@ -16,6 +17,7 @@ import {
   executeRawAsyncManaged,
   executeRawManaged,
 } from './execute'
+import { executeLazyAsyncManaged, executeLazyManaged } from './executeLazy'
 import { executeBatch, executeBatchAsync } from './executeBatch'
 import { prepare } from './prepare'
 import { createChangeListeners } from './changeListeners'
@@ -169,6 +171,20 @@ export function open(options: ConnectionOptions): Connection {
     ): Promise<QueryResult<Row>> =>
       runAsyncOperation(() =>
         executeAsyncManaged<Row>(connectionId, query, params, queueKey),
+      ),
+    executeLazy: <Row extends QueryResultRow>(
+      query: string,
+      params?: SQLiteQueryParams,
+    ): LazyQueryResult<Row> =>
+      runOperation(() =>
+        executeLazyManaged<Row>(connectionId, query, params, queueKey),
+      ),
+    executeLazyAsync: <Row extends QueryResultRow>(
+      query: string,
+      params?: SQLiteQueryParams,
+    ): Promise<LazyQueryResult<Row>> =>
+      runAsyncOperation(() =>
+        executeLazyAsyncManaged<Row>(connectionId, query, params, queueKey),
       ),
     executeRaw: (query: string, params?: SQLiteQueryParams) =>
       runOperation(() =>

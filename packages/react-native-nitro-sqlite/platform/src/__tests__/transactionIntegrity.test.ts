@@ -6,7 +6,7 @@ import { closeDatabaseQueue, openDatabaseQueue } from '../DatabaseQueue'
 import { executeManaged, executeAsyncManaged } from '../operations/execute'
 import { transaction } from '../operations/transaction'
 import { open, resetAllDatabases } from '../mock'
-import { executeQuery, executeRawQuery } from '../mock/query'
+import { asLazyQueryResult, executeQuery, executeRawQuery } from '../mock/query'
 import type { Transaction } from '../types'
 import type { NitroSQLiteConnection } from '../index'
 
@@ -20,6 +20,8 @@ const methods = [
   'executeRaw',
   'executeAsync',
   'executeRawAsync',
+  'executeLazy',
+  'executeLazyAsync',
 ] as const
 
 for (const owner of ['native', 'mock']) {
@@ -85,6 +87,24 @@ for (const owner of ['native', 'mock']) {
               execute(() => executeRawQuery(database, query, params), required),
             ),
           )
+        jest
+          .mocked(HybridNitroSQLite.executeLazy)
+          .mockImplementation((_name, query, params, required) =>
+            execute(
+              () => asLazyQueryResult(executeQuery(database, query, params)),
+              required,
+            ),
+          )
+        jest
+          .mocked(HybridNitroSQLite.executeLazyAsync)
+          .mockImplementation((_name, query, params, required) =>
+            enqueue(() =>
+              execute(
+                () => asLazyQueryResult(executeQuery(database, query, params)),
+                required,
+              ),
+            ),
+          )
         connection = {
           execute: (query, params) => executeManaged(name, query, params),
           executeAsync: (query, params) =>
@@ -132,7 +152,7 @@ for (const owner of ['native', 'mock']) {
       },
     )
 
-    it.each(['executeAsync', 'executeRawAsync'] as const)(
+    it.each(['executeAsync', 'executeRawAsync', 'executeLazyAsync'] as const)(
       'checks queued %s calls when they execute and releases the queue for retries',
       async (method) => {
         let saved: Transaction | undefined
