@@ -1,7 +1,7 @@
 import { NitroSQLite, open } from '@example-sqlite/core'
 import { expect } from '../../common'
 import { it } from '../../../TestApi'
-import { TEST_DB_NAME } from '../../../db'
+import { TEST_DB_NAME, testDb } from '../../../db'
 
 export default function registerExecuteLazyUnitTests() {
   it('keeps metadata and row access valid for an empty native result', () => {
@@ -149,6 +149,42 @@ export default function registerExecuteLazyUnitTests() {
     expect((row?.empty as ArrayBuffer).byteLength).toBe(0)
     expect(lazy.rows.item(0)?.payload).toBe(row?.payload)
   })
+
+  for (const method of ['executeLazy', 'executeLazyAsync'] as const) {
+    it(`rejects ${method} writes after SQLite rolls back the transaction`, async () => {
+      let guardError: unknown
+      let transactionError: unknown
+      try {
+        await testDb.transaction(async (tx) => {
+          tx.execute(
+            "INSERT INTO User (id, name, age, networth) VALUES (1, 'Ada', 37, 1)",
+          )
+          try {
+            tx.execute(
+              "INSERT OR ROLLBACK INTO User (id, name, age, networth) VALUES (1, 'Ada', 37, 1)",
+            )
+          } catch {
+            // SQLite has rolled back, while the callback still owns the JS transaction.
+          }
+          try {
+            await tx[method](
+              "INSERT INTO User (id, name, age, networth) VALUES (2, 'Grace', 40, 2)",
+            )
+          } catch (error) {
+            guardError = error
+          }
+        })
+      } catch (error) {
+        transactionError = error
+      }
+      expect(
+        guardError instanceof Error &&
+          guardError.message.includes('ended the transaction'),
+      ).toBe(true)
+      expect(transactionError instanceof Error).toBe(true)
+      expect(testDb.execute('SELECT * FROM User').rows.length).toBe(0)
+    })
+  }
 
   it('keeps native prepared results after reuse and finalization', async () => {
     const statement = NitroSQLite.native.prepare(TEST_DB_NAME, 'SELECT ? AS x')

@@ -75,12 +75,13 @@ export function executeLazyNative<Row extends QueryResultRow>(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
 ): LazyQueryResult<Row> {
   try {
-    return HybridNitroSQLite.executeLazy(
-      dbName,
-      query,
-      params,
+    return (
+      requireTransaction
+        ? HybridNitroSQLite.executeLazy(dbName, query, params, true)
+        : HybridNitroSQLite.executeLazy(dbName, query, params)
     ) as LazyQueryResult<Row>
   } catch (error) {
     throw SQLiteError.fromError(error)
@@ -91,8 +92,11 @@ export function executeLazyAsyncNative<Row extends QueryResultRow>(
   dbName: string,
   query: string,
   params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
 ): Promise<LazyQueryResult<Row>> {
   return callNativeAsync(() =>
-    HybridNitroSQLite.executeLazyAsync(dbName, query, params),
+    requireTransaction
+      ? HybridNitroSQLite.executeLazyAsync(dbName, query, params, true)
+      : HybridNitroSQLite.executeLazyAsync(dbName, query, params),
   ) as Promise<LazyQueryResult<Row>>
 }

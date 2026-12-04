@@ -22,9 +22,7 @@ export function nativeRawResult(
   } as NativeRawQueryResult
 }
 
-export function nativeLazyResult(
-  value: SQLiteValue,
-): NativeLazyQueryResult {
+export function nativeLazyResult(value: SQLiteValue): NativeLazyQueryResult {
   const row = { value }
   return {
     rowsAffected: 0,

@@ -66,9 +66,10 @@ export async function runTransaction<Result>(
     executeLazyAsync: async (query, params) => {
       assertActive()
       return track(
-        Promise.resolve().then(() =>
-          asLazyQueryResult(executeQuery(database, query, params)),
-        ),
+        Promise.resolve().then(() => {
+          assertActive()
+          return asLazyQueryResult(executeQuery(database, query, params))
+        }),
       )
     },
     executeRaw: (query, params) => {

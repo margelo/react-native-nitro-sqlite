@@ -6,7 +6,6 @@ import type {
 import type {
   BatchQueryCommand,
   ColumnType,
-
   LazyQueryResult,
   QueryResult,
   QueryResultRow,

@@ -174,13 +174,15 @@ export const transaction = <Result = void>(
           query: string,
           params?: SQLiteQueryParams,
         ): LazyQueryResult<Row> =>
-          runOnTransaction(() => executeLazyNative<Row>(dbName, query, params)),
+          runOnTransaction(() =>
+            executeLazyNative<Row>(dbName, query, params, true),
+          ),
         executeLazyAsync: <Row extends QueryResultRow>(
           query: string,
           params?: SQLiteQueryParams,
         ): Promise<LazyQueryResult<Row>> =>
           runAsyncOnTransaction(() =>
-            executeLazyAsyncNative<Row>(dbName, query, params),
+            executeLazyAsyncNative<Row>(dbName, query, params, true),
           ),
         executeRaw: executeRawOnTransaction,
         executeRawAsync: executeRawAsyncOnTransaction,

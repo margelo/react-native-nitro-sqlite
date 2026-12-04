@@ -165,7 +165,7 @@ it('runs lazy executions through the statement queue without converting rows', a
   expect(lazy.rows.item).not.toHaveBeenCalled()
   jest.mocked(native.executeLazyAsync).mockRejectedValueOnce('invalid SQL')
   await expect(statement.executeLazyAsync()).rejects.toMatchObject({
-    name: 'NitroSQLiteError',
+    name: 'SQLiteError',
     message: 'invalid SQL',
   })
   statement.finalize()
