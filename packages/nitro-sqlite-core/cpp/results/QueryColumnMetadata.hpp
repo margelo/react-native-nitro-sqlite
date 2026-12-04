@@ -4,6 +4,7 @@
 #include <NitroModules/NitroDefines.hpp>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <utility>
 
 namespace margelo::nitro::nitrosqlite {
@@ -37,6 +38,31 @@ struct JSIConverter<nitrosqlite::QueryColumnMetadata> final {
   }
 
   static nitrosqlite::QueryColumnMetadata fromJSI(jsi::Runtime&, const jsi::Value&) {
+    throw std::logic_error("SQLite column metadata cannot be passed from JavaScript");
+  }
+
+  static bool canConvert(jsi::Runtime&, const jsi::Value&) {
+    return false;
+  }
+};
+
+/** Converts column aliases to own data properties without invoking inherited setters. */
+template <>
+struct JSIConverter<std::unordered_map<std::string, nitrosqlite::QueryColumnMetadata>> final {
+  using Metadata = std::unordered_map<std::string, nitrosqlite::QueryColumnMetadata>;
+
+  static jsi::Value toJSI(jsi::Runtime& runtime, const Metadata& metadata) {
+    const auto prototype = jsi::Object(runtime).getPrototype(runtime);
+    auto result = jsi::Object::create(runtime, jsi::Value::null());
+    for (const auto& [name, column] : metadata) {
+      result.setProperty(runtime, jsi::PropNameID::forUtf8(runtime, name),
+                         JSIConverter<nitrosqlite::QueryColumnMetadata>::toJSI(runtime, column));
+    }
+    result.setPrototype(runtime, prototype);
+    return result;
+  }
+
+  static Metadata fromJSI(jsi::Runtime&, const jsi::Value&) {
     throw std::logic_error("SQLite column metadata cannot be passed from JavaScript");
   }
 

@@ -64,7 +64,9 @@ namespace {
     if (!metadata) {
       return jsi::Value::undefined();
     }
-    jsi::Object obj(runtime);
+    const auto prototype = jsi::Object(runtime).getPrototype(runtime);
+    // Column aliases must become own data properties, including inherited setter names.
+    auto obj = jsi::Object::create(runtime, jsi::Value::null());
     for (const auto& [columnName, column] : *metadata) {
       jsi::Object columnObj(runtime);
       columnObj.setProperty(runtime, keys.name, JSIConverter<std::string>::toJSI(runtime, column.name));
@@ -72,6 +74,7 @@ namespace {
       columnObj.setProperty(runtime, keys.index, JSIConverter<double>::toJSI(runtime, column.index));
       obj.setProperty(runtime, getColumnName(runtime, keys, columnName), std::move(columnObj));
     }
+    obj.setPrototype(runtime, prototype);
     return obj;
   }
 
