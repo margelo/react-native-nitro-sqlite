@@ -14,6 +14,7 @@
     "attach-databases",
     "load-sql-file",
     "performance",
+    "reader-connections",
     "migrate-to-nitro-v1",
     "migrate-from-quick-sqlite",
     "ai-agents",

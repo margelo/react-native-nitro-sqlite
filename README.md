@@ -84,4 +84,4 @@ Join the [Margelo Community Discord](https://discord.gg/6CSHz2qAvA). Contributio
 
 MIT.
 
-The example includes a [reader connection comparison](examples/react-native/benchmark-reader-connections.md) for shared and independent SQLite connections.
+The example includes a [reader connection comparison](https://sqlite.margelo.com/docs/11.0-alpha/guides/reader-connections) for shared and independent SQLite connections.

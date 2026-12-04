@@ -1,4 +1,7 @@
-# Compare reader connections
+---
+title: Compare reader connections
+description: Measure mixed SQLite workloads with shared and independent connections.
+---
 
 SQLite write-ahead logging (WAL) lets a reader keep its snapshot while another connection commits a write. SQLite still allows one writer at a time. An active reader can prevent a checkpoint from resetting the WAL. See the [SQLite WAL documentation](https://www.sqlite.org/wal.html).
 
