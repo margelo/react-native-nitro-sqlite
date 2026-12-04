@@ -46,9 +46,7 @@ import type { DatabaseQueueKey } from '../DatabaseQueue'
  * wrong key, or existing plaintext database.
  * @see [Encryption guide](https://sqlite.margelo.com/docs/guides/encryption)
  */
-export function open(
-  options: ConnectionOptions,
-): Connection {
+export function open(options: ConnectionOptions): Connection {
   const {
     name,
     location: databaseLocation,
