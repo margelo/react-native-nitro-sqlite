@@ -90,3 +90,5 @@ clang++ \
   -o "$build_dir/nativeQueryResultTests"
 echo 'Running nativeQueryResultTests'
 "$build_dir/nativeQueryResultTests"
+
+bash scripts/test-cancellation-cache.sh

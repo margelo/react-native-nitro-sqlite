@@ -164,7 +164,7 @@ namespace {
   // reset to the cache when the scope ends. Requires the connection's mutex.
   class CachedStatement final {
   public:
-    CachedStatement(SQLiteConnection& connection, const std::string& query, const SQLiteReadCancellationScope& read)
+    CachedStatement(SQLiteConnection& connection, const std::string& query)
         : _connection(connection), _query(query), _cacheable(SQLiteStatementCache::isCacheable(query)) {
       if (_cacheable) {
         _statement = connection.statementCache.take(query, _checkout, &_authorizedForRead);
@@ -172,12 +172,6 @@ namespace {
       if (_statement == nullptr) {
         _statement = prepareStatement(connection.database, query, std::nullopt).release();
         _authorizedForRead = connection.isCancellableRead;
-      }
-      try {
-        read.authorizeStatement(_statement, _authorizedForRead);
-      } catch (...) {
-        sqlite3_finalize(_statement);
-        throw;
       }
     }
 
@@ -193,6 +187,10 @@ namespace {
 
     CachedStatement(const CachedStatement&) = delete;
     CachedStatement& operator=(const CachedStatement&) = delete;
+
+    void authorize(const SQLiteReadCancellationScope& read) {
+      read.authorizeStatement(_statement, _authorizedForRead);
+    }
 
     sqlite3_stmt* get() const {
       return _statement;
@@ -315,7 +313,8 @@ namespace {
       connection->requireActiveTransaction();
     }
     SQLiteReadCancellationScope read(*connection, cancellation);
-    CachedStatement statement(*connection, query, read);
+    CachedStatement statement(*connection, query);
+    statement.authorize(read);
     if (params) {
       bindStatement(statement.get(), *params);
     }
