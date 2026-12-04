@@ -11,6 +11,7 @@
 #include <RNNitroSQLite/HybridNitroSQLiteSpec.hpp>
 #include <RNNitroSQLite/HybridPlatformContextSpec.hpp>
 #include <RNNitroSQLite/HybridPreparedStatementSpec.hpp>
+#include <RNNitroSQLite/HybridReadCancellationSpec.hpp>
 
 namespace margelo::nitro::rnnitrosqlite {
   void registerHybridClasses() {
@@ -20,5 +21,6 @@ namespace margelo::nitro::rnnitrosqlite {
     HybridClassRegistry::registerHybridClass("rnnitrosqlite.NitroSQLite", HybridNitroSQLiteSpec::Class::get());
     HybridClassRegistry::registerHybridClass("rnnitrosqlite.PlatformContext", HybridPlatformContextSpec::Class::get());
     HybridClassRegistry::registerHybridClass("rnnitrosqlite.PreparedStatement", HybridPreparedStatementSpec::Class::get());
+    HybridClassRegistry::registerHybridClass("rnnitrosqlite.ReadCancellation", HybridReadCancellationSpec::Class::get());
   }
 } // namespace margelo::nitro::rnnitrosqlite

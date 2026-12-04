@@ -10,7 +10,7 @@ import type {
   NativeQueryResultBinding,
   NativeQueryRows,
   NativeRawQueryResult,
-} from './NativeQueryResultBinding'
+} from './NativeQueryResult'
 import type { PreparedStatement } from './PreparedStatement.nitro'
 import type { ReadCancellation } from './ReadCancellation.nitro'
 

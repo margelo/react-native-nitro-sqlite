@@ -4,7 +4,7 @@ import type { ReadCancellation } from './ReadCancellation.nitro'
 import type {
   NativeQueryResultBinding,
   NativeRawQueryResult,
-} from './NativeQueryResultBinding'
+} from './NativeQueryResult'
 
 export * from '#nitro/PreparedStatement'
 

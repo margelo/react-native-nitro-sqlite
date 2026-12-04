@@ -86,7 +86,8 @@ public:
   Promise<NativeQueryResult> executeAsync(const std::string& dbName, const std::string& query,
                                           const std::optional<SQLiteQueryParams>& params,
                                           const std::optional<Callback<void(SQLiteQueryResults)>>& onRows,
-                                          const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction, const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) override;
+                                          const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction,
+                                          const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) override;
 
   /** Set the handler that receives row batches for executeAsync calls made with a row batch ID. */
   void setRowBatchHandler(const Callback<void(double, SQLiteQueryResults)>& handler) override;
@@ -104,7 +105,8 @@ public:
    * Execute one SQL statement on a background thread, returning rows as arrays of column values. */
   Promise<NativeRawQueryResult> executeRawAsync(const std::string& dbName, const std::string& query,
                                                 const std::optional<SQLiteQueryParams>& params,
-                                                const std::optional<bool>& requireTransaction, const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) override;
+                                                const std::optional<bool>& requireTransaction,
+                                                const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) override;
 
   /** Prepare one SQL statement for repeated execution on an open connection. */
   std::shared_ptr<HybridPreparedStatementSpec> prepare(const std::string& dbName, const std::string& query) override;

@@ -55,9 +55,9 @@ NativeQueryResult HybridPreparedStatement::execute(const std::optional<SQLiteQue
   return _statement->execute(params, SQLiteExecutionMode::Synchronous);
 }
 
-Promise<NativeQueryResult> HybridPreparedStatement::executeAsync(
-    const std::optional<SQLiteQueryParams>& params,
-    const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
+Promise<NativeQueryResult>
+HybridPreparedStatement::executeAsync(const std::optional<SQLiteQueryParams>& params,
+                                      const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
   const auto token = getReadCancellation(cancellation);
   const auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto statement = retainStatement(_statement, token);
@@ -65,16 +65,18 @@ Promise<NativeQueryResult> HybridPreparedStatement::executeAsync(
   // The connection's worker keeps executions in call order, so JavaScript can submit several without
   // waiting for each result.
   return enqueueConnectionOperation<NativeQueryResult>(
-      statement->connection(), [statement, copiedParams, token]() { return statement->execute(copiedParams, SQLiteExecutionMode::Asynchronous, token.get()); }, token);
+      statement->connection(),
+      [statement, copiedParams, token]() { return statement->execute(copiedParams, SQLiteExecutionMode::Asynchronous, token.get()); },
+      token);
 }
 
 NativeRawQueryResult HybridPreparedStatement::executeRaw(const std::optional<SQLiteQueryParams>& params) {
   return _statement->executeRaw(params);
 }
 
-Promise<NativeRawQueryResult> HybridPreparedStatement::executeRawAsync(
-    const std::optional<SQLiteQueryParams>& params,
-    const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
+Promise<NativeRawQueryResult>
+HybridPreparedStatement::executeRawAsync(const std::optional<SQLiteQueryParams>& params,
+                                         const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
   const auto token = getReadCancellation(cancellation);
   const auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto statement = retainStatement(_statement, token);

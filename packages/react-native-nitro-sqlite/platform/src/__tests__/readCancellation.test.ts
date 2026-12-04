@@ -20,8 +20,6 @@ jest
 
 function mockCancellation(): ReadCancellation {
   return {
-    name: 'ReadCancellation',
-    toString: () => 'ReadCancellation',
     equals: () => false,
     dispose: jest.fn(),
     cancel: jest.fn(),
@@ -140,6 +138,7 @@ it('passes the abort to the exact native token and detaches once the read reject
   expect(HybridNitroSQLite.executeRawAsync).toHaveBeenCalledWith(
     dbName,
     query,
+    undefined,
     undefined,
     token,
   )

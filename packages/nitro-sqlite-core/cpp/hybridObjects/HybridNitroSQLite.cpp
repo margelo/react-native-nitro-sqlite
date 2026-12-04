@@ -214,7 +214,8 @@ Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& db
                                                            const std::optional<SQLiteQueryParams>& params,
                                                            const std::optional<Callback<void(SQLiteQueryResults)>>& onRows,
                                                            const std::optional<double>& rowBatchId,
-                                                           const std::optional<bool>& requireTransaction, const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
+                                                           const std::optional<bool>& requireTransaction,
+                                                           const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
   auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto token = getReadCancellation(cancellation);
   SQLiteConnectionPtr connection;
@@ -241,8 +242,8 @@ Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& db
   const auto cancellationSender = token ? std::make_shared<std::shared_ptr<RowBatchSender>>() : nullptr;
   return enqueueConnectionOperation<NativeQueryResult>(
       connection,
-      [connection, query, copiedParams = std::move(copiedParams), batchDelivery = std::move(batchDelivery),
-       requireTransaction, token, cancellationSender]() mutable -> NativeQueryResult {
+      [connection, query, copiedParams = std::move(copiedParams), batchDelivery = std::move(batchDelivery), requireTransaction, token,
+       cancellationSender]() mutable -> NativeQueryResult {
         std::shared_ptr<RowBatchSender> sender;
         SQLiteRowBatchHandler rowBatches;
         if (const auto* direct = std::get_if<DirectRowBatchHandler>(&batchDelivery)) {
@@ -251,7 +252,8 @@ Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& db
           rowBatches = [paced, &sender, &cancellationSender](SQLiteQueryResults rows) {
             if (!sender) {
               sender = std::make_shared<RowBatchSender>(std::move(paced->handler), paced->id, paced->submittedAt);
-              if (cancellationSender) *cancellationSender = sender;
+              if (cancellationSender)
+                *cancellationSender = sender;
             }
             sender->send(std::move(rows));
           };
@@ -266,7 +268,12 @@ Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& db
           }
           throw;
         }
-      }, token, [cancellationSender] { if (cancellationSender && *cancellationSender) (*cancellationSender)->cancel(); });
+      },
+      token,
+      [cancellationSender] {
+        if (cancellationSender && *cancellationSender)
+          (*cancellationSender)->cancel();
+      });
 };
 
 void HybridNitroSQLite::setRowBatchHandler(const Callback<void(double, SQLiteQueryResults)>& handler) {
@@ -299,9 +306,10 @@ NativeRawQueryResult HybridNitroSQLite::executeRaw(const std::string& dbName, co
   return sqliteExecuteRaw(_connections.get(dbName), query, params, requireTransaction.value_or(false));
 }
 
-Promise<NativeRawQueryResult> HybridNitroSQLite::executeRawAsync(const std::string& dbName, const std::string& query,
-                                                                 const std::optional<SQLiteQueryParams>& params,
-                                                                 const std::optional<bool>& requireTransaction, const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
+Promise<NativeRawQueryResult>
+HybridNitroSQLite::executeRawAsync(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params,
+                                   const std::optional<bool>& requireTransaction,
+                                   const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) {
   auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto token = getReadCancellation(cancellation);
   SQLiteConnectionPtr connection;
@@ -312,9 +320,11 @@ Promise<NativeRawQueryResult> HybridNitroSQLite::executeRawAsync(const std::stri
   }
 
   return enqueueConnectionOperation<NativeRawQueryResult>(
-      connection, [connection, query, copiedParams = std::move(copiedParams), requireTransaction, token]() -> NativeRawQueryResult {
+      connection,
+      [connection, query, copiedParams = std::move(copiedParams), requireTransaction, token]() -> NativeRawQueryResult {
         return sqliteExecuteRaw(connection, query, copiedParams, requireTransaction.value_or(false), token.get());
-      }, token);
+      },
+      token);
 }
 
 std::shared_ptr<HybridPreparedStatementSpec> HybridNitroSQLite::prepare(const std::string& dbName, const std::string& query) {

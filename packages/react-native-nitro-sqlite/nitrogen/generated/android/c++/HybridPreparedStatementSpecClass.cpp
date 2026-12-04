@@ -14,6 +14,8 @@
 #include <optional>
 #include <vector>
 #include <NitroModules/Promise.hpp>
+#include <memory>
+#include <RNNitroSQLite/HybridReadCancellationSpec.hpp>
 #include <RNNitroSQLite/NativeRawQueryResult.hpp>
 
 

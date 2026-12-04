@@ -18,14 +18,14 @@ const api = JSON.parse(
 const deprecatedExports = [
   'NitroSQLiteConnection',
   'NitroSQLiteConnectionOptions',
-  'NativeQueryResultRows',
+  'NitroSQLiteQueryResultRows',
   'NitroSQLiteQueryColumnMetadata',
-  'NativeQueryResult',
-  'NativeQueryRows',
-  'PreparedStatement',
+  'NitroSQLiteQueryResult',
+  'NitroSQLiteQueryRows',
+  'NitroSQLitePreparedStatement',
   'NitroSQLiteNative',
-  'SQLiteError',
-  'SQLiteExceptionType',
+  'NitroSQLiteError',
+  'NitroSQLiteExceptionType',
 ]
 
 const drizzleExports = [
@@ -89,8 +89,8 @@ const requiredExports = {
     'NativeQueryResultBinding',
     'NativeQueryRows',
     'NativeRawQueryResult',
-    'NativeRawQueryResult',
-    'NativeRawQueryRows',
+    'NitroSQLiteRawQueryResult',
+    'NitroSQLiteRawQueryRows',
     'QueryResultRows',
     'QueryColumnMetadata',
     'TypeOrmConnection',

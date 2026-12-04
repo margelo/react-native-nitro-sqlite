@@ -83,7 +83,7 @@ export function executeAsync<Row extends QueryResultRow = never>(
 ): Promise<QueryResult<Row>> {
   const signal = options?.signal
   if (!isDatabaseOpen(dbName)) {
-    return executeAsyncNative(dbName, query, params, signal)
+    return executeAsyncNative(dbName, query, params, undefined, signal)
   }
 
   return executeAsyncManaged(dbName, query, params, dbName, signal)
@@ -98,7 +98,7 @@ export function executeAsyncManaged<Row extends QueryResultRow = never>(
 ): Promise<QueryResult<Row>> {
   return queueStatementAsync(
     queueKey,
-    () => executeAsyncNative<Row>(dbName, query, params, signal),
+    () => executeAsyncNative<Row>(dbName, query, params, undefined, signal),
     signal,
   )
 }
@@ -108,10 +108,32 @@ export function executeAsyncNative<Row extends QueryResultRow = never>(
   query: string,
   params?: SQLiteQueryParams,
   requireTransaction?: boolean,
+  signal?: AbortSignal,
+): Promise<QueryResult<Row>> {
+  if (signal !== undefined) {
+    return runWithReadCancellation(signal, (cancellation) =>
+      executeAsyncWithRows<Row>(
+        dbName,
+        query,
+        params,
+        requireTransaction,
+        cancellation,
+      ),
+    )
+  }
+  return executeAsyncWithRows<Row>(dbName, query, params, requireTransaction)
+}
+
+function executeAsyncWithRows<Row extends QueryResultRow = never>(
+  dbName: string,
+  query: string,
+  params?: SQLiteQueryParams,
+  requireTransaction?: boolean,
+  cancellation?: ReadCancellation,
 ): Promise<QueryResult<Row>> {
   // Not `async`: every extra promise layer is a measurable part of a short query's cost.
   // Large results arrive in batches, so rows are converted while SQLite reads the rest.
-  if (!hasRowBatchHandler) {
+  if (!hasRowBatchHandler && cancellation === undefined) {
     return executeAsyncWithRowCallback<Row>(
       dbName,
       query,
@@ -124,22 +146,33 @@ export function executeAsyncNative<Row extends QueryResultRow = never>(
   pendingRowBatches.set(rowBatchId, batches)
   let nativeResult: Promise<NativeQueryResult>
   try {
-    nativeResult = requireTransaction
-      ? HybridNitroSQLite.executeAsync(
-          dbName,
-          query,
-          params,
-          undefined,
-          rowBatchId,
-          true,
-        )
-      : HybridNitroSQLite.executeAsync(
-          dbName,
-          query,
-          params,
-          undefined,
-          rowBatchId,
-        )
+    nativeResult =
+      cancellation !== undefined
+        ? HybridNitroSQLite.executeAsync(
+            dbName,
+            query,
+            params,
+            undefined,
+            rowBatchId,
+            requireTransaction,
+            cancellation,
+          )
+        : requireTransaction
+          ? HybridNitroSQLite.executeAsync(
+              dbName,
+              query,
+              params,
+              undefined,
+              rowBatchId,
+              true,
+            )
+          : HybridNitroSQLite.executeAsync(
+              dbName,
+              query,
+              params,
+              undefined,
+              rowBatchId,
+            )
   } catch (error) {
     pendingRowBatches.delete(rowBatchId)
     return Promise.reject(SQLiteError.fromError(error))
@@ -184,7 +217,6 @@ function nextRowBatchId(): number {
     })
   }
   lastRowBatchId++
-  leadingRowBatches.set(lastRowBatchId, undefined)
   return lastRowBatchId
 }
 
@@ -330,7 +362,7 @@ export function executeRawAsync(
 ): Promise<NativeRawQueryResult> {
   const signal = options?.signal
   if (!isDatabaseOpen(dbName)) {
-    return executeRawAsyncNative(dbName, query, params, signal)
+    return executeRawAsyncNative(dbName, query, params, undefined, signal)
   }
 
   return executeRawAsyncManaged(dbName, query, params, dbName, signal)
@@ -345,7 +377,7 @@ export function executeRawAsyncManaged(
 ): Promise<NativeRawQueryResult> {
   return queueStatementAsync(
     queueKey,
-    () => executeRawAsyncNative(dbName, query, params, signal),
+    () => executeRawAsyncNative(dbName, query, params, undefined, signal),
     signal,
   )
 }
@@ -355,10 +387,17 @@ export function executeRawAsyncNative(
   query: string,
   params?: SQLiteQueryParams,
   requireTransaction?: boolean,
+  signal?: AbortSignal,
 ): Promise<NativeRawQueryResult> {
   if (signal !== undefined) {
     return runWithReadCancellation(signal, (cancellation) =>
-      HybridNitroSQLite.executeRawAsync(dbName, query, params, cancellation),
+      HybridNitroSQLite.executeRawAsync(
+        dbName,
+        query,
+        params,
+        requireTransaction,
+        cancellation,
+      ),
     )
   }
   return callNativeAsync(() =>

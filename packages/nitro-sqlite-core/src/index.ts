@@ -33,8 +33,8 @@ export { open } from './operations/session'
 export {
   SQLiteError,
   SQLiteExceptionType,
-  SQLiteError,
-  SQLiteExceptionType,
+  NitroSQLiteError,
+  NitroSQLiteExceptionType,
 } from './errors'
 export type { DatabaseQueueKey } from './DatabaseQueue'
 export type { NitroSQLite as NativeSQLite } from './specs/NitroSQLite.nitro'

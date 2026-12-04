@@ -1,15 +1,13 @@
 #pragma once
 
 #include "../SQLiteOperationCancellation.hpp"
-#include "HybridReadCancellationSpec.hpp"
+#include <NitroSQLite/HybridReadCancellationSpec.hpp>
 
 namespace margelo::nitro::nitrosqlite {
 
 /** The native token created by NitroSQLite for one asynchronous read. */
 class HybridReadCancellation final : public HybridReadCancellationSpec {
 public:
-  HybridReadCancellation() : HybridObject(TAG) {}
-
   /** Request cancellation without accessing the connection's SQLite handle. */
   void cancel() override {
     state->cancel();

@@ -16,14 +16,14 @@ namespace margelo::nitro::nitrosqlite {
  */
 template <typename Result, typename Operation>
 Promise<Result> enqueueConnectionOperation(const SQLiteConnectionPtr& connection, Operation&& operation,
-                                                            const std::shared_ptr<SQLiteOperationCancellation>& cancellation = nullptr,
-                                                            std::function<void()> onRejected = {}) {
+                                           const std::shared_ptr<SQLiteOperationCancellation>& cancellation = nullptr,
+                                           std::function<void()> onRejected = {}) {
   auto promise = Promise<Result>::pending();
-  const auto reject = [promise, onRejected = std::move(onRejected)](const std::exception_ptr& error) {
+  const auto reject = [promise, onRejected = std::move(onRejected)](std::exception_ptr error) {
     if (onRejected) {
       onRejected();
     }
-    promise.reject(error);
+    promise.reject(std::move(error));
   };
   try {
     auto run = [promise, reject, cancellation, operation = std::forward<Operation>(operation)]() mutable {
@@ -54,8 +54,7 @@ Promise<Result> enqueueConnectionOperation(const SQLiteConnectionPtr& connection
       }
     };
     if (cancellation) {
-      connection->enqueueAsync(std::move(run), cancellation,
-                               [reject] { reject(std::make_exception_ptr(SQLiteException::Cancelled())); });
+      connection->enqueueAsync(std::move(run), cancellation, [reject] { reject(std::make_exception_ptr(SQLiteException::Cancelled())); });
     } else {
       connection->enqueueAsync(std::move(run));
     }
