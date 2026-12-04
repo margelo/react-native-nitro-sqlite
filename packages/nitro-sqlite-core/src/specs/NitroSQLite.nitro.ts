@@ -182,6 +182,7 @@ export declare class NitroSQLite extends HybridObject {
    * @param dbName Name or ID of an open database connection.
    * @param query SQL statement with optional positional placeholders.
    * @param params Values bound to the placeholders.
+   * @param requireTransaction Reject if SQLite has ended the managed transaction.
    * @returns The completed result with individually accessible rows.
    * @throws If the connection is closed or the statement fails.
    */
@@ -189,18 +190,21 @@ export declare class NitroSQLite extends HybridObject {
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
+    requireTransaction?: boolean,
   ): NativeLazyQueryResult
   /** Execute like `executeLazy` on the connection's background worker.
    * The promise resolves after SQLite has read the whole result and rejects on failure.
    * @param dbName Name or ID of an open database connection.
    * @param query SQL statement with optional positional placeholders.
    * @param params Values bound to the placeholders.
+   * @param requireTransaction Reject if SQLite has ended the managed transaction.
    * @returns A promise of the completed result with individually accessible rows.
    */
   executeLazyAsync(
     dbName: string,
     query: string,
     params?: SQLiteQueryParams,
+    requireTransaction?: boolean,
   ): Promise<NativeLazyQueryResult>
   /** Execute one SQL statement synchronously on the calling thread, returning rows as arrays of column values.
    * @param dbName Name of an open database.

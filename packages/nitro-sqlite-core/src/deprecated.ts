@@ -16,7 +16,7 @@ export type {
   /** @deprecated Use {@linkcode NativeRawQueryRows}. */
   NativeRawQueryRows as NitroSQLiteRawQueryRows,
   /** @deprecated Use {@linkcode QueryColumnMetadata}. */
-  QueryColumnMetadata as QueryColumnMetadata,
+  QueryColumnMetadata as NitroSQLiteQueryColumnMetadata,
 } from './specs/NativeQueryResult'
 export type {
   /** @deprecated Use {@linkcode NativePreparedStatement}. */

@@ -2,8 +2,8 @@
 
 #include "SQLiteDatabaseConnections.hpp"
 #include "results/NativeQueryResult.hpp"
-#include <NitroSQLite/NativeLazyQueryResult.hpp>
 #include "sqlite/sqlite3.h"
+#include <NitroSQLite/NativeLazyQueryResult.hpp>
 #include <NitroSQLite/NativeRawQueryResult.hpp>
 #include <functional>
 #include <memory>
@@ -78,7 +78,7 @@ NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std
 
 /** Execute one statement, retaining all rows independently of the connection for on-demand conversion. */
 NativeLazyQueryResult sqliteExecuteLazy(const SQLiteConnectionPtr& connection, const std::string& query,
-                                             const std::optional<SQLiteQueryParams>& params);
+                                        const std::optional<SQLiteQueryParams>& params, bool requireTransaction = false);
 
 /** Execute one statement, returning rows as arrays of column values.
  * @param requireTransaction Reject under the execution lock if SQLite has ended the transaction.

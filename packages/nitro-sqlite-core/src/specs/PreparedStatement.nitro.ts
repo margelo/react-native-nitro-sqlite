@@ -51,9 +51,7 @@ export declare class PreparedStatement extends HybridObject {
    * @param params Values bound to positional placeholders.
    * @returns A promise that resolves with the completed result and rejects on failure.
    */
-  executeLazyAsync(
-    params?: SQLiteQueryParams,
-  ): Promise<NativeLazyQueryResult>
+  executeLazyAsync(params?: SQLiteQueryParams): Promise<NativeLazyQueryResult>
   /** Execute on the calling thread like `execute`, returning rows as arrays of column values.
    * @param params Values bound to positional placeholders.
    * @returns Column names, rows as value arrays, affected row count, and insert ID.

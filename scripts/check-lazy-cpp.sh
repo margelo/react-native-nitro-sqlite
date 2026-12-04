@@ -1,23 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# CocoaPods and CMake flatten Nitro's public headers into NitroModules/.
-headers=$(mktemp -d)
-trap 'rm -rf "$headers"' EXIT
-python3 - "$headers" "${NITRO_CPP_DIR:-node_modules/react-native-nitro-modules/cpp}" <<'PY'
-from pathlib import Path
-import sys
-output = Path(sys.argv[1]) / 'NitroModules'
-output.mkdir()
-for header in Path(sys.argv[2]).resolve().rglob('*.hpp'):
-    (output / header.name).symlink_to(header)
-PY
+node scripts/prepare-workspace-sources.mjs
+(cd packages/nitro-sqlite && node_modules/.bin/nitrogen)
+(cd packages/react-native-nitro-sqlite && ../../node_modules/.bin/nitrogen)
 
-# Native application jobs compile Operations with the target platform's filesystem APIs.
-clang++ -std=c++20 -c -o "$headers/lazy-rows.o" \
-  -I"$headers" \
-  -Inode_modules/react-native/ReactCommon/jsi \
-  -Ipackages/react-native-nitro-sqlite/cpp \
-  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
-  -Ipackages/react-native-nitro-sqlite/nitrogen/generated/shared/c++ \
-  packages/react-native-nitro-sqlite/cpp/NitroSQLiteLazyQueryRows.cpp
+build_dir=$(mktemp -d)
+trap 'rm -rf "$build_dir"' EXIT
+nitro_core_manifest=$(node -p 'require.resolve("nitro-core/package.json", { paths: ["./packages/nitro-sqlite"] })')
+nitro_manifest=$(node -p 'require.resolve("react-native-nitro-modules/package.json", { paths: ["./packages/react-native-nitro-sqlite"] })')
+react_manifest=$(node -p 'require.resolve("react-native/package.json")')
+
+for host in standalone react-native; do
+  if [ "$host" = standalone ]; then
+    sources=packages/nitro-sqlite-core/cpp
+    generated=packages/nitro-sqlite/nitrogen/generated/shared/c++/include
+    includes=(-I"${nitro_core_manifest%/package.json}/native/cpp/include")
+  else
+    sources=packages/react-native-nitro-sqlite/cpp
+    generated=packages/react-native-nitro-sqlite/nitrogen/generated/shared/c++/include
+    nitro_cpp=${NITRO_CPP_DIR:-${nitro_manifest%/package.json}/cpp}
+    includes=(-I"$nitro_cpp/core/include" -I"${nitro_manifest%/package.json}/apple/core/include")
+  fi
+  for source in SQLiteLazyQueryRows.cpp SQLiteOperations.cpp hybridObjects/HybridNitroSQLite.cpp hybridObjects/HybridPreparedStatement.cpp; do
+    clang++ -std=c++20 -Wall -Wextra -Werror -c \
+      -I"$sources" -I"$sources/sqlite" -I"$generated" \
+      -I"${react_manifest%/package.json}/ReactCommon/jsi" "${includes[@]}" \
+      "$sources/$source" -o "$build_dir/$host-$(basename "$source").o"
+  done
+done

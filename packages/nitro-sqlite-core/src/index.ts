@@ -33,13 +33,14 @@ export { open } from './operations/session'
 export {
   SQLiteError,
   SQLiteExceptionType,
-  SQLiteError,
-  SQLiteExceptionType,
+  NitroSQLiteError,
+  NitroSQLiteExceptionType,
 } from './errors'
 export type { DatabaseQueueKey } from './DatabaseQueue'
 export type { NitroSQLite as NativeSQLite } from './specs/NitroSQLite.nitro'
 export type { PreparedStatement as NativePreparedStatement } from './specs/PreparedStatement.nitro'
 export type {
+  LazyQueryColumnMetadata,
   LazyQueryRows,
   NativeLazyQueryResult,
   SQLiteLazyQueryRows,

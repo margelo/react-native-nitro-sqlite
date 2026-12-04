@@ -22,8 +22,8 @@ namespace {
         continue;
       if (const auto* text = std::get_if<std::string>(&*value)) {
         bytes += stringAllocationSize(*text);
-      } else if (const auto* blob = std::get_if<std::shared_ptr<ArrayBuffer>>(&*value)) {
-        bytes += (*blob)->size();
+      } else if (const auto* blob = std::get_if<ArrayBuffer>(&*value)) {
+        bytes += blob->size();
       }
     }
     return bytes;
@@ -48,9 +48,9 @@ namespace {
 } // namespace
 
 SQLiteLazyQueryRows::SQLiteLazyQueryRows(std::vector<std::string> columnNames, std::vector<SQLiteQueryResultRow> rows)
-    : HybridObject("SQLiteLazyQueryRows"), _data{std::move(columnNames), std::move(rows)}, _rowCount(_data.rows.size()),
-      _remainingRows(_rowCount), _retainedBytes(sizeof(*this) + _data.columnNames.capacity() * sizeof(std::string) +
-                                                _data.rows.capacity() * sizeof(SQLiteQueryResultRow)) {
+    : _data{std::move(columnNames), std::move(rows)}, _rowCount(_data.rows.size()), _remainingRows(_rowCount),
+      _retainedBytes(sizeof(*this) + _data.columnNames.capacity() * sizeof(std::string) +
+                     _data.rows.capacity() * sizeof(SQLiteQueryResultRow)) {
   if (_rowCount == 0) {
     std::vector<SQLiteQueryResultRow>{}.swap(_data.rows);
     std::vector<std::string>{}.swap(_data.columnNames);
@@ -139,7 +139,7 @@ jsi::Value SQLiteLazyQueryRows::materialize(jsi::Runtime& runtime, const jsi::Ob
   if (slot.empty()) {
     throw jsi::JSError(runtime, "Cannot access a SQLite row while it is being converted");
   }
-  // A column setter on Object.prototype can call back into this accessor.
+  // Keep the row recoverable if conversion or cache insertion throws.
   SQLiteQueryResultRow nativeRow;
   nativeRow.swap(slot);
   jsi::Value row;

@@ -2,6 +2,7 @@
 
 #include "ColumnType.hpp"
 #include <NitroModules/NitroDefines.hpp>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -21,3 +22,27 @@ struct QueryColumnMetadata final {
 };
 
 } // namespace margelo::nitro::nitrosqlite
+
+namespace margelo::nitro {
+
+/** Converts metadata emitted by lazy results using the shared column declaration. */
+template <>
+struct JSIConverter<nitrosqlite::QueryColumnMetadata> final {
+  static jsi::Value toJSI(jsi::Runtime& runtime, const nitrosqlite::QueryColumnMetadata& column) {
+    jsi::Object result(runtime);
+    result.setProperty(runtime, "name", JSIConverter<std::string>::toJSI(runtime, column.name));
+    result.setProperty(runtime, "type", JSIConverter<nitrosqlite::ColumnType>::toJSI(runtime, column.type));
+    result.setProperty(runtime, "index", column.index);
+    return result;
+  }
+
+  static nitrosqlite::QueryColumnMetadata fromJSI(jsi::Runtime&, const jsi::Value&) {
+    throw std::logic_error("SQLite column metadata cannot be passed from JavaScript");
+  }
+
+  static bool canConvert(jsi::Runtime&, const jsi::Value&) {
+    return false;
+  }
+};
+
+} // namespace margelo::nitro

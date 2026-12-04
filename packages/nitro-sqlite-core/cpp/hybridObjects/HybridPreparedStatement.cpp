@@ -49,16 +49,14 @@ NativeLazyQueryResult HybridPreparedStatement::executeLazy(const std::optional<S
   return _statement->executeLazy(params);
 }
 
-Promise<NativeLazyQueryResult>
-HybridPreparedStatement::executeLazyAsync(const std::optional<SQLiteQueryParams>& params) {
+Promise<NativeLazyQueryResult> HybridPreparedStatement::executeLazyAsync(const std::optional<SQLiteQueryParams>& params) {
   const auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto statement = _statement;
-  return enqueueConnectionOperation<NativeLazyQueryResult>(
-      statement->connection(), [statement, copiedParams]() { return statement->executeLazy(copiedParams); });
+  return enqueueConnectionOperation<NativeLazyQueryResult>(statement->connection(),
+                                                           [statement, copiedParams]() { return statement->executeLazy(copiedParams); });
 }
 
-Promise<NativeRawQueryResult>
-HybridPreparedStatement::executeRawAsync(const std::optional<SQLiteQueryParams>& params) {
+Promise<NativeRawQueryResult> HybridPreparedStatement::executeRawAsync(const std::optional<SQLiteQueryParams>& params) {
   const auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto statement = _statement;
   return enqueueConnectionOperation<NativeRawQueryResult>(

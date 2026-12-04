@@ -3,6 +3,7 @@
 #include "SQLiteTypes.hpp"
 #include <NitroModules/AnyJSON.hpp>
 #include <NitroModules/JSIConverter.hpp>
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <jsi/jsi.h>
@@ -117,11 +118,16 @@ inline std::vector<jsi::PropNameID> makeQueryColumnNames(jsi::Runtime& runtime, 
 }
 
 inline jsi::Object convertQueryRow(jsi::Runtime& runtime, const std::vector<jsi::PropNameID>& names, const SQLiteQueryResultRow& row) {
-  jsi::Object object(runtime);
+  jsi::Object probe(runtime);
+  const bool hasInheritedName = std::any_of(names.begin(), names.end(), [&](const auto& name) { return probe.hasProperty(runtime, name); });
+  const auto prototype = hasInheritedName ? probe.getPrototype(runtime) : jsi::Value::undefined();
+  auto object = hasInheritedName ? jsi::Object::create(runtime, jsi::Value::null()) : std::move(probe);
   for (size_t columnIndex = 0; columnIndex < names.size(); columnIndex++) {
     // Repeated aliases overwrite earlier values, as the former row map did.
     object.setProperty(runtime, names[columnIndex], JSIConverter<SQLiteValue>::toJSI(runtime, row[columnIndex]));
   }
+  if (hasInheritedName)
+    object.setPrototype(runtime, prototype);
   return object;
 }
 

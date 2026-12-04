@@ -453,8 +453,9 @@ function enabled(checks: ReturnType<typeof selectChecks>): string[] {
 
 test('lazy conversion changes always select host C++ checks', () => {
   for (const file of [
-    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteLazyQueryRows.cpp',
-    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteQueryResults.hpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteLazyQueryRows.cpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteQueryResults.hpp',
+    'packages/nitro-sqlite-core/cpp/SQLiteLazyQueryRows.hpp',
     'scripts/check-lazy-cpp.sh',
   ]) {
     assert.equal(selectChecks([file], false).cpp_tests, true, file)
@@ -465,7 +466,7 @@ test('lazy native dependencies select compatibility compilation on drafts', () =
   for (const file of [
     'bun.lock',
     'package.json',
-    'example/package.json',
+    'examples/react-native/package.json',
     'packages/react-native-nitro-sqlite/package.json',
     'patches/react-native-nitro-modules+0.37.2.patch',
   ]) {

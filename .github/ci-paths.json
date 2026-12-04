@@ -89,7 +89,7 @@
     "scripts/ci*",
     "bun.lock",
     "package.json",
-    "example/package.json",
+    "examples/react-native/package.json",
     "packages/react-native-nitro-sqlite/package.json",
     "patches/react-native-nitro-modules*",
     "packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseMigration.*",
@@ -145,6 +145,7 @@
     "packages/nitro-sqlite/platform/cpp/**",
     "packages/nitro-sqlite/src/specs/**",
     "packages/nitro-sqlite-core/cpp/SQLiteLazyQueryRows.*",
+    "packages/react-native-nitro-sqlite/cpp/SQLiteLazyQueryRows.*",
     "scripts/check-lazy-cpp.sh"
   ],
   "docs": [

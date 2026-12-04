@@ -21,6 +21,7 @@
 #include <NitroModules/Callback.hpp>
 #include <functional>
 #include <RNNitroSQLite/DatabaseChange.hpp>
+#include <RNNitroSQLite/NativeLazyQueryResult.hpp>
 #include <RNNitroSQLite/NativeRawQueryResult.hpp>
 #include <memory>
 // Forward declaration of `HybridPreparedStatementSpec` to properly resolve imports.
@@ -77,6 +78,8 @@ namespace margelo::nitro::rnnitrosqlite {
       virtual Promise<margelo::nitro::rnnitrosqlite::NativeQueryResult> executeAsync(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<Callback<void(margelo::nitro::rnnitrosqlite::SQLiteQueryResults /* rows */)>>& onRows, const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction) = 0;
       virtual void setRowBatchHandler(const Callback<void(double /* rowBatchId */, margelo::nitro::rnnitrosqlite::SQLiteQueryResults /* rows */)>& handler) = 0;
       virtual void setChangeHandler(const std::string& dbName, const std::optional<Callback<void(const std::vector<DatabaseChange>& /* changes */)>>& handler) = 0;
+      virtual NativeLazyQueryResult executeLazy(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<bool>& requireTransaction) = 0;
+      virtual Promise<NativeLazyQueryResult> executeLazyAsync(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<bool>& requireTransaction) = 0;
       virtual NativeRawQueryResult executeRaw(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<bool>& requireTransaction) = 0;
       virtual Promise<NativeRawQueryResult> executeRawAsync(const std::string& dbName, const std::string& query, const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params, const std::optional<bool>& requireTransaction) = 0;
       virtual std::shared_ptr<HybridPreparedStatementSpec> prepare(const std::string& dbName, const std::string& query) = 0;

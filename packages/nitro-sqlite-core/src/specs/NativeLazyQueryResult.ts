@@ -31,6 +31,13 @@ export type SQLiteLazyQueryRows = CustomType<
   { include: 'SQLiteLazyQueryRows.hpp' }
 >
 
+/** Column metadata mapped to the shared native declaration. */
+export type LazyQueryColumnMetadata = CustomType<
+  QueryColumnMetadata,
+  'margelo::nitro::nitrosqlite::QueryColumnMetadata',
+  { include: 'results/QueryColumnMetadata.hpp' }
+>
+
 /** Native result of a completed statement with on-demand conversion.
  * The rows can outlive the statement and connection. Unconverted rows occupy
  * native memory while the rows object or one of its accessors is reachable.
@@ -45,5 +52,5 @@ export interface NativeLazyQueryResult {
   /** The backed rows of this result. */
   readonly rows: SQLiteLazyQueryRows
   /** Column metadata keyed by result column name, when available. */
-  readonly metadata?: Record<string, QueryColumnMetadata>
+  readonly metadata?: Record<string, LazyQueryColumnMetadata>
 }

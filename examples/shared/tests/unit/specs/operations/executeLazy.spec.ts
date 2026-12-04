@@ -1,7 +1,7 @@
-import { NitroSQLite } from 'react-native-nitro-sqlite'
-import { expect } from '@tests/unit/common'
-import { it } from '@tests/TestApi'
-import { TEST_DB_NAME } from '@tests/db'
+import { NitroSQLite } from '@example-sqlite/core'
+import { expect } from '../../common'
+import { it } from '../../../TestApi'
+import { TEST_DB_NAME } from '../../../db'
 
 export default function registerExecuteLazyUnitTests() {
   it('keeps metadata and row access valid for an empty native result', () => {
@@ -94,37 +94,30 @@ export default function registerExecuteLazyUnitTests() {
     }
   })
 
-  it('restores a row after conversion throws and handles nested row conversion', () => {
+  it('keeps inherited columns as own properties without invoking setters', () => {
     const key = 'nitroSQLiteLazyReentrantValue'
-    const { rows } = NitroSQLite.native.executeLazy(
-      TEST_DB_NAME,
-      `SELECT 1 AS ${key} UNION ALL SELECT 2`,
-    )
-    let shouldThrow = true
-    // eslint-disable-next-line no-extend-native -- Exercise conversion failure and nested access to the same result.
+    const query = `SELECT 1 AS ${key}, x'00ff' AS "__proto__" UNION ALL SELECT 2, x'01'`
+    let setterCalls = 0
+    // eslint-disable-next-line no-extend-native -- Match eager conversion of inherited column names.
     Object.defineProperty(Object.prototype, key, {
       configurable: true,
-      set(this: object, value: unknown) {
-        if (shouldThrow) throw new Error('row conversion failed')
-        if (value === 1) expect(rows.item(1)).toEqual({ [key]: 2 })
-        Object.defineProperty(this, key, { value, enumerable: true })
+      set() {
+        setterCalls++
+        throw new Error('inherited setter must not run')
       },
     })
     try {
-      let conversionError: unknown
-      try {
-        rows.item(0)
-      } catch (error) {
-        conversionError = error
-      }
-      expect(conversionError instanceof Error && conversionError.message).toBe(
-        'row conversion failed',
-      )
-      shouldThrow = false
+      const eager = NitroSQLite.native.execute(TEST_DB_NAME, query)
+      const { rows } = NitroSQLite.native.executeLazy(TEST_DB_NAME, query)
       const first = rows.item(0)
-      expect(rows.toArray()).toEqual([{ [key]: 1 }, { [key]: 2 }])
+      expect(rows.toArray()).toEqual(eager.results)
       expect(rows.item(0)).toBe(first)
-      expect(rows.length).toBe(2)
+      expect(Object.getPrototypeOf(first)).toBe(Object.prototype)
+      expect(Object.prototype.hasOwnProperty.call(first, '__proto__')).toBe(
+        true,
+      )
+      expect(Object.prototype.hasOwnProperty.call(first, key)).toBe(true)
+      expect(setterCalls).toBe(0)
     } finally {
       Reflect.deleteProperty(Object.prototype, key)
     }
