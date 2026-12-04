@@ -13,6 +13,7 @@ target_include_directories(RNNitroSQLite PRIVATE
 )
 target_sources(RNNitroSQLite PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/RNNitroSQLiteOnLoad.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridNitroSQLiteCursorSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridNitroSQLiteSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridPreparedStatementSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridPlatformContextSpec.cpp"
@@ -20,9 +21,11 @@ target_sources(RNNitroSQLite PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/BatchQueryResult.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/DatabaseChange.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/FileLoadResult.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridNitroSQLiteCursorSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridNitroSQLiteSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridPreparedStatementSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/NativeRawQueryResult.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/NitroSQLiteCursorPage.cpp"
 )
 
 find_package(fbjni REQUIRED CONFIG)

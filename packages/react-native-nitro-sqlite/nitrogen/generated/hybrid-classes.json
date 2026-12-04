@@ -17,6 +17,22 @@
         "language": "c++"
       }
     },
+    "NitroSQLiteCursor": {
+      "android": {
+        "implementation": {
+          "className": "HybridNitroSQLiteCursor",
+          "include": "\"hybridObjects/HybridNitroSQLiteCursor.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridNitroSQLiteCursor",
+          "include": "\"hybridObjects/HybridNitroSQLiteCursor.hpp\""
+        },
+        "language": "c++"
+      }
+    },
     "PlatformContext": {
       "android": {
         "implementation": {

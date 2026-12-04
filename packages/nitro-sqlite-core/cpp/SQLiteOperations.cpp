@@ -1,5 +1,6 @@
 #include "SQLiteOperations.hpp"
 #include "SQLiteException.hpp"
+#include "SQLiteReadCursor.hpp"
 #include "SQLiteStatementGroup.hpp"
 #include "SQLiteStatementTail.hpp"
 #include "SQLiteUtils.hpp"
@@ -285,6 +286,36 @@ namespace {
   }
 
 } // namespace
+
+std::shared_ptr<SQLiteReadCursor> sqliteOpenCursor(const SQLiteConnectionPtr& source, const std::string& query, double pageSize,
+                                                   const std::optional<SQLiteQueryParams>& params,
+                                                   const std::optional<std::string>& encryptionKey) {
+  return std::make_shared<SQLiteReadCursor>(source, query, pageSize, encryptionKey, [&](sqlite3_stmt* statement) {
+    if (params) {
+      bindStatement(statement, *params);
+    }
+  });
+}
+
+NitroSQLiteCursorPage sqliteReadCursorPage(SQLiteReadCursor& cursor) {
+  NitroSQLiteCursorPage page(SQLiteQueryResults{}, {}, false);
+  std::optional<SQLiteQueryResultBuilder> rows;
+  page.done = cursor.readPage([&](sqlite3_stmt* statement, int status) {
+    if (!rows) {
+      rows.emplace(readResultColumnNames(sqlite3_db_handle(statement), statement), SQLiteExecutionMode::Asynchronous);
+      const auto& columnNames = rows->columnNames();
+      page.columns.reserve(columnNames.size());
+      for (int i = 0; i < static_cast<int>(columnNames.size()); ++i) {
+        page.columns.emplace_back(columnNames[i], mapSQLiteTypeToColumnType(sqlite3_column_decltype(statement, i)), i);
+      }
+    }
+    if (status == SQLITE_ROW) {
+      rows->appendRow(statement);
+    }
+  });
+  page.rows = rows->takeRows(true);
+  return page;
+}
 
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
                                 const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode,

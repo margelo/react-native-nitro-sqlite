@@ -8,6 +8,8 @@ import type {
   SQLiteQueryParams,
   QueryResultRow,
   QueryResult,
+  QueryCursor,
+  QueryCursorOptions,
 } from '../types'
 import { callNativeAsync } from '../nativePromise'
 import {
@@ -18,6 +20,7 @@ import {
 } from './execute'
 import { executeBatch, executeBatchAsync } from './executeBatch'
 import { prepare } from './prepare'
+import { openManagedCursor } from './cursor'
 import { createChangeListeners } from './changeListeners'
 import SQLiteError from '../SQLiteError'
 import {
@@ -44,7 +47,13 @@ import type { DatabaseQueueKey } from '../DatabaseQueue'
  * @see [Encryption guide](https://sqlite.margelo.com/docs/guides/encryption)
  */
 export function open(options: ConnectionOptions): Connection {
-  const { name, location: databaseLocation, connection, readOnly } = options
+  const {
+    name,
+    location: databaseLocation,
+    connection,
+    readOnly,
+    encryptionKey,
+  } = options
   const { connectionId, queueKey } = openNativeConnection(options)
   const connectionQueue = getDatabaseQueue(queueKey)
   const changeListeners = createChangeListeners(connectionId, connectionQueue)
@@ -180,6 +189,18 @@ export function open(options: ConnectionOptions): Connection {
       ),
     prepare: (query: string) =>
       runOperation(() => prepare(connectionId, query, queueKey)),
+    openCursor: <Row extends QueryResultRow>(
+      query: string,
+      cursorOptions?: QueryCursorOptions,
+    ): Promise<QueryCursor<Row>> =>
+      runAsyncOperation(() =>
+        openManagedCursor<Row>(
+          connectionId,
+          query,
+          cursorOptions,
+          encryptionKey,
+        ),
+      ),
     executeBatch: (commands: BatchQueryCommand[]) =>
       runOperation(() => executeBatch(connectionId, commands, queueKey)),
     executeBatchAsync: (commands: BatchQueryCommand[]) =>

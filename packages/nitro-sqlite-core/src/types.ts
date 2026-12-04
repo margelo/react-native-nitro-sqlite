@@ -2,6 +2,7 @@ import type {
   NativeQueryResult,
   NativeRawQueryResult,
 } from './specs/NativeQueryResult'
+import type { NitroSQLiteCursorPage } from './specs/NitroSQLiteCursor.nitro'
 
 /** Options for `open()` and `NitroSQLite.open()`. */
 export interface ConnectionOptions {
@@ -76,6 +77,23 @@ export interface Connection {
    * @param query SQL statement with optional positional placeholders.
    */
   prepare(query: string): PreparedStatement
+  /** Prepare one read-only SQL query on a private connection to this database's main file.
+   * The cursor sees committed data from its first page until it closes. The cursor can
+   * outlive this connection and prevents file deletion while open. Requires a thread-safe build.
+   * @param query SQL query that returns rows, with optional positional placeholders.
+   * @param options Bound values and maximum rows per page.
+   * Opening waits for operations already submitted to the native source worker.
+   * Await writes or transactions whose results the cursor must include; work queued
+   * in JavaScript is not covered by this ordering. Page reads then use a private worker.
+   * In rollback-journal mode, a partial read can make writes fail with SQLITE_BUSY.
+   * A managed connection retains its original SEE key. Reopen with the new key after rekeying.
+   * @returns A cursor. Call `close()` in a `finally` block to release a partial read.
+   * @throws SQLiteError if the connection is closed, the options are invalid, or SQLite cannot prepare or bind the query.
+   */
+  openCursor<Row extends QueryResultRow = QueryResultRow>(
+    query: string,
+    options?: QueryCursorOptions,
+  ): Promise<QueryCursor<Row>>
   /** Execute commands in one exclusive transaction. Throws while the connection is busy.
    * @param commands SQL commands and optional parameter sets.
    * @returns Total affected row count.
@@ -181,6 +199,36 @@ export type SQLiteQueryParams = SQLiteValue[]
 
 /** A row keyed by result column names. */
 export type QueryResultRow = Record<string, SQLiteValue>
+
+/** Options for opening a query cursor. */
+export interface QueryCursorOptions {
+  /** Values bound to positional SQL placeholders. */
+  readonly params?: SQLiteQueryParams
+  /** Maximum rows per page. Must be an integer from 1 to 4096. Defaults to 256. */
+  readonly pageSize?: number
+}
+
+/** One page of typed rows and their column metadata. */
+export interface QueryCursorPage<Row extends QueryResultRow = QueryResultRow>
+  extends Omit<NitroSQLiteCursorPage, 'rows'> {
+  /** Rows keyed by column name. When names repeat, the last value wins. */
+  readonly rows: readonly Row[]
+}
+
+/** A paged read over one SQLite snapshot. Consume or close it to release the reader. */
+export interface QueryCursor<Row extends QueryResultRow = QueryResultRow> {
+  /** Read the next page. If a page fills exactly, the next page can be empty with `done: true`.
+   * @returns Up to `pageSize` rows, column metadata, and whether SQLite reached the end.
+   * @throws SQLiteError if another page is pending, the cursor is closed or exhausted, or SQLite fails.
+   * A SQLite page error closes the cursor and exposes `SQLiteError.sqliteCode`.
+   * A submission failure can leave the reader open; always close in a finally block.
+   */
+  readPage(): Promise<QueryCursorPage<Row>>
+  /** Wait for any pending read and release the cursor. Safe to call more than once.
+   * If submission fails, retry close; rejection does not guarantee the reader was released.
+   */
+  close(): Promise<void>
+}
 
 /** Query result with a row adapter for TypeORM-style consumers. */
 export type QueryResult<Row extends QueryResultRow = QueryResultRow> =

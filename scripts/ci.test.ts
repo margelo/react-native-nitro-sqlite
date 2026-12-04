@@ -255,6 +255,15 @@ test('cursor implementation and declaration edits retain host C++ regression cov
   }
 })
 
+test('cursor JSI host regression changes select the macOS check', () => {
+  for (const file of [
+    'scripts/test-cursor-jsi.py',
+    'packages/react-native-nitro-sqlite/tests/cpp/cursorMemory.test.cpp',
+  ]) {
+    assert.equal(selectChecks([file], false).macos, true)
+  }
+})
+
 test('generated platform bindings do not trigger the other mobile platform', () => {
   const checks = selectChecks(
     [

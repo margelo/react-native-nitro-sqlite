@@ -32,26 +32,32 @@ namespace {
 SQLiteReadCursor::SQLiteReadCursor(const SQLiteConnectionPtr& source, const std::string& query, double pageSize,
                                    const std::optional<std::string>& encryptionKey, const std::function<void(sqlite3_stmt*)>& bind)
     : _pageSize(checkedPageSize(pageSize)), _connection(DatabaseConnections::openCursorReader(source, encryptionKey)) {
-  if (query.find('\0') != std::string::npos) {
-    throw SQLiteException::SqlExecution("Cursor query contains a NUL byte");
-  }
+  try {
+    if (query.find('\0') != std::string::npos) {
+      throw SQLiteException::SqlExecution("Cursor query contains a NUL byte");
+    }
 
-  std::lock_guard lock(_connection->mutex);
-  sqlite3* db = _connection->database;
-  if (sqlite3_set_authorizer(db, authorizeCursorQuery, nullptr) != SQLITE_OK) {
-    throw SQLiteException::SqlExecution(sqlite3_errmsg(db));
-  }
+    std::lock_guard lock(_connection->mutex);
+    sqlite3* db = _connection->database;
+    if (sqlite3_set_authorizer(db, authorizeCursorQuery, nullptr) != SQLITE_OK) {
+      throw SQLiteException::SqlExecution(sqlite3_errmsg(db));
+    }
 
-  // Keep the statement local until validation and binding succeed so errors finalize it under the lock.
-  auto statement = prepareSingleStatement(db, query);
-  if (!sqlite3_stmt_readonly(statement.get()) || sqlite3_column_count(statement.get()) == 0) {
-    throw SQLiteException::SqlExecution("A cursor requires one read-only query that returns rows");
+    // Keep the statement local until validation and binding succeed so errors finalize it under the lock.
+    auto statement = prepareSingleStatement(db, query);
+    if (!sqlite3_stmt_readonly(statement.get()) || sqlite3_column_count(statement.get()) == 0) {
+      throw SQLiteException::SqlExecution("A cursor requires one read-only query that returns rows");
+    }
+    if (bind) {
+      bind(statement.get());
+    }
+    _statement = std::move(statement);
+    updateExternalMemorySize();
+  } catch (...) {
+    // The file registry must still see the reader until the handle is closed.
+    close();
+    throw;
   }
-  if (bind) {
-    bind(statement.get());
-  }
-  _statement = std::move(statement);
-  updateExternalMemorySize();
 }
 
 SQLiteReadCursor::~SQLiteReadCursor() {

@@ -6,6 +6,7 @@
 #include "../SQLiteLogs.hpp"
 #include "../SQLiteMacros.hpp"
 #include "../SQLiteOperations.hpp"
+#include "HybridNitroSQLiteCursor.hpp"
 #include "HybridPreparedStatement.hpp"
 #include "SQLiteConnectionOperation.hpp"
 #include "SQLiteRowBatchSender.hpp"
@@ -310,6 +311,17 @@ Promise<NativeRawQueryResult> HybridNitroSQLite::executeRawAsync(const std::stri
 
 std::shared_ptr<HybridPreparedStatementSpec> HybridNitroSQLite::prepare(const std::string& dbName, const std::string& query) {
   return std::make_shared<HybridPreparedStatement>(sqlitePrepare(_connections.get(dbName), query));
+}
+
+Promise<std::shared_ptr<HybridNitroSQLiteCursorSpec>> HybridNitroSQLite::openCursor(const std::string& dbName, const std::string& query,
+                                                                                    double pageSize,
+                                                                                    const std::optional<SQLiteQueryParams>& params,
+                                                                                    const std::optional<std::string>& encryptionKey) {
+  const auto source = _connections.get(dbName);
+  return enqueueConnectionOperation<std::shared_ptr<HybridNitroSQLiteCursorSpec>>(
+      source, [source, query, pageSize, params = copyArrayBufferParamsForBackground(params), encryptionKey]() {
+        return std::make_shared<HybridNitroSQLiteCursor>(sqliteOpenCursor(source, query, pageSize, params, encryptionKey));
+      });
 }
 
 BatchQueryResult HybridNitroSQLite::executeBatch(const std::string& dbName, const std::vector<BatchQueryCommand>& batchParams) {

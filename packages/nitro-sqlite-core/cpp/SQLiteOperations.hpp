@@ -4,6 +4,7 @@
 #include "results/NativeQueryResult.hpp"
 #include "sqlite/sqlite3.h"
 #include <NitroSQLite/NativeRawQueryResult.hpp>
+#include <NitroSQLite/NitroSQLiteCursorPage.hpp>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -11,6 +12,8 @@
 #include <string>
 
 namespace margelo::nitro::nitrosqlite {
+
+class SQLiteReadCursor;
 
 /** Open the default connection by database name. Read-only mode requires an existing file. */
 void sqliteOpenDb(DatabaseConnections& connections, const std::string& dbName, const std::string& docPath, bool readOnly,
@@ -88,5 +91,13 @@ SQLiteOperationResult sqliteExecuteCommandGroup(const SQLiteConnectionPtr& conne
 
 /** Prepare one SQL statement on an open default or independent connection. */
 std::shared_ptr<SQLitePreparedStatement> sqlitePrepare(const SQLiteConnectionPtr& connection, const std::string& query);
+
+/** Open a private reader on the source's main database file and bind one read-only query. */
+std::shared_ptr<SQLiteReadCursor> sqliteOpenCursor(const SQLiteConnectionPtr& source, const std::string& query, double pageSize,
+                                                   const std::optional<SQLiteQueryParams>& params,
+                                                   const std::optional<std::string>& encryptionKey);
+
+/** Step the next page and copy the rows and their metadata into a result for JavaScript. */
+NitroSQLiteCursorPage sqliteReadCursorPage(SQLiteReadCursor& cursor);
 
 } // namespace margelo::nitro::nitrosqlite

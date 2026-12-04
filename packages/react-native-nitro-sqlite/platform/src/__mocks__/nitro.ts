@@ -13,6 +13,7 @@ export const HybridNitroSQLite = {
   executeRaw: jest.fn(),
   executeRawAsync: jest.fn(),
   prepare: jest.fn(),
+  openCursor: jest.fn(),
   executeBatch: jest.fn(),
   executeBatchAsync: jest.fn(),
   loadFile: jest.fn(),
