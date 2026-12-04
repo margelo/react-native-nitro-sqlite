@@ -73,6 +73,57 @@ test('a prerelease publishes every package to its channel tag', () => {
   )
 })
 
+test('a prerelease of packages without a stable release publishes to latest and then tags its channel', () => {
+  const result = runPublication(
+    { PUBLISH_TEST_PRERELEASE_LATEST: '11.0.0-alpha.0' },
+    '11.0.0-alpha.1',
+  )
+  assert.equal(result.status, 0, result.stderr)
+  const npm = result.calls.filter((line) => line.startsWith('npm:'))
+  for (const name of reactNativePackages)
+    assert.ok(
+      npm.includes(
+        `npm:${name}:publish --access public --provenance --tag alpha --workspaces=false --ignore-scripts`,
+      ),
+      name,
+    )
+  for (const name of nitroUIPackages)
+    assert.ok(
+      npm.includes(
+        `npm:${name}:publish --access public --provenance --tag latest --workspaces=false --ignore-scripts`,
+      ),
+      name,
+    )
+  assert.deepEqual(
+    npm.filter((line) => line.includes(':dist-tag ')),
+    nitroUIPackages.map(
+      (name) =>
+        `npm:${name}:dist-tag add ${name}@11.0.0-alpha.1 alpha --workspaces=false`,
+    ),
+  )
+  assert.ok(
+    npm
+      .slice(-nitroUIPackages.length)
+      .every((line) => line.includes(':dist-tag ')),
+  )
+})
+
+test('an npm without trusted dist-tag support prevents publishing a prerelease to latest', () => {
+  const result = runPublication(
+    {
+      PUBLISH_TEST_PRERELEASE_LATEST: '11.0.0-alpha.0',
+      PUBLISH_TEST_NPM_VERSION: '11.19.1',
+    },
+    '11.0.0-alpha.1',
+  )
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /npm 11\.19\.1 cannot move dist-tags/)
+  assert.equal(
+    result.calls.some((line) => line.startsWith('npm:')),
+    false,
+  )
+})
+
 test('a failed TypeORM prepublish build prevents every npm upload', () => {
   const name = 'react-native-nitro-sqlite-typeorm'
   const result = runPublication({ PUBLISH_TEST_FAIL_BUILD: name })
@@ -280,6 +331,7 @@ function runPublication(
         join(bin, command),
         [
           '#!/bin/bash',
+          'if [ "$*" = "--version" ]; then echo "${PUBLISH_TEST_NPM_VERSION:-11.21.3}"; exit 0; fi',
           'package_name=$(node -p "require(process.cwd() + \'/package.json\').name")',
           'printf "%s:%s:%s\\n" "' +
             command +
@@ -315,7 +367,7 @@ function runPublication(
         "    if (name === process.env.PUBLISH_TEST_FAIL_OIDC) return new Response('', { status: 403 })",
         "    return Response.json({ token: 'fixture-exchange' })",
         '  }',
-        "  if (url.endsWith('/latest')) return Response.json({ version: '0.9.0' })",
+        "  if (url.endsWith('/latest')) return Response.json({ version: process.env.PUBLISH_TEST_PRERELEASE_LATEST && name.startsWith('nitro-sqlite') ? process.env.PUBLISH_TEST_PRERELEASE_LATEST : '0.9.0' })",
         "  if (url.endsWith('/' + process.env.PUBLISH_TEST_VERSION)) {",
         "    const calls = existsSync(process.env.PUBLISH_TEST_LOG) ? readFileSync(process.env.PUBLISH_TEST_LOG, 'utf8') : ''",
         '    if (name === process.env.PUBLISH_TEST_EXISTING_PACKAGE) return Response.json({ gitHead: process.env.PUBLISH_TEST_EXISTING_COMMIT ?? process.env.PUBLISH_TEST_COMMIT })',

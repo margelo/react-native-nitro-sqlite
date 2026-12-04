@@ -2,10 +2,15 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { git, validateReleaseVersions } from './release-plan.ts'
+import {
+  compareVersions,
+  git,
+  validateReleaseVersions,
+} from './release-plan.ts'
 import {
   checkTrustedPublishers,
   distributionTag,
+  hasStableRelease,
   pendingPackages,
   releasePackages,
   verifyPublication,
@@ -42,6 +47,18 @@ export async function publishRelease(version: string): Promise<void> {
   const pending = await pendingPackages(version, commit)
   await checkTrustedPublishers(pending)
   const tag = await distributionTag(version)
+  // npm shows a package page README only from a version published to latest, so packages without a stable release publish prereleases there.
+  const prereleaseOnly = new Set<string>()
+  if (tag !== 'latest')
+    for (const name of releasePackages)
+      if (!(await hasStableRelease(name))) prereleaseOnly.add(name)
+  const npmVersion = execFileSync('npm', ['--version'], {
+    encoding: 'utf8',
+  }).trim()
+  if (prereleaseOnly.size && compareVersions(npmVersion, '11.21.0') < 0)
+    throw new Error(
+      `npm ${npmVersion} cannot move dist-tags with trusted publishing. Use npm 11.21.0 or newer.`,
+    )
   for (const name of pending) {
     // npm's CLI exchanges GitHub OIDC credentials and records provenance without a publishing token.
     const result = spawnSync(
@@ -52,7 +69,7 @@ export async function publishRelease(version: string): Promise<void> {
         'public',
         '--provenance',
         '--tag',
-        tag,
+        prereleaseOnly.has(name) ? 'latest' : tag,
         '--workspaces=false',
         // Every package's prepublishOnly hook ran before the first registry write.
         '--ignore-scripts',
@@ -72,6 +89,18 @@ export async function publishRelease(version: string): Promise<void> {
   }
   // Verify after publishing every package, so npm's processing delays overlap.
   for (const name of pending) await verifyPublication(name, version, commit)
+  // Retries tag already published versions too. Each package's trusted publisher needs "Allow npm dist-tag".
+  for (const name of prereleaseOnly) {
+    const result = spawnSync(
+      'npm',
+      ['dist-tag', 'add', `${name}@${version}`, tag, '--workspaces=false'],
+      { cwd: packageDirectory(name), stdio: 'inherit' },
+    )
+    if (result.status !== 0)
+      throw new Error(`${name}: npm dist-tag ${tag} failed.`, {
+        cause: result.error,
+      })
+  }
 }
 
 /** Require every published manifest to name this repository and its own directory.
