@@ -1,11 +1,9 @@
-import { Android, iOS, type HybridObject } from 'nitro-core'
 import type {
   BatchQueryCommand,
-  BatchQueryResult,
-  DatabaseChange,
-  FileLoadResult,
-  SQLiteQueryParams,
-} from '../types'
+  SQLiteQueryBindings,
+} from './SQLiteQueryBindings'
+import { Android, iOS, type HybridObject } from 'nitro-core'
+import type { BatchQueryResult, DatabaseChange, FileLoadResult } from '../types'
 import type {
   NativeQueryResultBinding,
   NativeQueryRows,
@@ -113,8 +111,9 @@ export declare class NitroSQLite extends HybridObject {
   detach(mainDbName: string, alias: string): void
   /** Execute one SQL statement synchronously on the calling thread.
    * @param dbName Name of an open database.
-   * @param query SQL statement with optional positional placeholders.
-   * @param params Positional values bound to SQL placeholders.
+   * @param query SQL statement with optional placeholders.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
+   * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
    * The check runs under the connection lock, including for queued background calls.
    * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
@@ -124,13 +123,14 @@ export declare class NitroSQLite extends HybridObject {
   execute(
     dbName: string,
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
     requireTransaction?: boolean,
   ): NativeQueryResultBinding
   /** Execute one SQL statement on a background thread.
    * @param dbName Name of an open database.
-   * @param query SQL statement with optional positional placeholders.
-   * @param params Positional values bound to SQL placeholders.
+   * @param query SQL statement with optional placeholders.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
+   * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @param onRows Receives leading rows in batches, in order, while SQLite still reads the rest, so
    * JavaScript can convert a batch while the next one is read. Batched rows are not repeated in the
    * result's `results`, which then holds only the rows after the last batch. The promise can settle
@@ -147,7 +147,7 @@ export declare class NitroSQLite extends HybridObject {
   executeAsync(
     dbName: string,
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
     onRows?: (rows: NativeQueryRows) => void,
     rowBatchId?: number,
     requireTransaction?: boolean,
@@ -179,8 +179,9 @@ export declare class NitroSQLite extends HybridObject {
   ): void
   /** Execute one SQL statement synchronously on the calling thread, returning rows as arrays of column values.
    * @param dbName Name of an open database.
-   * @param query SQL statement with optional positional placeholders.
-   * @param params Positional values bound to SQL placeholders.
+   * @param query SQL statement with optional placeholders.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
+   * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
    * The check runs under the connection lock, including for queued background calls.
    * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
@@ -190,13 +191,14 @@ export declare class NitroSQLite extends HybridObject {
   executeRaw(
     dbName: string,
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
     requireTransaction?: boolean,
   ): NativeRawQueryResult
   /** Execute one SQL statement on a background thread, returning rows as arrays of column values.
    * @param dbName Name of an open database.
-   * @param query SQL statement with optional positional placeholders.
-   * @param params Positional values bound to SQL placeholders.
+   * @param query SQL statement with optional placeholders.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
+   * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @param requireTransaction Reject before executing SQL if SQLite is in autocommit mode.
    * The check runs under the connection lock, including for queued background calls.
    * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
@@ -206,27 +208,27 @@ export declare class NitroSQLite extends HybridObject {
   executeRawAsync(
     dbName: string,
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
     requireTransaction?: boolean,
   ): Promise<NativeRawQueryResult>
   /** Prepare one SQL statement on an open native connection for repeated execution.
    * Finalize the returned statement before closing its connection.
    * @param dbName Name or ID of an open database connection.
-   * @param query SQL statement with optional positional placeholders.
+   * @param query SQL statement with optional placeholders.
    * @returns A native statement with synchronous and asynchronous execution methods.
    */
   prepare(dbName: string, query: string): PreparedStatement
   /** Execute commands in one exclusive transaction on the calling thread.
    * An empty batch throws; a failed command rolls back the batch.
    * @param dbName Name of an open database.
-   * @param commands SQL commands and optional parameter sets.
+   * @param commands SQL commands with optional {@link BatchQueryCommand.params | parameter sets}.
    * @returns Total affected row count.
    */
   executeBatch(dbName: string, commands: BatchQueryCommand[]): BatchQueryResult
   /** Execute commands in one exclusive transaction on a background thread.
    * An empty batch rejects; a failed command rolls back the batch.
    * @param dbName Name of an open database.
-   * @param commands SQL commands and optional parameter sets.
+   * @param commands SQL commands with optional {@link BatchQueryCommand.params | parameter sets}.
    * @returns A promise of the total affected row count.
    */
   executeBatchAsync(

@@ -6,11 +6,11 @@ namespace margelo::nitro::nitrosqlite {
 
 HybridPreparedStatement::HybridPreparedStatement(std::shared_ptr<SQLitePreparedStatement> statement) : _statement(std::move(statement)) {}
 
-NativeQueryResult HybridPreparedStatement::execute(const std::optional<SQLiteQueryParams>& params) {
+NativeQueryResult HybridPreparedStatement::execute(const std::optional<SQLiteQueryBindings>& params) {
   return _statement->execute(params, SQLiteExecutionMode::Synchronous);
 }
 
-Promise<NativeQueryResult> HybridPreparedStatement::executeAsync(const std::optional<SQLiteQueryParams>& params) {
+Promise<NativeQueryResult> HybridPreparedStatement::executeAsync(const std::optional<SQLiteQueryBindings>& params) {
   auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto statement = _statement;
   return enqueueConnectionOperation<NativeQueryResult>(statement->connection(), [statement, copiedParams = std::move(copiedParams)]() {
@@ -18,11 +18,11 @@ Promise<NativeQueryResult> HybridPreparedStatement::executeAsync(const std::opti
   });
 }
 
-NativeRawQueryResult HybridPreparedStatement::executeRaw(const std::optional<SQLiteQueryParams>& params) {
+NativeRawQueryResult HybridPreparedStatement::executeRaw(const std::optional<SQLiteQueryBindings>& params) {
   return _statement->executeRaw(params);
 }
 
-Promise<NativeRawQueryResult> HybridPreparedStatement::executeRawAsync(const std::optional<SQLiteQueryParams>& params) {
+Promise<NativeRawQueryResult> HybridPreparedStatement::executeRawAsync(const std::optional<SQLiteQueryBindings>& params) {
   auto copiedParams = copyArrayBufferParamsForBackground(params);
   const auto statement = _statement;
   return enqueueConnectionOperation<NativeRawQueryResult>(

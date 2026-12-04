@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
 import SQLiteError from '../SQLiteError'
-import type { QueryResultRow, SQLiteQueryParams, Transaction } from '../types'
+import type { QueryResultRow, SQLiteQueryBindings, Transaction } from '../types'
 import { executeQuery, executeRawQuery } from './query'
 
 /** @internal Run a callback while the connection's exclusive queue item owns it. */
@@ -49,7 +49,7 @@ export async function runTransaction<Result>(
     },
     executeAsync: async <Row extends QueryResultRow = QueryResultRow>(
       query: string,
-      params?: SQLiteQueryParams,
+      params?: SQLiteQueryBindings,
     ) => {
       assertActive()
       return track(

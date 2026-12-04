@@ -14,13 +14,13 @@ public:
   explicit HybridPreparedStatement(std::shared_ptr<SQLitePreparedStatement> statement);
 
   /** Execute with new bindings on the calling thread. */
-  NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params) override;
+  NativeQueryResult execute(const std::optional<SQLiteQueryBindings>& params) override;
   /** Execute with new bindings on the connection's worker, in call order. */
-  Promise<NativeQueryResult> executeAsync(const std::optional<SQLiteQueryParams>& params) override;
+  Promise<NativeQueryResult> executeAsync(const std::optional<SQLiteQueryBindings>& params) override;
   /** Execute with new bindings on the calling thread, returning rows as arrays of column values. */
-  NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryParams>& params) override;
+  NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryBindings>& params) override;
   /** Execute with new bindings on the connection's worker, returning rows as arrays of column values. */
-  Promise<NativeRawQueryResult> executeRawAsync(const std::optional<SQLiteQueryParams>& params) override;
+  Promise<NativeRawQueryResult> executeRawAsync(const std::optional<SQLiteQueryBindings>& params) override;
   /** Release the native statement. */
   void finalize() override;
   /** Check whether the native statement has been released. */

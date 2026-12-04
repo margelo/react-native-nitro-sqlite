@@ -26,7 +26,7 @@ try {
 db.close()
 ```
 
-Pass a positional array for the SQL's `?` placeholders on each execution. The [parameter types and binding rules](/docs/guides/parameters-and-results) match the connection's execution methods. Each run clears previous bindings, so omitted values do not carry over. Pass every value your query needs each time.
+Pass a positional array or a [record keyed by exact placeholder names](/docs/guides/parameters-and-results#bind-parameters) on each execution. Each run clears previous bindings. Omitted values in the new array or record are SQL NULL.
 
 ## Read rows and run asynchronously
 
@@ -56,6 +56,6 @@ Do not await a prepared statement's `executeAsync()` from inside `db.transaction
 
 ## Choose the right query form
 
-`execute()` and `executeAsync()` prepare and run a query for one call. A prepared statement keeps its compiled SQL for repeated calls on the same connection, but it does not start a transaction. Use [batch operations](/docs/guides/batch-operations) for a fixed group of writes that must commit or roll back together. Use `db.transaction()` when later writes depend on earlier results. A batch with nested parameter arrays runs each expanded command separately; it does not reuse one prepared statement. Measure the workload on your target devices before choosing an approach for speed.
+`execute()` and `executeAsync()` prepare and run a query for one call. A prepared statement keeps its compiled SQL for repeated calls on the same connection, but it does not start a transaction. Use [batch operations](/docs/guides/batch-operations) for a fixed group of writes that must commit or roll back together. Use `db.transaction()` when later writes depend on earlier results. A batch with several parameter sets prepares the SQL once per command and reuses it for those sets. Measure the workload on your target devices before choosing an approach for speed.
 
 The [`NitroSQLite` export](/api/react-native-nitro-sqlite/variables/NitroSQLite) also has `prepare(dbName, query)`. It requires a default managed connection opened with `open()` and uses that connection's queue. For an independent connection, call `prepare()` on the connection object so the statement uses that connection's own handle and queue. `NitroSQLite.native.prepare(dbName, query)` returns a raw native statement. Native calls bypass the JavaScript queue, return raw results without the managed `rows` adapter, and leave error conversion and coordination to you. See [native access](/docs/guides/sync-and-async#global-helpers-and-native-access) if you use that lower-level API.

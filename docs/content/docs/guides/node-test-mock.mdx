@@ -53,7 +53,7 @@ test('stores a note', () => {
 })
 ```
 
-The mock returns query rows through both `results` and `rows`, supports [rows as arrays](/docs/guides/parameters-and-results#rows-as-arrays) through `executeRaw()` and `executeRawAsync()`, and supports [atomic batches](/docs/guides/batch-operations). Column metadata is present for row-producing statements, including an empty `SELECT` or `RETURNING` result. It reports each column's declared type and position, and keeps the first declaration when column names repeat, as the native adapter does. Bound `undefined` becomes SQL NULL. A query that fails throws from `execute()` or rejects from `executeAsync()`.
+The mock returns query rows through both `results` and `rows`, supports [rows as arrays](/docs/guides/parameters-and-results#rows-as-arrays) through `executeRaw()` and `executeRawAsync()`, and supports [atomic batches](/docs/guides/batch-operations). Column metadata is present for row-producing statements, including an empty `SELECT` or `RETURNING` result. It reports each column's declared type and position, and keeps the first declaration when column names repeat, as the native adapter does. Use a positional array or a [record keyed by exact placeholder names](/docs/guides/parameters-and-results#bind-parameters). Bound `undefined` becomes SQL NULL. A query that fails throws from `execute()` or rejects from `executeAsync()`.
 
 You can also import the mock directly instead of mapping the native entry point. For example, in a NitroUI project's Node test:
 
@@ -145,6 +145,8 @@ The reset throws if any connection is busy. Await that work and retry. No connec
 ## API reference and limits
 
 The mock ignores `encryptionKey` and writes plaintext databases. Test SEE encryption and native encryption errors on a device.
+
+The installed `better-sqlite3` build disables Tcl-style parameter names such as `$name(suffix)` and `$name::part` with `SQLITE_OMIT_TCL_VARIABLE`. Use ordinary named placeholders in shared Node tests, and native integration tests for these extended SQLite names. Matching a name in the binding scanner does not enable SQL syntax omitted by the backend.
 
 The generated [mock API reference](/api/react-native-nitro-sqlite/mock) documents `open()`, `NitroSQLite.open()`, `MockConnection`, and `resetAllDatabases()`. Connection methods use the same parameter and result types as the native API.
 

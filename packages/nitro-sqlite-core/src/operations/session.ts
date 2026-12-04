@@ -5,7 +5,7 @@ import type {
   Connection,
   ConnectionOptions,
   Transaction,
-  SQLiteQueryParams,
+  SQLiteQueryBindings,
   QueryResultRow,
   QueryResult,
 } from '../types'
@@ -160,21 +160,21 @@ export function open(options: ConnectionOptions): Connection {
       runAsyncOperation(() => transaction(connectionId, fn, false, queueKey)),
     execute: <Row extends QueryResultRow = never>(
       query: string,
-      params?: SQLiteQueryParams,
+      params?: SQLiteQueryBindings,
     ): QueryResult<Row> =>
       runOperation(() => executeManaged(connectionId, query, params, queueKey)),
     executeAsync: <Row extends QueryResultRow = never>(
       query: string,
-      params?: SQLiteQueryParams,
+      params?: SQLiteQueryBindings,
     ): Promise<QueryResult<Row>> =>
       runAsyncOperation(() =>
         executeAsyncManaged<Row>(connectionId, query, params, queueKey),
       ),
-    executeRaw: (query: string, params?: SQLiteQueryParams) =>
+    executeRaw: (query: string, params?: SQLiteQueryBindings) =>
       runOperation(() =>
         executeRawManaged(connectionId, query, params, queueKey),
       ),
-    executeRawAsync: (query: string, params?: SQLiteQueryParams) =>
+    executeRawAsync: (query: string, params?: SQLiteQueryBindings) =>
       runAsyncOperation(() =>
         executeRawAsyncManaged(connectionId, query, params, queueKey),
       ),

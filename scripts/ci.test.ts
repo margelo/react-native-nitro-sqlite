@@ -450,3 +450,14 @@ function enabled(checks: ReturnType<typeof selectChecks>): string[] {
     .filter(([, selected]) => selected)
     .map(([name]) => name)
 }
+
+test('native binding bridge regression inputs select macOS validation', () => {
+  for (const path of [
+    'scripts/test-bindings-jsi.py',
+    'packages/react-native-nitro-sqlite/tests/cpp/namedBindings.test.cpp',
+    'packages/react-native-nitro-sqlite/cpp/NitroSQLiteNamedQueryParams.hpp',
+    'bunfig.toml',
+  ]) {
+    assert.equal(selectChecks([path], false).macos, true, path)
+  }
+})

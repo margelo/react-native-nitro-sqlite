@@ -48,11 +48,7 @@ HybridNitroSQLite::HybridNitroSQLite(std::string databaseDirectory, const std::o
 static void copyArrayBuffersForBackground(std::vector<BatchQuery>& commands) {
   for (auto& command : commands) {
     for (auto& params : command.parameterSets) {
-      for (auto& value : params) {
-        if (value && std::holds_alternative<ArrayBuffer>(*value)) {
-          *value = ArrayBuffer::copy(std::get<ArrayBuffer>(*value));
-        }
-      }
+      copyArrayBufferParamsForBackgroundInPlace(params);
     }
   }
 }
@@ -177,14 +173,14 @@ void HybridNitroSQLite::detach(const std::string& mainDbName, const std::string&
 };
 
 NativeQueryResult HybridNitroSQLite::execute(const std::string& dbName, const std::string& query,
-                                             const std::optional<SQLiteQueryParams>& params,
+                                             const std::optional<SQLiteQueryBindings>& params,
                                              const std::optional<bool>& requireTransaction) {
   return sqliteExecute(_connections.get(dbName), query, params, SQLiteExecutionMode::Synchronous, nullptr,
                        requireTransaction.value_or(false));
 };
 
 Promise<NativeQueryResult> HybridNitroSQLite::executeAsync(const std::string& dbName, const std::string& query,
-                                                           const std::optional<SQLiteQueryParams>& params,
+                                                           const std::optional<SQLiteQueryBindings>& params,
                                                            const std::optional<Callback<void(SQLiteQueryResults)>>& onRows,
                                                            const std::optional<double>& rowBatchId,
                                                            const std::optional<bool>& requireTransaction) {
@@ -264,13 +260,13 @@ void HybridNitroSQLite::setChangeHandler(const std::string& dbName,
 }
 
 NativeRawQueryResult HybridNitroSQLite::executeRaw(const std::string& dbName, const std::string& query,
-                                                   const std::optional<SQLiteQueryParams>& params,
+                                                   const std::optional<SQLiteQueryBindings>& params,
                                                    const std::optional<bool>& requireTransaction) {
   return sqliteExecuteRaw(_connections.get(dbName), query, params, requireTransaction.value_or(false));
 }
 
 Promise<NativeRawQueryResult> HybridNitroSQLite::executeRawAsync(const std::string& dbName, const std::string& query,
-                                                                 const std::optional<SQLiteQueryParams>& params,
+                                                                 const std::optional<SQLiteQueryBindings>& params,
                                                                  const std::optional<bool>& requireTransaction) {
   auto copiedParams = copyArrayBufferParamsForBackground(params);
   SQLiteConnectionPtr connection;

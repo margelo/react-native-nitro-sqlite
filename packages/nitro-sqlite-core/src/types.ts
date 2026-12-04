@@ -73,7 +73,7 @@ export interface Connection {
   /**
    * Prepare one SQL statement on this connection for repeated execution.
    * Finalize the returned statement before closing the connection.
-   * @param query SQL statement with optional positional placeholders.
+   * @param query SQL statement with optional positional or named placeholders.
    */
   prepare(query: string): PreparedStatement
   /** Execute commands in one exclusive transaction. Throws while the connection is busy.
@@ -162,7 +162,9 @@ export enum ColumnType {
   NULL_VALUE,
 }
 
-/** SQL value. `undefined` binds as SQL NULL; result rows return `null`. */
+/** SQL value. `undefined` binds as SQL NULL; result rows return `null`.
+ * An empty `ArrayBuffer` binds as a zero-length BLOB, distinct from SQL NULL.
+ */
 export type SQLiteValue =
   | boolean
   | number
@@ -178,6 +180,24 @@ export type SQLiteValue =
  * This applies to regular, batch, and prepared statement execution.
  */
 export type SQLiteQueryParams = SQLiteValue[]
+
+/**
+ * Values keyed by exact, case-sensitive SQLite placeholder names. Include the
+ * prefix, such as `:name`, `@name`, `$name` or `?5`. A repeated placeholder
+ * uses the same value at each occurrence. A plain `?` has no name. If a
+ * numbered placeholder aliases an existing slot, use SQLite's first name for it.
+ *
+ * Unknown keys throw or reject with a SQL execution error. Omitted placeholders
+ * and values set to `undefined` or `null` produce SQL NULL on every execution.
+ * Binding errors omit parameter values.
+ */
+export type SQLiteNamedQueryParams = Record<string, SQLiteValue>
+
+/**
+ * Bind one statement with either {@link SQLiteQueryParams | a positional array}
+ * or {@link SQLiteNamedQueryParams | a record of exact placeholder names}.
+ */
+export type SQLiteQueryBindings = SQLiteQueryParams | SQLiteNamedQueryParams
 
 /** A row keyed by result column names. */
 export type QueryResultRow = Record<string, SQLiteValue>
@@ -206,40 +226,40 @@ export type QueryResultRows<
 }
 
 /** Execute one SQL statement synchronously and return its typed rows.
- * @param query SQL statement with optional positional placeholders.
- * @param params Values bound to the placeholders.
+ * @param query SQL statement with optional positional or named placeholders.
+ * @param params Positional values or a record keyed by exact SQL placeholder names, including their prefixes.
  */
 export type ExecuteQuery = <Row extends QueryResultRow = QueryResultRow>(
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ) => QueryResult<Row>
 
 /** Queue one SQL statement and resolve with its typed rows.
- * @param query SQL statement with optional positional placeholders.
- * @param params Values bound to the placeholders.
+ * @param query SQL statement with optional positional or named placeholders.
+ * @param params Positional values or a record keyed by exact SQL placeholder names, including their prefixes.
  */
 export type ExecuteAsyncQuery = <Row extends QueryResultRow = QueryResultRow>(
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ) => Promise<QueryResult<Row>>
 
 /** Execute one SQL statement synchronously and return rows as arrays of column values.
  * Repeated column names are kept, in the order of `columnNames`.
- * @param query SQL statement with optional positional placeholders.
- * @param params Values bound to the placeholders.
+ * @param query SQL statement with optional positional or named placeholders.
+ * @param params Positional values or a record keyed by exact SQL placeholder names, including their prefixes.
  */
 export type ExecuteRawQuery = (
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ) => NativeRawQueryResult
 
 /** Queue one SQL statement and resolve with rows as arrays of column values.
- * @param query SQL statement with optional positional placeholders.
- * @param params Values bound to the placeholders.
+ * @param query SQL statement with optional positional or named placeholders.
+ * @param params Positional values or a record keyed by exact SQL placeholder names, including their prefixes.
  */
 export type ExecuteRawAsyncQuery = (
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ) => Promise<NativeRawQueryResult>
 
 /**
@@ -263,42 +283,42 @@ export interface PreparedStatement {
 }
 
 /**
- * Execute a prepared statement with optional positional values and return typed rows.
+ * Execute a prepared statement with optional bindings and return typed rows.
  * Each call replaces the previous parameter bindings.
- * @param params Values bound to the statement's positional placeholders.
+ * @param params Values bound to the statement's placeholders.
  */
 export type ExecutePreparedStatement = <
   Row extends QueryResultRow = QueryResultRow,
 >(
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ) => QueryResult<Row>
 
 /**
  * Queue a prepared statement execution and resolve with typed rows. Calls on the
  * same managed connection run in queue order.
- * @param params Values bound to the statement's positional placeholders.
+ * @param params Values bound to the statement's placeholders.
  */
 export type ExecutePreparedStatementAsync = <
   Row extends QueryResultRow = QueryResultRow,
 >(
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ) => Promise<QueryResult<Row>>
 
 /**
  * Execute a prepared statement and return rows as arrays of column values.
  * Each call replaces the previous parameter bindings.
- * @param params Values bound to the statement's positional placeholders.
+ * @param params Values bound to the statement's placeholders.
  */
 export type ExecuteRawPreparedStatement = (
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ) => NativeRawQueryResult
 
 /**
  * Queue a prepared statement execution and resolve with rows as arrays of column values.
- * @param params Values bound to the statement's positional placeholders.
+ * @param params Values bound to the statement's placeholders.
  */
 export type ExecuteRawPreparedStatementAsync = (
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ) => Promise<NativeRawQueryResult>
 
 /** Handle valid only while its transaction callback and SQLite transaction are active.
@@ -332,10 +352,10 @@ export interface Transaction {
 export interface BatchQueryCommand {
   /** SQL statement to execute. */
   query: string
-  /** One parameter set, or several sets for repeated execution.
-   * An empty array skips the command. Omit this field to execute once without bindings.
+  /** One positional array or named record, or a list of either for repeated execution.
+   * An empty array skips the command. An empty record or omitted field executes once without bindings.
    */
-  params?: SQLiteQueryParams | SQLiteQueryParams[]
+  params?: SQLiteQueryBindings | SQLiteQueryBindings[]
 }
 
 /** Result of a committed SQL batch. Errors are thrown rather than returned here. */

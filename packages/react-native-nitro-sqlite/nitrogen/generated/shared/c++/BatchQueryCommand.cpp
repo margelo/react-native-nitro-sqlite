@@ -14,6 +14,7 @@
 #include <variant>
 #include <optional>
 #include <vector>
+#include "SQLiteNamedQueryParams.hpp"
 
 namespace margelo::nitro {
 
@@ -21,14 +22,14 @@ namespace margelo::nitro {
     jsi::Object obj = arg.asObject(runtime);
     return margelo::nitro::rnnitrosqlite::BatchQueryCommand(
       JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "query"))),
-      JSIConverter<std::optional<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, std::vector<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "params")))
+      JSIConverter<std::optional<std::variant<std::vector<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>, std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "params")))
     );
   }
 
   jsi::Value JSIConverter<margelo::nitro::rnnitrosqlite::BatchQueryCommand>::toJSI(jsi::Runtime& runtime, const margelo::nitro::rnnitrosqlite::BatchQueryCommand& arg) {
     jsi::Object obj(runtime);
     obj.setProperty(runtime, PropNameIDCache::get(runtime, "query"), JSIConverter<std::string>::toJSI(runtime, arg.query));
-    obj.setProperty(runtime, PropNameIDCache::get(runtime, "params"), JSIConverter<std::optional<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, std::vector<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>>>>::toJSI(runtime, arg.params));
+    obj.setProperty(runtime, PropNameIDCache::get(runtime, "params"), JSIConverter<std::optional<std::variant<std::vector<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>, std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>>>::toJSI(runtime, arg.params));
     return obj;
   }
 
@@ -41,7 +42,7 @@ namespace margelo::nitro {
       return false;
     }
     if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "query")))) return false;
-    if (!JSIConverter<std::optional<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, std::vector<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "params")))) return false;
+    if (!JSIConverter<std::optional<std::variant<std::vector<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>, std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "params")))) return false;
     return true;
   }
 

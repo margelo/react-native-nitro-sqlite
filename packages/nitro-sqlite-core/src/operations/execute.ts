@@ -1,5 +1,5 @@
 import { HybridNitroSQLite } from '../nitro'
-import type { QueryResult, QueryResultRow, SQLiteQueryParams } from '../types'
+import type { QueryResult, QueryResultRow, SQLiteQueryBindings } from '../types'
 import SQLiteError from '../SQLiteError'
 import { callNativeAsync, rejectWithSQLiteError } from '../nativePromise'
 import type {
@@ -17,14 +17,14 @@ import type { DatabaseQueueKey } from '../DatabaseQueue'
 /** Execute one SQL statement synchronously by database name.
  * Uses the managed queue when the database has an open managed connection.
  * @param dbName Name of an open native database.
- * @param query SQL statement with optional positional placeholders.
+ * @param query SQL statement with optional placeholders.
  * @param params Values bound to the placeholders.
  * @returns The query result with typed rows.
  */
 export function execute<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ): QueryResult<Row> {
   if (!isDatabaseOpen(dbName)) {
     return executeNative(dbName, query, params)
@@ -36,7 +36,7 @@ export function execute<Row extends QueryResultRow = never>(
 export function executeManaged<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
   queueKey: DatabaseQueueKey = dbName,
 ): QueryResult<Row> {
   return startOperationSync(queueKey, () =>
@@ -47,7 +47,7 @@ export function executeManaged<Row extends QueryResultRow = never>(
 export function executeNative<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
   requireTransaction?: boolean,
 ): QueryResult<Row> {
   try {
@@ -63,14 +63,14 @@ export function executeNative<Row extends QueryResultRow = never>(
 /** Execute one SQL statement asynchronously by database name.
  * Uses the managed queue when the database has an open managed connection.
  * @param dbName Name of an open native database.
- * @param query SQL statement with optional positional placeholders.
+ * @param query SQL statement with optional placeholders.
  * @param params Values bound to the placeholders.
  * @returns A promise of the query result with typed rows.
  */
 export function executeAsync<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ): Promise<QueryResult<Row>> {
   if (!isDatabaseOpen(dbName)) {
     return executeAsyncNative(dbName, query, params)
@@ -82,7 +82,7 @@ export function executeAsync<Row extends QueryResultRow = never>(
 export function executeAsyncManaged<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
   queueKey: DatabaseQueueKey = dbName,
 ): Promise<QueryResult<Row>> {
   return queueStatementAsync(queueKey, () =>
@@ -93,7 +93,7 @@ export function executeAsyncManaged<Row extends QueryResultRow = never>(
 export function executeAsyncNative<Row extends QueryResultRow = never>(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
   requireTransaction?: boolean,
 ): Promise<QueryResult<Row>> {
   // Not `async`: every extra promise layer is a measurable part of a short query's cost.
@@ -205,7 +205,7 @@ function buildResultAfterRowBatches<Row extends QueryResultRow>(
 function executeAsyncWithRowCallback<Row extends QueryResultRow>(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
   requireTransaction?: boolean,
 ): Promise<QueryResult<Row>> {
   let leadingRows: Row[] | undefined
@@ -255,7 +255,7 @@ function appendRows<Row>(leadingRows: Row[] | undefined, rows: Row[]): Row[] {
  * Uses the default managed connection's queue when the database was opened through `open()`.
  * Otherwise, calls the open native database directly.
  * @param dbName Name of an open database.
- * @param query SQL statement with optional positional placeholders.
+ * @param query SQL statement with optional placeholders.
  * @param params Values bound to the placeholders.
  * @returns Rows and column names in SQL column order, with affected row count and insert ID.
  * @throws SQLiteError if the managed connection is busy or the query fails.
@@ -263,7 +263,7 @@ function appendRows<Row>(leadingRows: Row[] | undefined, rows: Row[]): Row[] {
 export function executeRaw(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ): NativeRawQueryResult {
   if (!isDatabaseOpen(dbName)) {
     return executeRawNative(dbName, query, params)
@@ -275,7 +275,7 @@ export function executeRaw(
 export function executeRawManaged(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
   queueKey: DatabaseQueueKey = dbName,
 ): NativeRawQueryResult {
   return startOperationSync(queueKey, () =>
@@ -286,7 +286,7 @@ export function executeRawManaged(
 export function executeRawNative(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
   requireTransaction?: boolean,
 ): NativeRawQueryResult {
   try {
@@ -302,7 +302,7 @@ export function executeRawNative(
  * Uses the default managed connection's queue when the database was opened through `open()`.
  * Otherwise, calls the open native database directly.
  * @param dbName Name of an open database.
- * @param query SQL statement with optional positional placeholders.
+ * @param query SQL statement with optional placeholders.
  * @param params Values bound to the placeholders.
  * @returns A promise of rows and column names in SQL column order, with affected row count and insert ID.
  * @throws SQLiteError as a rejected promise if the query fails.
@@ -310,7 +310,7 @@ export function executeRawNative(
 export function executeRawAsync(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
 ): Promise<NativeRawQueryResult> {
   if (!isDatabaseOpen(dbName)) {
     return executeRawAsyncNative(dbName, query, params)
@@ -322,7 +322,7 @@ export function executeRawAsync(
 export function executeRawAsyncManaged(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
   queueKey: DatabaseQueueKey = dbName,
 ): Promise<NativeRawQueryResult> {
   return queueStatementAsync(queueKey, () =>
@@ -333,7 +333,7 @@ export function executeRawAsyncManaged(
 export function executeRawAsyncNative(
   dbName: string,
   query: string,
-  params?: SQLiteQueryParams,
+  params?: SQLiteQueryBindings,
   requireTransaction?: boolean,
 ): Promise<NativeRawQueryResult> {
   return callNativeAsync(() =>

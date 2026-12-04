@@ -1,5 +1,5 @@
 import { Android, iOS, type HybridObject } from 'nitro-core'
-import type { SQLiteQueryParams } from '../types'
+import type { SQLiteQueryBindings } from './SQLiteQueryBindings'
 import type {
   NativeQueryResultBinding,
   NativeRawQueryResult,
@@ -28,27 +28,31 @@ export declare class PreparedStatement extends HybridObject {
 
   /** Execute on the calling thread, replacing the previous parameter bindings.
    * Throws after finalization or connection closure.
-   * @param params Values bound to positional placeholders.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
+   * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @returns Native query rows, affected row count, insert ID, and metadata.
    */
-  execute(params?: SQLiteQueryParams): NativeQueryResultBinding
+  execute(params?: SQLiteQueryBindings): NativeQueryResultBinding
   /** Execute on the connection's background thread, replacing the previous parameter bindings.
    * Executions run in call order with the connection's other async calls.
    * Rejects after finalization or connection closure.
-   * @param params Values bound to positional placeholders.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
+   * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @returns A promise of the native query result.
    */
-  executeAsync(params?: SQLiteQueryParams): Promise<NativeQueryResultBinding>
+  executeAsync(params?: SQLiteQueryBindings): Promise<NativeQueryResultBinding>
   /** Execute on the calling thread like `execute`, returning rows as arrays of column values.
-   * @param params Values bound to positional placeholders.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
+   * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @returns Column names, rows as value arrays, affected row count, and insert ID.
    */
-  executeRaw(params?: SQLiteQueryParams): NativeRawQueryResult
+  executeRaw(params?: SQLiteQueryBindings): NativeRawQueryResult
   /** Execute on a background thread like `executeAsync`, returning rows as arrays of column values.
-   * @param params Values bound to positional placeholders.
+   * @param params {@link SQLiteQueryParams | Positional values} or {@link SQLiteNamedQueryParams | a record keyed by exact placeholder names}, including their prefixes.
+   * An unknown key raises a SQL execution error. Unbound parameters are SQL NULL.
    * @returns A promise of the native raw query result.
    */
-  executeRawAsync(params?: SQLiteQueryParams): Promise<NativeRawQueryResult>
+  executeRawAsync(params?: SQLiteQueryBindings): Promise<NativeRawQueryResult>
   /** Release the native statement. Repeated calls are safe. */
   finalize(): void
 }

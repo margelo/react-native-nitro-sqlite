@@ -3,13 +3,30 @@ title: Parameters and results
 description: Bind SQLite values, inspect rows and metadata, and handle query failures.
 ---
 
-Pass values as the second argument to `db.execute()` or `db.executeAsync()`, then read the returned `rows`, `rowsAffected`, and `insertId`.
+## Bind parameters
 
-In NitroSQLite, pass positional values in an array for `?` placeholders. The public `SQLiteValue` type permits `boolean`, `number`, `string`, `ArrayBuffer`, `null`, and `undefined`. Both `null` and `undefined` bind as SQL NULL. Keep table and column names in your own SQL; parameters bind values, not identifiers.
+SQLite assigns an index to each placeholder when it compiles a statement. An anonymous `?` takes the next index, while `?NNN` specifies an index. Named placeholders such as `:name`, `@name`, and `$name` get separate indices, and repeated uses of the same name share one index.
 
-SQLite leaves omitted placeholders as SQL NULL, so NitroSQLite does not require an exact parameter count. Extra values and other binding failures throw or reject with the one-based parameter index and SQLite error code and text. The error does not include parameter values. This behavior applies to synchronous, asynchronous, batch, and prepared statement execution.
+Pass a positional array to bind values by index, starting at SQLite index 1. Pass a record to bind by exact, case-sensitive placeholder name. Include the prefix. For example, `:name` and `@name` are different keys, and the key for `?5` is `'?5'`. If `?NNN` refers to an index SQLite already named, use that index's first name.
 
-For repeated executions of the same SQL, [prepare the statement once](/docs/guides/prepared-statements) and pass a new parameter array on each run.
+```ts
+const result = await db.executeAsync(
+  'SELECT :name AS name, :name AS repeated, @name AS other, ?5 AS rank',
+  { ':name': 'Ada', '@name': 'Grace', '?5': 5 },
+)
+```
+
+A plain `?` has no record key. To supply values for both anonymous and named placeholders in one statement, use a positional array ordered by SQLite parameter index. Unbound placeholders, `null`, and `undefined` all produce SQL NULL. Bindings start fresh on every execution, including when you reuse a prepared statement.
+
+The public `SQLiteValue` type permits `boolean`, `number`, `string`, `ArrayBuffer`, `null`, and `undefined`. An empty `ArrayBuffer` stores a zero-length BLOB, distinct from SQL NULL. Keep table and column names in your SQL. Parameters only bind values. An unknown record key or extra array value throws or rejects with `SqlExecutionError`. Binding errors omit parameter values. These rules apply to synchronous, asynchronous, batch, and prepared statement execution.
+
+Named records require an app built with the matching native library. Older binaries reject record bindings and accept only positional arrays. Rebuild and distribute the native app first, then target over-the-air JavaScript updates that use records only to compatible binaries. Keep positional bindings in updates for older binaries.
+
+### Update typed wrappers and test doubles
+
+The exported query function types now accept `SQLiteQueryBindings`, a positional array or a named record. Existing calls with arrays keep working. If you implement these types in a wrapper or test double, accept both forms. Narrow recorded parameters with `Array.isArray(params)` before indexing them as an array.
+
+## Read results
 
 ```ts
 const name = 'Ada'

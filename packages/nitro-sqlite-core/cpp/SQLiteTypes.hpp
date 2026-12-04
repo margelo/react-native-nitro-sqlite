@@ -13,7 +13,12 @@
 namespace margelo::nitro::nitrosqlite {
 
 using SQLiteValue = std::optional<std::variant<bool, ArrayBuffer, NullType, double, std::string>>;
+/** Positional bindings, ordered by SQLite parameter index. */
 using SQLiteQueryParams = std::vector<SQLiteValue>;
+/** Exact SQLite parameter names, including their prefix. */
+using SQLiteNamedQueryParams = std::unordered_map<std::string, SQLiteValue>;
+/** One set of positional or named bindings for a statement. */
+using SQLiteQueryBindings = std::variant<SQLiteQueryParams, SQLiteNamedQueryParams>;
 using SQLiteQueryTableMetadata = std::unordered_map<std::string, QueryColumnMetadata>;
 
 struct SQLiteOperationResult {

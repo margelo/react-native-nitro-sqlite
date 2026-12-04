@@ -13,7 +13,7 @@ struct SQLiteConnection;
 
 struct BatchQuery {
   std::string sql;
-  std::vector<SQLiteQueryParams> parameterSets;
+  std::vector<SQLiteQueryBindings> parameterSets;
 };
 
 /**

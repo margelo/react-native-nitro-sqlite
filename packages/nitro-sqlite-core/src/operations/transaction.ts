@@ -1,7 +1,7 @@
 import { queueOperationAsync } from '../DatabaseQueue'
 import type {
   Transaction,
-  SQLiteQueryParams,
+  SQLiteQueryBindings,
   QueryResult,
   QueryResultRow,
 } from '../types'
@@ -79,13 +79,13 @@ export const transaction = <Result = void>(
 
   const executeOnTransaction = <Row extends QueryResultRow = never>(
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
   ): QueryResult<Row> =>
     runOnTransaction(() => executeNative<Row>(dbName, query, params, true))
 
   const executeAsyncOnTransaction = <Row extends QueryResultRow = never>(
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
   ): Promise<QueryResult<Row>> =>
     runAsyncOnTransaction(() =>
       executeAsyncNative<Row>(dbName, query, params, true),
@@ -93,13 +93,13 @@ export const transaction = <Result = void>(
 
   const executeRawOnTransaction = (
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
   ): NativeRawQueryResult =>
     runOnTransaction(() => executeRawNative(dbName, query, params, true))
 
   const executeRawAsyncOnTransaction = (
     query: string,
-    params?: SQLiteQueryParams,
+    params?: SQLiteQueryBindings,
   ): Promise<NativeRawQueryResult> =>
     runAsyncOnTransaction(() =>
       executeRawAsyncNative(dbName, query, params, true),

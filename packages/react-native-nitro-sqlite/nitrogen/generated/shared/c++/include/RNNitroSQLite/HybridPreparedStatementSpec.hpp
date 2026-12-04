@@ -16,6 +16,7 @@
 #include <variant>
 #include <optional>
 #include <vector>
+#include "SQLiteNamedQueryParams.hpp"
 #include <NitroModules/Promise.hpp>
 #include <RNNitroSQLite/NativeRawQueryResult.hpp>
 
@@ -56,10 +57,10 @@ namespace margelo::nitro::rnnitrosqlite {
 
     public:
       // Methods
-      virtual margelo::nitro::rnnitrosqlite::NativeQueryResult execute(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
-      virtual Promise<margelo::nitro::rnnitrosqlite::NativeQueryResult> executeAsync(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
-      virtual NativeRawQueryResult executeRaw(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
-      virtual Promise<NativeRawQueryResult> executeRawAsync(const std::optional<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>>& params) = 0;
+      virtual margelo::nitro::rnnitrosqlite::NativeQueryResult execute(const std::optional<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>& params) = 0;
+      virtual Promise<margelo::nitro::rnnitrosqlite::NativeQueryResult> executeAsync(const std::optional<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>& params) = 0;
+      virtual NativeRawQueryResult executeRaw(const std::optional<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>& params) = 0;
+      virtual Promise<NativeRawQueryResult> executeRawAsync(const std::optional<std::variant<std::vector<std::optional<std::variant<bool, ArrayBuffer, nitro::NullType, double, std::string>>>, margelo::nitro::rnnitrosqlite::SQLiteNamedQueryParams>>& params) = 0;
       virtual void finalize() = 0;
 
     protected:

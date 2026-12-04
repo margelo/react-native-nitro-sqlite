@@ -28,9 +28,9 @@ public:
   /** Reset and execute with new bindings. The execution mode selects storage for large results.
    * Throws after finalization or connection closure.
    */
-  NativeQueryResult execute(const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode);
+  NativeQueryResult execute(const std::optional<SQLiteQueryBindings>& params, SQLiteExecutionMode mode);
   /** Reset and execute with new bindings, returning rows as arrays of column values. */
-  NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryParams>& params);
+  NativeRawQueryResult executeRaw(const std::optional<SQLiteQueryBindings>& params);
   /** Release the native statement. Repeated calls are safe. */
   void finalize();
   /** Check whether the native statement has been released. */
@@ -46,7 +46,7 @@ private:
   explicit SQLitePreparedStatement(std::shared_ptr<State> state);
 
   template <typename Execute>
-  auto executeBound(const std::optional<SQLiteQueryParams>& params, Execute&& execute);
+  auto executeBound(const std::optional<SQLiteQueryBindings>& params, Execute&& execute);
 
   std::shared_ptr<State> _state;
 
@@ -70,21 +70,21 @@ void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& al
  * @param requireTransaction Check that SQLite is not in autocommit mode under the execution lock.
  */
 NativeQueryResult sqliteExecute(const SQLiteConnectionPtr& connection, const std::string& query,
-                                const std::optional<SQLiteQueryParams>& params, SQLiteExecutionMode mode,
+                                const std::optional<SQLiteQueryBindings>& params, SQLiteExecutionMode mode,
                                 const SQLiteRowBatchHandler& onRows = nullptr, bool requireTransaction = false);
 
 /** Execute one statement, returning rows as arrays of column values.
  * @param requireTransaction Reject under the execution lock if SQLite has ended the transaction.
  */
 NativeRawQueryResult sqliteExecuteRaw(const SQLiteConnectionPtr& connection, const std::string& query,
-                                      const std::optional<SQLiteQueryParams>& params, bool requireTransaction = false);
+                                      const std::optional<SQLiteQueryBindings>& params, bool requireTransaction = false);
 
 SQLiteOperationResult sqliteExecuteCommand(const SQLiteConnectionPtr& connection, const std::string& query,
-                                           const std::optional<SQLiteQueryParams>& params = std::nullopt);
+                                           const std::optional<SQLiteQueryBindings>& params = std::nullopt);
 
 /** Execute one SQL statement for each parameter set, preparing it once. */
 SQLiteOperationResult sqliteExecuteCommandGroup(const SQLiteConnectionPtr& connection, const std::string& query,
-                                                const std::vector<SQLiteQueryParams>& parameterSets);
+                                                const std::vector<SQLiteQueryBindings>& parameterSets);
 
 /** Prepare one SQL statement on an open default or independent connection. */
 std::shared_ptr<SQLitePreparedStatement> sqlitePrepare(const SQLiteConnectionPtr& connection, const std::string& query);
