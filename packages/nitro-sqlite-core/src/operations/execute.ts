@@ -1,3 +1,4 @@
+import type { ReadCancellationSignal } from '../types'
 import { HybridNitroSQLite } from '../nitro'
 import type {
   ExecuteAsyncOptions,
@@ -94,7 +95,7 @@ export function executeAsyncManaged<Row extends QueryResultRow = never>(
   query: string,
   params?: SQLiteQueryParams,
   queueKey: DatabaseQueueKey = dbName,
-  signal?: AbortSignal,
+  signal?: ReadCancellationSignal,
 ): Promise<QueryResult<Row>> {
   return queueStatementAsync(
     queueKey,
@@ -108,7 +109,7 @@ export function executeAsyncNative<Row extends QueryResultRow = never>(
   query: string,
   params?: SQLiteQueryParams,
   requireTransaction?: boolean,
-  signal?: AbortSignal,
+  signal?: ReadCancellationSignal,
 ): Promise<QueryResult<Row>> {
   if (signal !== undefined) {
     return runWithReadCancellation(signal, (cancellation) =>
@@ -373,7 +374,7 @@ export function executeRawAsyncManaged(
   query: string,
   params: SQLiteQueryParams | undefined,
   queueKey: DatabaseQueueKey,
-  signal?: AbortSignal,
+  signal?: ReadCancellationSignal,
 ): Promise<NativeRawQueryResult> {
   return queueStatementAsync(
     queueKey,
@@ -387,7 +388,7 @@ export function executeRawAsyncNative(
   query: string,
   params?: SQLiteQueryParams,
   requireTransaction?: boolean,
-  signal?: AbortSignal,
+  signal?: ReadCancellationSignal,
 ): Promise<NativeRawQueryResult> {
   if (signal !== undefined) {
     return runWithReadCancellation(signal, (cancellation) =>

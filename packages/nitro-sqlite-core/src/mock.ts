@@ -1,3 +1,4 @@
+import type { ReadCancellationSignal } from './types'
 /**
  * Adapted from the Onyx SQLite mock originally authored by Hubert Sosinski.
  * https://github.com/Expensify/react-native-onyx/blob/main/tests/unit/mocks/sqliteMock.ts
@@ -78,7 +79,7 @@ export function open(options: ConnectionOptions): MockConnection {
   const runAsync = async <Result>(
     callback: () => Result,
     exclusive = false,
-    signal?: AbortSignal,
+    signal?: ReadCancellationSignal,
   ) => {
     const enqueue = exclusive ? queueOperationAsync : queueStatementAsync
     return enqueue(

@@ -3,9 +3,9 @@ import {
   SQLiteError,
   SQLiteExceptionType,
   open,
-} from 'react-native-nitro-sqlite'
-import { expect, it } from '@tests/TestApi'
-import { TEST_DB_NAME, testDb } from '@tests/db'
+} from '@example-sqlite/core'
+import { expect, it } from '../../../TestApi'
+import { TEST_DB_NAME, testDb } from '../../../db'
 
 const slowRead = `
   WITH RECURSIVE numbers(value) AS (
@@ -32,7 +32,7 @@ export default function registerReadCancellationUnitTests() {
     ]) {
       expect(
         (await failureOf(testDb.executeRawAsync(sql, undefined, options))).type,
-      ).toBe(NitroSQLiteExceptionType.SqlExecutionError)
+      ).toBe(SQLiteExceptionType.SqlExecutionError)
     }
     expect(
       (
@@ -65,6 +65,7 @@ export default function registerReadCancellationUnitTests() {
         undefined,
         notifyFirstBatch,
         undefined,
+        undefined,
         activeToken,
       ),
     )
@@ -84,22 +85,19 @@ export default function registerReadCancellationUnitTests() {
       })
       next = following
       controller.abort()
-      expect((await queued).type).toBe(
-        SQLiteExceptionType.OperationCancelled,
-      )
+      expect((await queued).type).toBe(SQLiteExceptionType.OperationCancelled)
       expect((await independent.executeRawAsync('SELECT 9')).rows).toEqual([
         [9],
       ])
 
       activeToken.cancel()
-      expect((await active).type).toBe(
-        SQLiteExceptionType.OperationCancelled,
-      )
+      expect((await active).type).toBe(SQLiteExceptionType.OperationCancelled)
       expect((await following).rows.item(0)).toEqual({ value: 3 })
       const afterCompletion = native.createReadCancellation()
       await native.executeRawAsync(
         TEST_DB_NAME,
         'SELECT 4',
+        undefined,
         undefined,
         afterCompletion,
       )
@@ -128,9 +126,7 @@ export default function registerReadCancellationUnitTests() {
     // This query returns no rows until its entire input has been read.
     const abort = setTimeout(() => controller.abort(), 25)
     try {
-      expect((await pending).type).toBe(
-        SQLiteExceptionType.OperationCancelled,
-      )
+      expect((await pending).type).toBe(SQLiteExceptionType.OperationCancelled)
       expect(
         (
           await prepared.executeRawAsync([4], {
@@ -161,6 +157,7 @@ export default function registerReadCancellationUnitTests() {
         undefined,
         notifyStarted,
         undefined,
+        undefined,
         token,
       ),
     )
@@ -172,15 +169,21 @@ export default function registerReadCancellationUnitTests() {
       token.cancel()
       native.close(name)
       isOpen = false
-      expect((await active).type).toBe(
-        NitroSQLiteExceptionType.OperationCancelled,
-      )
+      expect((await active).type).toBe(SQLiteExceptionType.OperationCancelled)
       token.cancel()
       native.open(name)
       isOpen = true
       const next = native.createReadCancellation()
       expect(
-        (await native.executeRawAsync(name, 'SELECT 42', undefined, next)).rows,
+        (
+          await native.executeRawAsync(
+            name,
+            'SELECT 42',
+            undefined,
+            undefined,
+            next,
+          )
+        ).rows,
       ).toEqual([[42]])
     } finally {
       token.cancel()

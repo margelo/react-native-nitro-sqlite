@@ -1,3 +1,4 @@
+import type { ReadCancellationSignal } from '../types'
 import { HybridNitroSQLite } from '../nitro'
 import { callNativeAsync } from '../nativePromise'
 import SQLiteError, { SQLiteExceptionType } from '../SQLiteError'
@@ -5,7 +6,7 @@ import { readCancellationError } from '../readCancellationError'
 import type { ReadCancellation } from '../specs/ReadCancellation.nitro'
 
 export function runWithReadCancellation<Result>(
-  signal: AbortSignal,
+  signal: ReadCancellationSignal,
   run: (cancellation: ReadCancellation) => Promise<Result>,
 ): Promise<Result> {
   if (signal.aborted)

@@ -1,3 +1,4 @@
+import type { ReadCancellationSignal } from './types'
 import SQLiteError from './SQLiteError'
 import { readCancellationError } from './readCancellationError'
 
@@ -73,7 +74,7 @@ export function getDatabaseQueue(dbName: DatabaseQueueKey) {
 export function queueOperationAsync<Result>(
   dbName: DatabaseQueueKey,
   callback: () => Promise<Result>,
-  signal?: AbortSignal,
+  signal?: ReadCancellationSignal,
 ): Promise<Result> {
   return enqueueOperation(dbName, 'exclusive', callback, signal)
 }
@@ -81,7 +82,7 @@ export function queueOperationAsync<Result>(
 export function queueStatementAsync<Result>(
   dbName: DatabaseQueueKey,
   callback: () => Promise<Result>,
-  signal?: AbortSignal,
+  signal?: ReadCancellationSignal,
 ): Promise<Result> {
   return enqueueOperation(dbName, 'statement', callback, signal)
 }
@@ -98,7 +99,7 @@ function enqueueOperation<Result>(
   dbName: DatabaseQueueKey,
   kind: 'statement' | 'exclusive',
   callback: () => Promise<Result>,
-  signal?: AbortSignal,
+  signal?: ReadCancellationSignal,
 ): Promise<Result> {
   if (signal?.aborted)
     return Promise.reject(readCancellationError(signal?.reason))

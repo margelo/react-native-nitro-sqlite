@@ -78,6 +78,7 @@ const requiredExports = {
     'ConnectionOptions',
     'QueryResult',
     'ExecuteAsyncOptions',
+    'ReadCancellationSignal',
     'ReadCancellation',
     'Transaction',
     'BatchQueryCommand',

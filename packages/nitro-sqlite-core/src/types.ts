@@ -179,6 +179,32 @@ export type SQLiteValue =
  */
 export type SQLiteQueryParams = SQLiteValue[]
 
+/** The part of a standard `AbortSignal` used to cancel a read.
+ * Browser, React Native, and Node `AbortController.signal` values satisfy this interface.
+ * Standalone consumers do not need DOM or Node global type declarations.
+ */
+export interface ReadCancellationSignal {
+  /** Whether cancellation was requested before or during this read. */
+  readonly aborted: boolean
+  /** Original cancellation reason, preserved as the rejected SQLiteError's cause. */
+  readonly reason?: unknown
+  /** Subscribe to cancellation for the lifetime of this read.
+   * @param type The abort event.
+   * @param listener Callback invoked when cancellation is requested.
+   * @param options Use `once` to remove the listener after its first call.
+   */
+  addEventListener(
+    type: 'abort',
+    listener: () => void,
+    options?: { once?: boolean },
+  ): void
+  /** Unsubscribe when the read settles.
+   * @param type The abort event.
+   * @param listener Previously registered callback.
+   */
+  removeEventListener(type: 'abort', listener: () => void): void
+}
+
 /** Options for asynchronous reads on a connection or prepared statement. */
 export interface ExecuteAsyncOptions {
   /** Cancels this execution. When supplied, only read queries outside an explicit
@@ -189,7 +215,7 @@ export interface ExecuteAsyncOptions {
    * also rejects with `SqlExecutionError` and leaves that transaction intact.
    * An abort after native completion has no effect.
    */
-  signal?: AbortSignal
+  signal?: ReadCancellationSignal
 }
 
 /** A row keyed by result column names. */
