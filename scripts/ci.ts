@@ -84,6 +84,7 @@ function main(): void {
   }
   const dependencies =
     checks.typescript ||
+    checks.cpp_tests ||
     checks.expo_plugin ||
     checks.docs ||
     checks.android ||

@@ -5,6 +5,7 @@
 #include "SQLiteUtils.hpp"
 #include "sqlite/sqlite3.h"
 #include <NitroModules/ArrayBuffer.hpp>
+#include <algorithm>
 #include <cmath>
 #include <ctime>
 #include <exception>
@@ -14,7 +15,7 @@
 #include <mutex>
 #include <optional>
 #include <sstream>
-#include <unistd.h>
+#include <string_view>
 
 #ifdef NITRO_SQLITE_VEC
 // Angle-bracket so it resolves via -I (CocoaPods intercepts quoted includes).
@@ -28,14 +29,55 @@ namespace margelo::nitro::nitrosqlite {
 static constexpr double kInt64MinAsDouble = static_cast<double>(std::numeric_limits<int64_t>::min());
 static constexpr double kInt64UpperBoundAsDouble = -kInt64MinAsDouble;
 
+namespace {
+
+  std::string normalizeDatabaseAlias(const std::string& alias) {
+    const auto first = alias.find_first_not_of(" \t\r\n\f\v");
+    if (first == std::string::npos)
+      return alias;
+    const auto last = alias.find_last_not_of(" \t\r\n\f\v");
+    const std::string_view token(alias.data() + first, last - first + 1);
+    const auto isIdentifierStart = [](unsigned char character) {
+      return character == '_' || character >= 0x80 || (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
+    };
+    if (alias.find('\v') == std::string::npos && isIdentifierStart(token.front()) &&
+        std::all_of(token.begin() + 1, token.end(), [&](unsigned char character) {
+          return isIdentifierStart(character) || character == '$' || (character >= '0' && character <= '9');
+        })) {
+      return std::string(token);
+    }
+    if (token.size() < 2)
+      return alias;
+    const char opening = token.front();
+    const char closing = opening == '[' ? ']' : opening;
+    const bool isQuoted = opening == '"' || opening == '\'' || opening == '`' || opening == '[';
+    if (!isQuoted || token.back() != closing)
+      return alias;
+
+    std::string name;
+    name.reserve(token.size() - 2);
+    for (size_t index = 1; index < token.size() - 1; index++) {
+      if (token[index] == closing) {
+        // Only a complete quoted token is legacy syntax. Other input remains a raw name.
+        if (opening == '[' || index + 1 == token.size() - 1 || token[index + 1] != closing)
+          return alias;
+        index++;
+      }
+      name.push_back(token[index]);
+    }
+    return name;
+  }
+
+} // namespace
+
 void sqliteOpenDb(DatabaseConnections& connections, const std::string& dbName, const std::string& docPath, bool readOnly,
                   const std::optional<std::string>& encryptionKey) {
 #ifdef NITRO_SQLITE_VEC
   // Register before opening so the connection exposes vec0 + vec_*.
   margelo::nitrosqlitevec::registerVectorExtensions();
 #endif
-  const std::string dbPath = readOnly ? docPath + "/" + dbName : get_db_path(dbName, docPath);
-  connections.open(dbName, dbPath, readOnly, encryptionKey);
+  const std::string dbPath = readOnly ? docPath + "/" + dbName : getWritableDatabasePath(dbName, docPath);
+  connections.open(dbName, pathFromUtf8(dbPath), readOnly, encryptionKey);
 }
 
 std::string sqliteOpenConnection(DatabaseConnections& connections, const std::string& dbName, const std::string& docPath, bool readOnly,
@@ -46,17 +88,15 @@ std::string sqliteOpenConnection(DatabaseConnections& connections, const std::st
 #ifdef NITRO_SQLITE_VEC
   margelo::nitrosqlitevec::registerVectorExtensions();
 #endif
-  const std::string dbPath = readOnly ? docPath + "/" + dbName : get_db_path(dbName, docPath);
-  return connections.openIndependent(dbPath, readOnly, encryptionKey);
+  const std::string dbPath = readOnly ? docPath + "/" + dbName : getWritableDatabasePath(dbName, docPath);
+  return connections.openIndependent(pathFromUtf8(dbPath), readOnly, encryptionKey);
 }
 
 void sqliteAttachDb(const SQLiteConnectionPtr& connection, const std::string& docPath, const std::string& databaseToAttach,
                     const std::string& alias) {
-  std::string dbPath = get_db_path(databaseToAttach, docPath);
-  std::string statement = "ATTACH DATABASE '" + dbPath + "' AS " + alias;
-
+  std::string dbPath = getWritableDatabasePath(databaseToAttach, docPath);
   try {
-    sqliteExecuteCommand(connection, statement);
+    sqliteExecuteCommand(connection, "ATTACH DATABASE ? AS ?", SQLiteQueryParams{dbPath, normalizeDatabaseAlias(alias)});
   } catch (SQLiteException& e) {
     throw SQLiteException(SQLiteExceptionType::UnableToAttachToDatabase,
                           connection->name + " was unable to attach another database: " + std::string(e.what()));
@@ -64,10 +104,8 @@ void sqliteAttachDb(const SQLiteConnectionPtr& connection, const std::string& do
 }
 
 void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& alias) {
-  std::string statement = "DETACH DATABASE " + alias;
-
   try {
-    sqliteExecuteCommand(connection, statement);
+    sqliteExecuteCommand(connection, "DETACH DATABASE ?", SQLiteQueryParams{normalizeDatabaseAlias(alias)});
   } catch (SQLiteException& e) {
     throw SQLiteException(SQLiteExceptionType::UnableToAttachToDatabase,
                           connection->name + " was unable to detach database: " + std::string(e.what()));
@@ -78,9 +116,9 @@ void sqliteRemoveDb(DatabaseConnections& connections, const std::string& dbName,
                     const std::optional<std::string>& connectionId, const std::optional<std::string>& otherDocPath) {
   std::optional<std::filesystem::path> otherPath;
   if (otherDocPath) {
-    otherPath = std::filesystem::path(*otherDocPath) / dbName;
+    otherPath = pathFromUtf8(*otherDocPath) / pathFromUtf8(dbName);
   }
-  connections.drop(dbName, std::filesystem::path(docPath) / dbName, connectionId, otherPath);
+  connections.drop(dbName, pathFromUtf8(docPath) / pathFromUtf8(dbName), connectionId, otherPath);
 }
 
 void bindStatement(sqlite3_stmt* statement, const SQLiteQueryParams& values) {

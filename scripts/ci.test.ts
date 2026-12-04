@@ -240,6 +240,33 @@ test('platform test overlays do not rebuild native apps', () => {
   assert.equal(checks.macos, false)
 })
 
+test('UTF-8 path helpers select native C++ regressions', () => {
+  const checks = selectChecks(
+    ['packages/nitro-sqlite-core/cpp/SQLiteUtils.hpp'],
+    false,
+  )
+  assert.equal(checks.cpp_tests, true)
+})
+
+test('host C++ dependency headers and Nitro patches select regressions', () => {
+  for (const file of [
+    'package.json',
+    'bun.lock',
+    'bunfig.toml',
+    'examples/react-native/package.json',
+    'packages/react-native-nitro-sqlite/package.json',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteStatementCache.hpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteException.hpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteLogs.hpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteTypes.hpp',
+    'packages/react-native-nitro-sqlite/cpp/SQLiteQueryResults.hpp',
+    'packages/react-native-nitro-sqlite/nitrogen/generated/shared/c++/include/RNNitroSQLite/NativeRawQueryResult.hpp',
+    'patches/react-native-nitro-modules+1.0.0.patch',
+  ]) {
+    assert.equal(selectChecks([file], false).cpp_tests, true, file)
+  }
+})
+
 test('generated platform bindings do not trigger the other mobile platform', () => {
   const checks = selectChecks(
     [

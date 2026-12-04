@@ -126,6 +126,19 @@ void testReuseAfterError(sqlite3* db) {
   cache.put(sql, statement, checkout);
 }
 
+void testRepeatedLongSql(sqlite3* db) {
+  SQLiteStatementCache::Checkout checkout;
+  SQLiteStatementCache cache;
+  const std::string sql = "SELECT 1 /* " + std::string(512, 'x') + " */";
+  sqlite3_stmt* statement = prepare(db, sql);
+  cache.put(sql, statement, checkout);
+  for (size_t i = 0; i < 256; i++) {
+    expect(cache.take(sql, checkout) == statement, "long SQL keeps its index entry across repeated checkouts");
+    cache.put(sql, statement, checkout);
+  }
+  expect(liveStatements(db) == 1, "repeated long SQL checkouts retain only one statement");
+}
+
 void testClear(sqlite3* db) {
   SQLiteStatementCache::Checkout checkout;
   SQLiteStatementCache cache;
@@ -165,6 +178,7 @@ int main() {
     testEviction(db);
     testReuseAfterError(db);
     testClear(db);
+    testRepeatedLongSql(db);
     expect(liveStatements(db) == 0, "destroying the cache finalizes its statements");
     expect(sqlite3_close(db) == SQLITE_OK, "the database closes without any live statements");
     std::cout << "[PASS] statement cache reuse, reentrancy, eviction, error recovery and cleanup\n";

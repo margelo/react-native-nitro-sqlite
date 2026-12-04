@@ -12,8 +12,10 @@
 #include <sqlite3.h>
 #include <stdexcept>
 #include <string>
+#ifndef _WIN32
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 
 namespace fs = std::filesystem;
 using namespace margelo::nitro::nitrosqlite;
@@ -119,9 +121,11 @@ void preservesSourceWhenCopyingAnAuxiliaryFileFails();
 void removesOrphanedSourceJournalsAfterAnInterruptedMigration();
 void removesEveryDatabaseGenerationFile();
 void reportsCleanupFailureForNonemptyDatabaseDirectory();
+#ifndef _WIN32
 void recoversCommittedWalAfterMigration();
 void rollsBackHotJournalAfterMigration();
 void runWithoutCleanShutdown(const std::function<void()>& action);
+#endif
 void writeFile(const fs::path& path, const std::string& contents);
 std::string readFile(const fs::path& path);
 
@@ -142,8 +146,10 @@ int main() {
       {"removes orphaned source journals after an interrupted migration", removesOrphanedSourceJournalsAfterAnInterruptedMigration},
       {"removes every database generation file", removesEveryDatabaseGenerationFile},
       {"reports cleanup failure for a nonempty database directory", reportsCleanupFailureForNonemptyDatabaseDirectory},
+#ifndef _WIN32
       {"recovers committed WAL content after migration", recoversCommittedWalAfterMigration},
       {"rolls back a hot journal after migration", rollsBackHotJournalAfterMigration},
+#endif
   };
 
   int failures = 0;
@@ -293,6 +299,8 @@ void reportsCleanupFailureForNonemptyDatabaseDirectory() {
   expect(readFile(directory / (dbName + "-wal")) == "must remain untouched", "cleanup should stop before deleting another generation file");
 }
 
+#ifndef _WIN32
+// These fixtures simulate a crash with fork(), which is unavailable on Windows.
 void recoversCommittedWalAfterMigration() {
   TemporaryDirectory temporaryDirectory;
   const auto source = temporaryDirectory.path / "Documents";
@@ -401,6 +409,8 @@ void runWithoutCleanShutdown(const std::function<void()>& action) {
   expect(waitResult == child, "failed to wait for crash-test child process");
   expect(WIFEXITED(status) && WEXITSTATUS(status) == EXIT_SUCCESS, "crash-test child process failed");
 }
+
+#endif
 
 void writeFile(const fs::path& path, const std::string& contents) {
   fs::create_directories(path.parent_path());

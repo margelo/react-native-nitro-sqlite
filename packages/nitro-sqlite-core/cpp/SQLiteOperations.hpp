@@ -58,9 +58,15 @@ void sqliteRemoveDb(DatabaseConnections& connections, const std::string& dbName,
                     const std::optional<std::string>& connectionId = std::nullopt,
                     const std::optional<std::string>& otherDocPath = std::nullopt);
 
+/** Attach a UTF-8 filename under a raw or complete SQL-quoted schema alias. Throws UnableToAttachToDatabase on failure.
+ * Complete legacy double, single, backtick and bracket quoting is decoded before binding.
+ * Surrounding SQL whitespace is ignored for bare identifiers; quoted names retain their inner whitespace.
+ * Other aliases and the filename are bound as data, so SQL is never evaluated.
+ */
 void sqliteAttachDb(const SQLiteConnectionPtr& connection, const std::string& docPath, const std::string& databaseToAttach,
                     const std::string& alias);
 
+/** Detach a raw or complete SQL-quoted schema alias using the same decoding as attach. Throws UnableToAttachToDatabase on failure. */
 void sqliteDetachDb(const SQLiteConnectionPtr& connection, const std::string& alias);
 
 /** Execute one statement. With @p onRows, full batches of rows go to it as they are read and the

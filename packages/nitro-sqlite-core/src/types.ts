@@ -41,13 +41,16 @@ export interface Connection {
    */
   delete(): void
   /** Attach another database under `alias` for queries against this connection.
-   * @param dbNameToAttach File name of the database to attach.
-   * @param alias SQL schema name for the attached database.
+   * @param dbNameToAttach File name of the database to attach, including Unicode characters or apostrophes.
+   * @param alias SQL schema name, either raw or a complete SQL-quoted identifier.
+   * Complete double, single, backtick, or bracket quoting is decoded for compatibility.
+   * Surrounding SQL whitespace is ignored for a bare identifier; quote it to retain that whitespace.
+   * Quote the alias as an SQL identifier when referencing it in a query.
    * @param location Directory relative to the platform database directory.
    */
   attach(dbNameToAttach: string, alias: string, location?: string): void
   /** Detach the database identified by `alias`.
-   * @param alias SQL schema name used when attaching the database.
+   * @param alias Raw or SQL-quoted schema name used when attaching the database.
    */
   detach(alias: string): void
   /** Run a callback in a queued transaction. The callback must use `tx` for database work.

@@ -138,7 +138,18 @@
     "packages/nitro-sqlite/package.json",
     "packages/nitro-sqlite/nitro.json",
     "packages/nitro-sqlite/platform/cpp/**",
-    "packages/nitro-sqlite/src/specs/**"
+    "packages/nitro-sqlite/src/specs/**",
+    "packages/nitro-sqlite-core/cpp/*.hpp",
+    "packages/nitro-sqlite-core/cpp/SQLiteImportSqlFile.*",
+    "packages/nitro-sqlite-core/cpp/hybridObjects/**",
+    "packages/react-native-nitro-sqlite/cpp/*.hpp",
+    "packages/react-native-nitro-sqlite/cpp/SQLiteImportSqlFile.*",
+    "packages/react-native-nitro-sqlite/nitrogen/generated/shared/**",
+    "packages/nitro-sqlite/nitrogen/generated/shared/**",
+    "patches/react-native-nitro-modules*",
+    "bunfig.toml",
+    "scripts/prepare-cpp-test-headers.cjs",
+    "examples/react-native/package.json"
   ],
   "docs": [
     ".github/workflows/**",

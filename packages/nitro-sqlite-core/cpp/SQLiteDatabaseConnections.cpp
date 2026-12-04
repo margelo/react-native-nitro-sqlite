@@ -2,6 +2,7 @@
 #include "SQLiteDatabaseMigration.hpp"
 #include "SQLiteException.hpp"
 #include "SQLiteLogs.hpp"
+#include "SQLiteUtils.hpp"
 #include <array>
 #include <condition_variable>
 #include <cstring>
@@ -60,13 +61,13 @@ namespace {
     if (mode != 'r' && mode != 'w') {
       return std::nullopt;
     }
-    return IndependentId{fs::path(key.substr(separator + 2)), mode == 'r'};
+    return IndependentId{pathFromUtf8(key.substr(separator + 2)), mode == 'r'};
   }
 
   std::string connectionLabel(const std::string& key) {
     const auto independent = parseIndependentId(key);
     if (independent) {
-      return independent->physicalPath.string();
+      return pathToUtf8(independent->physicalPath);
     }
     return key.find('\0') == std::string::npos ? key : "invalid connection ID";
   }
@@ -82,7 +83,7 @@ namespace {
     int result;
     while ((result = sqlite3_step(statement.get())) == SQLITE_ROW) {
       const auto* rawPath = reinterpret_cast<const char*>(sqlite3_column_text(statement.get(), 2));
-      if (rawPath != nullptr && rawPath[0] != '\0' && predicate(fs::path(rawPath))) {
+      if (rawPath != nullptr && rawPath[0] != '\0' && predicate(pathFromUtf8(rawPath))) {
         return true;
       }
     }
@@ -354,7 +355,7 @@ void DatabaseConnections::open(const std::string& key, const fs::path& path, boo
 
 std::string DatabaseConnections::openIndependent(const fs::path& path, bool readOnly, const std::optional<std::string>& encryptionKey) {
   std::lock_guard lock(lifecycleMutex);
-  if (path.string().find('\0') != std::string::npos) {
+  if (path.native().find(fs::path::value_type{}) != fs::path::string_type::npos) {
     throw SQLiteException(SQLiteExceptionType::DatabaseCannotBeOpened, "Database path contains a NUL byte");
   }
   if (sqlite3_threadsafe() == 0) {
@@ -363,14 +364,14 @@ std::string DatabaseConnections::openIndependent(const fs::path& path, bool read
   // NUL cannot occur in a filesystem name. The ID cannot collide with a legacy database key.
   const auto physicalPath = canonicalDatabasePath(path);
   const std::string key = std::string(1, '\0') + kIndependentPrefix + std::to_string(++processConnections().nextConnectionId) +
-                          std::string(1, '\0') + (readOnly ? "r" : "w") + physicalPath.string();
+                          std::string(1, '\0') + (readOnly ? "r" : "w") + pathToUtf8(physicalPath);
   openKey(key, path, readOnly, encryptionKey);
   return key;
 }
 
 void DatabaseConnections::openKey(const std::string& key, const fs::path& path, bool readOnly,
                                   const std::optional<std::string>& encryptionKey) {
-  if (path.string().find('\0') != std::string::npos) {
+  if (path.native().find(fs::path::value_type{}) != fs::path::string_type::npos) {
     throw SQLiteException(SQLiteExceptionType::DatabaseCannotBeOpened, "Database path contains a NUL byte");
   }
   validateEncryptionKey(encryptionKey);
@@ -380,7 +381,7 @@ void DatabaseConnections::openKey(const std::string& key, const fs::path& path, 
   // per-call connection mutex would only add a lock and unlock to each API call.
   const int flags = (readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE) | SQLITE_OPEN_NOMUTEX;
   sqlite3* rawDatabase = nullptr;
-  const int result = sqlite3_open_v2(physicalPath.string().c_str(), &rawDatabase, flags, nullptr);
+  const int result = sqlite3_open_v2(pathToUtf8(physicalPath).c_str(), &rawDatabase, flags, nullptr);
   std::unique_ptr<sqlite3, decltype(&sqlite3_close_v2)> database(rawDatabase, sqlite3_close_v2);
   if (result != SQLITE_OK) {
     const std::string message = rawDatabase == nullptr ? sqlite3_errstr(result) : sqlite3_errmsg(rawDatabase);
@@ -490,7 +491,7 @@ void DatabaseConnections::drop(const std::string& dbName, const fs::path& path, 
   validateDatabaseName(dbName);
   const auto target = canonicalDatabasePath(path);
   if (!fs::exists(target)) {
-    throw SQLiteException::DatabaseFileNotFound(target.string());
+    throw SQLiteException::DatabaseFileNotFound(pathToUtf8(target));
   }
   const auto key = connectionId.value_or(dbName);
   const auto live = connections.find(key);
@@ -517,16 +518,16 @@ void DatabaseConnections::drop(const std::string& dbName, const fs::path& path, 
       throw SQLiteException(SQLiteExceptionType::SqlExecutionError, "Database is in use by another connection");
     }
     if (!fs::exists(target)) {
-      throw SQLiteException::DatabaseFileNotFound(target.string());
+      throw SQLiteException::DatabaseFileNotFound(pathToUtf8(target));
     }
     if (connectionToClose) {
       close(key);
     }
-    if (!removeDatabaseFiles(target.filename().string(), target.parent_path())) {
+    if (!removeDatabaseFiles(pathToUtf8(target.filename()), target.parent_path())) {
       throw SQLiteException(SQLiteExceptionType::SqlExecutionError, "Could not remove database files");
     }
     if (otherPath) {
-      removeDatabaseFiles(otherPath->filename().string(), otherPath->parent_path());
+      removeDatabaseFiles(pathToUtf8(otherPath->filename()), otherPath->parent_path());
     }
   });
 }

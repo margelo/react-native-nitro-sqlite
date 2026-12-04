@@ -47,6 +47,8 @@ const db = open({ name: 'catalog.sqlite', location: 'databases' })
 
 Only pass database names and locations you control. The library does not validate path segments such as `..`.
 
+SQLite treats an attached database name as a filename and its alias as a schema name. `attach()` preserves Unicode characters and apostrophes in filenames, including on Windows. Aliases can contain spaces and quotes. Complete SQL-quoted aliases retain their legacy meaning; see [attachment alias compatibility](/docs/guides/attach-databases#file-paths-and-aliases). Use a quoted SQL identifier when querying such an alias, and pass the same alias form to `detach()`.
+
 To open a prepopulated database, copy the SQLite file into the intended app directory before calling `open()`. Use the same `name` and `location` when you open it. A missing file creates a new, empty database, so verify the copy if your schema must already exist. See [file lifetimes](/docs/concepts/databases-and-connections#file-lifetimes) for WAL companion files.
 
 The platform pages describe storage settings for [iOS](/docs/configuration/ios#database-location) and [Android](/docs/configuration/android#database-location) in both hosts, and [macOS](/docs/configuration/macos) in React Native. See [supported platforms](/docs/supported-platforms) for the host and operating system combinations. The generated [`Connection` reference](/api/react-native-nitro-sqlite/interfaces/Connection) lists the lifecycle methods.

@@ -177,6 +177,31 @@ clang++ \
   -o /tmp/databaseConnectionsThreadsafeTests
 /tmp/databaseConnectionsThreadsafeTests
 
+header_directory=$(mktemp -d)
+trap 'rm -rf "$header_directory"' EXIT
+node scripts/prepare-cpp-test-headers.cjs "$header_directory"
+clang++ \
+  -std=c++20 \
+  -Wall -Wextra -Werror \
+  -I"$header_directory" -I"$header_directory/NitroModules" \
+  -Ipackages/react-native-nitro-sqlite/cpp/sqlite \
+  -Inode_modules/react-native/ReactCommon/jsi \
+  -Ipackages/react-native-nitro-sqlite/cpp \
+  -Ipackages/react-native-nitro-sqlite/nitrogen/generated/shared/c++/include \
+  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseConnections.cpp \
+  packages/react-native-nitro-sqlite/cpp/SQLiteDatabaseMigration.cpp \
+  packages/react-native-nitro-sqlite/cpp/SQLiteOperations.cpp \
+  packages/react-native-nitro-sqlite/cpp/SQLiteImportSqlFile.cpp \
+  packages/react-native-nitro-sqlite/cpp/SQLiteQueryResults.cpp \
+  packages/react-native-nitro-sqlite/cpp/SQLiteJSON.cpp \
+  packages/react-native-nitro-sqlite/cpp/NativeQueryResult.cpp \
+  node_modules/react-native-nitro-modules/cpp/core/src/ArrayBuffer.cpp \
+  node_modules/react-native/ReactCommon/jsi/jsi/jsi.cpp \
+  packages/react-native-nitro-sqlite/tests/cpp/databasePaths.test.cpp \
+  /tmp/sqlite3.o -ldl -lm -pthread \
+  -o /tmp/databasePathsTests
+/tmp/databasePathsTests
+
 if [ -n "${NITRO_SQLITE_HERMES_DIR:-}" ]; then
   bash scripts/test-cpp-hermes.sh
 else
