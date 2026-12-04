@@ -15,6 +15,7 @@ target_sources(RNNitroSQLite PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/RNNitroSQLiteOnLoad.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridNitroSQLiteSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridPreparedStatementSpecClass.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/HybridReadCancellationSpecClass.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JHybridPlatformContextSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/BatchQueryCommand.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/BatchQueryResult.cpp"
@@ -22,6 +23,7 @@ target_sources(RNNitroSQLite PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/FileLoadResult.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridNitroSQLiteSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridPreparedStatementSpec.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/HybridReadCancellationSpec.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../shared/c++/NativeRawQueryResult.cpp"
 )
 

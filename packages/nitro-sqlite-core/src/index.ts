@@ -39,6 +39,7 @@ export {
 export type { DatabaseQueueKey } from './DatabaseQueue'
 export type { NitroSQLite as NativeSQLite } from './specs/NitroSQLite.nitro'
 export type { PreparedStatement as NativePreparedStatement } from './specs/PreparedStatement.nitro'
+export type { ReadCancellation } from './specs/ReadCancellation.nitro'
 export type {
   NativeQueryResult,
   NativeQueryResultBinding,

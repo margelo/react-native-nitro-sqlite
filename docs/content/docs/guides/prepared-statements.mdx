@@ -48,6 +48,8 @@ try {
 
 `execute()` blocks its JavaScript caller until SQLite finishes. `executeAsync()` runs native database work on a background thread and resolves with the result. Await each execution when a later one depends on its write. The statement can be reused after an execution error, provided the error has not made the database unusable.
 
+Pass `{ signal }` as the second argument to `executeAsync(params, options)` or `executeRawAsync(params, options)` to [cancel one read](/docs/guides/sync-and-async#cancel-an-async-read). The statement stays prepared after cancellation. Await the rejected execution before reusing or finalizing it.
+
 ## Connection ordering and cleanup
 
 On a managed connection, `executeAsync()` runs in submission order with the connection's other async calls. It waits for earlier work, and later work starts only after it completes. While async work is pending, synchronous `prepare()`, `execute()`, `finalize()`, and `close()` on that connection throw a busy error. Await the last execution before finalizing, then finalize before closing the connection. `isFinalized` reports whether the statement has been finalized; executing it afterward throws.

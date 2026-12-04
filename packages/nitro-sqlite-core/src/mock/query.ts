@@ -133,7 +133,8 @@ export function executeBatch(
   return { rowsAffected }
 }
 
-function getBindings(query: string, params?: SQLiteQueryParams) {
+/** @internal Normalize positional bindings for execution or EXPLAIN validation. */
+export function getBindings(query: string, params?: SQLiteQueryParams) {
   const { names, positionalCount } = extractParameters(query)
   if (names.length === 0) {
     const values = params?.map(toBoundValue) ?? []

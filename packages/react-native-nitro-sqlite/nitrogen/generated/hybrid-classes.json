@@ -47,6 +47,22 @@
         },
         "language": "c++"
       }
+    },
+    "ReadCancellation": {
+      "android": {
+        "implementation": {
+          "className": "HybridReadCancellation",
+          "include": "\"hybridObjects/HybridReadCancellation.hpp\""
+        },
+        "language": "c++"
+      },
+      "apple": {
+        "implementation": {
+          "className": "HybridReadCancellation",
+          "include": "\"hybridObjects/HybridReadCancellation.hpp\""
+        },
+        "language": "c++"
+      }
     }
   }
 }

@@ -179,6 +179,45 @@ export type SQLiteValue =
  */
 export type SQLiteQueryParams = SQLiteValue[]
 
+/** The part of a standard `AbortSignal` used to cancel a read.
+ * Browser, React Native, and Node `AbortController.signal` values satisfy this interface.
+ * Standalone consumers do not need DOM or Node global type declarations.
+ */
+export interface ReadCancellationSignal {
+  /** Whether cancellation was requested before or during this read. */
+  readonly aborted: boolean
+  /** Original cancellation reason, preserved as the rejected SQLiteError's cause. */
+  readonly reason?: unknown
+  /** Subscribe to cancellation for the lifetime of this read.
+   * @param type The abort event.
+   * @param listener Callback invoked when cancellation is requested.
+   * @param options Use `once` to remove the listener after its first call.
+   */
+  addEventListener(
+    type: 'abort',
+    listener: () => void,
+    options?: { once?: boolean },
+  ): void
+  /** Unsubscribe when the read settles.
+   * @param type The abort event.
+   * @param listener Previously registered callback.
+   */
+  removeEventListener(type: 'abort', listener: () => void): void
+}
+
+/** Options for asynchronous reads on a connection or prepared statement. */
+export interface ExecuteAsyncOptions {
+  /** Cancels this execution. When supplied, only read queries outside an explicit
+   * transaction are allowed. Cancellation rejects with a `SQLiteError` of
+   * type `OperationCancelled`, with `signal.reason` as its `cause`. A signal
+   * supplied to writes, PRAGMAs, transaction commands, or `load_extension()`
+   * rejects with `SqlExecutionError`. A read inside an explicit transaction
+   * also rejects with `SqlExecutionError` and leaves that transaction intact.
+   * An abort after native completion has no effect.
+   */
+  signal?: ReadCancellationSignal
+}
+
 /** A row keyed by result column names. */
 export type QueryResultRow = Record<string, SQLiteValue>
 
@@ -217,10 +256,12 @@ export type ExecuteQuery = <Row extends QueryResultRow = QueryResultRow>(
 /** Queue one SQL statement and resolve with its typed rows.
  * @param query SQL statement with optional positional placeholders.
  * @param params Values bound to the placeholders.
+ * @param options Optional cancellation signal for reads.
  */
 export type ExecuteAsyncQuery = <Row extends QueryResultRow = QueryResultRow>(
   query: string,
   params?: SQLiteQueryParams,
+  options?: ExecuteAsyncOptions,
 ) => Promise<QueryResult<Row>>
 
 /** Execute one SQL statement synchronously and return rows as arrays of column values.
@@ -236,10 +277,12 @@ export type ExecuteRawQuery = (
 /** Queue one SQL statement and resolve with rows as arrays of column values.
  * @param query SQL statement with optional positional placeholders.
  * @param params Values bound to the placeholders.
+ * @param options Optional cancellation signal for reads.
  */
 export type ExecuteRawAsyncQuery = (
   query: string,
   params?: SQLiteQueryParams,
+  options?: ExecuteAsyncOptions,
 ) => Promise<NativeRawQueryResult>
 
 /**
@@ -277,11 +320,13 @@ export type ExecutePreparedStatement = <
  * Queue a prepared statement execution and resolve with typed rows. Calls on the
  * same managed connection run in queue order.
  * @param params Values bound to the statement's positional placeholders.
+ * @param options Optional cancellation signal for reads.
  */
 export type ExecutePreparedStatementAsync = <
   Row extends QueryResultRow = QueryResultRow,
 >(
   params?: SQLiteQueryParams,
+  options?: ExecuteAsyncOptions,
 ) => Promise<QueryResult<Row>>
 
 /**
@@ -296,9 +341,11 @@ export type ExecuteRawPreparedStatement = (
 /**
  * Queue a prepared statement execution and resolve with rows as arrays of column values.
  * @param params Values bound to the statement's positional placeholders.
+ * @param options Optional cancellation signal for reads.
  */
 export type ExecuteRawPreparedStatementAsync = (
   params?: SQLiteQueryParams,
+  options?: ExecuteAsyncOptions,
 ) => Promise<NativeRawQueryResult>
 
 /** Handle valid only while its transaction callback and SQLite transaction are active.
@@ -320,12 +367,24 @@ export interface Transaction {
   rollback(): NativeQueryResult
   /** Execute within this transaction on the calling thread. */
   execute: ExecuteQuery
-  /** Execute within this transaction on a background thread. */
-  executeAsync: ExecuteAsyncQuery
+  /** Execute within this transaction on a background thread.
+   * @param query SQL statement with optional positional placeholders.
+   * @param params Values bound to the placeholders.
+   */
+  executeAsync: <Row extends QueryResultRow = QueryResultRow>(
+    query: string,
+    params?: SQLiteQueryParams,
+  ) => Promise<QueryResult<Row>>
   /** Execute within this transaction on the calling thread, returning rows as arrays of column values. */
   executeRaw: ExecuteRawQuery
-  /** Execute within this transaction on a background thread, returning rows as arrays of column values. */
-  executeRawAsync: ExecuteRawAsyncQuery
+  /** Execute within this transaction on a background thread, returning rows as arrays of column values.
+   * @param query SQL statement with optional positional placeholders.
+   * @param params Values bound to the placeholders.
+   */
+  executeRawAsync: (
+    query: string,
+    params?: SQLiteQueryParams,
+  ) => Promise<NativeRawQueryResult>
 }
 
 /** One command in a batch. A nested `params` array repeats the query for each parameter set. */

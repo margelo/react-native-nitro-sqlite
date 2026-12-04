@@ -73,7 +73,8 @@ void testReadPolicy(SQLiteConnection& connection) {
 
   for (const char* sql : {"PRAGMA user_version=9", "PRAGMA cache_size=17", "PRAGMA user_version", "BEGIN", "SAVEPOINT x",
                           "ATTACH ':memory:' AS other", "INSERT INTO notes VALUES(2)", "EXPLAIN INSERT INTO notes VALUES(2)",
-                          "EXPLAIN PRAGMA cache_size=17", "SELECT load_extension('missing')"}) {
+                          "EXPLAIN PRAGMA cache_size=17", "SELECT load_extension('missing')", "SELECT 1 FROM (SELECT load_extension(NULL))",
+                          "EXPLAIN SELECT 1 FROM (SELECT load_extension(NULL))"}) {
     auto prepared = prepare(database, sql);
     bool allowed = false;
     SQLiteOperationCancellation cancellation;
@@ -86,13 +87,15 @@ void testReadPolicy(SQLiteConnection& connection) {
     SQLiteOperationCancellation cancellation;
     SQLiteReadCancellationScope scope(connection, &cancellation);
     for (const char* sql : {"PRAGMA cache_size=17", "EXPLAIN PRAGMA cache_size=17", "PRAGMA user_version=9", "BEGIN",
-                            "INSERT INTO notes VALUES(2)", "SELECT load_extension('missing')"}) {
+                            "INSERT INTO notes VALUES(2)", "SELECT load_extension('missing')",
+                            "SELECT 1 FROM (SELECT load_extension(NULL))", "EXPLAIN SELECT 1 FROM (SELECT load_extension(NULL))"}) {
       sqlite3_stmt* statement = nullptr;
       const int status = sqlite3_prepare_v2(database, sql, -1, &statement, nullptr);
       sqlite3_finalize(statement);
       expect(status != SQLITE_OK, "unsafe SQL must be rejected during preparation");
     }
-    for (const char* sql : {"; -- comment\n SELECT 1", "VALUES(1)", "WITH t AS (SELECT 1) SELECT * FROM t", "EXPLAIN SELECT 1"}) {
+    for (const char* sql : {"; -- comment\n SELECT 1", "VALUES(1)", "WITH t AS (SELECT 1) SELECT * FROM t", "EXPLAIN SELECT 1",
+                            "WITH unused AS (SELECT load_extension(NULL)) SELECT 1"}) {
       auto statement = prepare(database, sql);
       scope.checkStatement(statement.get());
       expect(sqlite3_step(statement.get()) == SQLITE_ROW, "supported read syntax remains allowed");

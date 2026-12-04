@@ -1,3 +1,4 @@
+import type { ReadCancellationSignal } from './types'
 /**
  * Adapted from the Onyx SQLite mock originally authored by Hubert Sosinski.
  * https://github.com/Expensify/react-native-onyx/blob/main/tests/unit/mocks/sqliteMock.ts
@@ -15,8 +16,12 @@ import {
   queueStatementAsync,
   startOperationSync,
 } from './DatabaseQueue'
-import SQLiteError from './SQLiteError'
-import type { ConnectionOptions, PreparedStatement } from './types'
+import SQLiteError, { SQLiteExceptionType } from './SQLiteError'
+import type {
+  ConnectionOptions,
+  PreparedStatement,
+  SQLiteQueryParams,
+} from './types'
 import type { MockConnection } from './mock/MockConnection'
 import {
   executeBatch,
@@ -24,8 +29,10 @@ import {
   executePreparedRaw,
   executeQuery,
   executeRawQuery,
+  getBindings,
 } from './mock/query'
 import { runTransaction } from './mock/transaction'
+import { readCancellationError } from './readCancellationError'
 
 export type { MockConnection } from './mock/MockConnection'
 
@@ -72,9 +79,74 @@ export function open(options: ConnectionOptions): MockConnection {
   const runAsync = async <Result>(
     callback: () => Result,
     exclusive = false,
+    signal?: ReadCancellationSignal,
   ) => {
     const enqueue = exclusive ? queueOperationAsync : queueStatementAsync
-    return enqueue(queueKey, () => Promise.resolve().then(callback))
+    return enqueue(
+      queueKey,
+      () =>
+        Promise.resolve().then(() => {
+          if (signal?.aborted) throw readCancellationError(signal.reason)
+          return callback()
+        }),
+      signal,
+    )
+  }
+  const checkRead = (
+    query: string,
+    params?: SQLiteQueryParams,
+    statement?: Statement,
+  ) => {
+    const rejectRead = (message: string): never => {
+      throw new SQLiteError(message, {
+        type: SQLiteExceptionType.SqlExecutionError,
+      })
+    }
+    if (database.inTransaction) {
+      rejectRead('Cancellable reads require a connection outside a transaction')
+    }
+    // EXPLAIN still prepares its underlying SQL, including PRAGMA side effects.
+    const trivia = String.raw`(?:\s|--[^\n]*(?:\n|$)|/\*[\s\S]*?\*/)`
+    const prefix = new RegExp(
+      `^(?:${trivia}|;)*(?:EXPLAIN${trivia}+(?:QUERY${trivia}+PLAN${trivia}+)?)?`,
+      'i',
+    )
+    const readSql = query.replace(prefix, '')
+    if (!/^(?:SELECT|VALUES|WITH)\b/i.test(readSql)) {
+      rejectRead('Cancellation is only supported for read-only queries')
+    }
+    try {
+      const prepared =
+        statement ?? database.prepare<unknown[], Record<string, unknown>>(query)
+      if (!prepared.readonly) {
+        rejectRead('Cancellation is only supported for read-only queries')
+      }
+      // This backend has no authorizer hook. Compiled functions cover views and
+      // quoted names, but omit expressions SQLite removed during optimization.
+      const instructions = database
+        .prepare<
+          unknown[],
+          { opcode: string; p4: string | null }
+        >(`EXPLAIN ${readSql}`)
+        .all(...getBindings(readSql, params))
+      if (
+        instructions.some(
+          ({ opcode, p4 }) =>
+            (opcode === 'Function' || opcode === 'PureFunc') &&
+            p4?.toLowerCase().startsWith('load_extension('),
+        )
+      ) {
+        rejectRead('Cancellation does not support load_extension')
+      }
+      return prepared
+    } catch (error) {
+      const failure = SQLiteError.fromError(error)
+      if (failure.type !== undefined) throw failure
+      throw new SQLiteError(failure.message, {
+        type: SQLiteExceptionType.SqlExecutionError,
+        cause: error,
+      })
+    }
   }
   const close = () => {
     runSync(() => database.close())
@@ -114,12 +186,26 @@ export function open(options: ConnectionOptions): MockConnection {
     },
     execute: (query, params) =>
       runSync(() => executeQuery(database, query, params)),
-    executeAsync: (query, params) =>
-      runAsync(() => executeQuery(database, query, params)),
+    executeAsync: (query, params, queryOptions) =>
+      runAsync(
+        () =>
+          queryOptions?.signal === undefined
+            ? executeQuery(database, query, params)
+            : executePrepared(database, checkRead(query, params), params),
+        false,
+        queryOptions?.signal,
+      ),
     executeRaw: (query, params) =>
       runSync(() => executeRawQuery(database, query, params)),
-    executeRawAsync: (query, params) =>
-      runAsync(() => executeRawQuery(database, query, params)),
+    executeRawAsync: (query, params, queryOptions) =>
+      runAsync(
+        () =>
+          queryOptions?.signal === undefined
+            ? executeRawQuery(database, query, params)
+            : executePreparedRaw(database, checkRead(query, params), params),
+        false,
+        queryOptions?.signal,
+      ),
     executeBatch: (commands) => runSync(() => executeBatch(database, commands)),
     executeBatchAsync: (commands) =>
       runAsync(() => executeBatch(database, commands), true),
@@ -142,9 +228,27 @@ export function open(options: ConnectionOptions): MockConnection {
           return statement === undefined
         },
         execute: (params) => runSync(() => execute(params)),
-        executeAsync: (params) => runAsync(() => execute(params), true),
+        executeAsync: (params, queryOptions) =>
+          runAsync(
+            () => {
+              if (queryOptions?.signal !== undefined && statement !== undefined)
+                checkRead(query, params, statement)
+              return execute(params)
+            },
+            true,
+            queryOptions?.signal,
+          ),
         executeRaw: (params) => runSync(() => executeRaw(params)),
-        executeRawAsync: (params) => runAsync(() => executeRaw(params), true),
+        executeRawAsync: (params, queryOptions) =>
+          runAsync(
+            () => {
+              if (queryOptions?.signal !== undefined && statement !== undefined)
+                checkRead(query, params, statement)
+              return executeRaw(params)
+            },
+            true,
+            queryOptions?.signal,
+          ),
         finalize: () =>
           runSync(() => {
             // better-sqlite3 releases statement resources when the object is collected.

@@ -13,13 +13,14 @@
 #include <NitroModules/Null.hpp>
 #include <variant>
 #include <vector>
+#include <memory>
+#include <RNNitroSQLite/HybridReadCancellationSpec.hpp>
 #include <NitroModules/Promise.hpp>
 #include "SQLiteQueryResults.hpp"
 #include <NitroModules/Callback.hpp>
 #include <functional>
 #include <RNNitroSQLite/DatabaseChange.hpp>
 #include <RNNitroSQLite/NativeRawQueryResult.hpp>
-#include <memory>
 #include <RNNitroSQLite/HybridPreparedStatementSpec.hpp>
 #include <RNNitroSQLite/BatchQueryResult.hpp>
 #include <RNNitroSQLite/BatchQueryCommand.hpp>
@@ -51,6 +52,7 @@ namespace margelo::nitro::rnnitrosqlite {
       clazz.registerHybridMethod("attach", &HybridNitroSQLiteSpec::attach);
       clazz.registerHybridMethod("detach", &HybridNitroSQLiteSpec::detach);
       clazz.registerHybridMethod("execute", &HybridNitroSQLiteSpec::execute);
+      clazz.registerHybridMethod("createReadCancellation", &HybridNitroSQLiteSpec::createReadCancellation);
       clazz.registerHybridMethod("executeAsync", &HybridNitroSQLiteSpec::executeAsync);
       clazz.registerHybridMethod("setRowBatchHandler", &HybridNitroSQLiteSpec::setRowBatchHandler);
       clazz.registerHybridMethod("setChangeHandler", &HybridNitroSQLiteSpec::setChangeHandler);

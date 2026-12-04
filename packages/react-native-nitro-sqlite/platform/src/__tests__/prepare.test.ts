@@ -42,6 +42,36 @@ function mockStatement(): PreparedStatement {
   }
 }
 
+it('passes separate cancellation tokens to object and raw prepared reads', async () => {
+  const native = mockStatement()
+  jest.mocked(HybridNitroSQLite.prepare).mockReturnValue(native)
+  jest
+    .mocked(HybridNitroSQLite.createReadCancellation)
+    .mockImplementation(() => ({
+      name: 'NitroSQLiteReadCancellation',
+      toString: () => 'NitroSQLiteReadCancellation',
+      equals: () => false,
+      dispose: jest.fn(),
+      cancel: jest.fn(),
+    }))
+  const statement = prepare(dbName, query)
+  const signal = new AbortController().signal
+
+  await expect(statement.executeAsync([8], { signal })).resolves.toMatchObject({
+    results: [{ value: 8 }],
+  })
+  await expect(
+    statement.executeRawAsync([10], { signal }),
+  ).resolves.toMatchObject({
+    rows: [[10]],
+  })
+  const [first, second] = jest.mocked(HybridNitroSQLite.createReadCancellation)
+    .mock.results
+  expect(first?.value).not.toBe(second?.value)
+  expect(native.executeAsync).toHaveBeenCalledWith([8], first?.value)
+  expect(native.executeRawAsync).toHaveBeenCalledWith([10], second?.value)
+})
+
 it('reuses a statement, returns rows, and exposes finalization', async () => {
   closeDatabaseQueue(dbName)
   const db = open({ name: dbName })

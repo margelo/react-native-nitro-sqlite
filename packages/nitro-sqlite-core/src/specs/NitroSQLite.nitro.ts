@@ -12,6 +12,7 @@ import type {
   NativeRawQueryResult,
 } from './NativeQueryResult'
 import type { PreparedStatement } from './PreparedStatement.nitro'
+import type { ReadCancellation } from './ReadCancellation.nitro'
 
 export * from '#nitro/NitroSQLite'
 
@@ -127,6 +128,8 @@ export declare class NitroSQLite extends HybridObject {
     params?: SQLiteQueryParams,
     requireTransaction?: boolean,
   ): NativeQueryResultBinding
+  /** Create a token for one native async read. Pass it to exactly one execution. */
+  createReadCancellation(): ReadCancellation
   /** Execute one SQL statement on a background thread.
    * @param dbName Name of an open database.
    * @param query SQL statement with optional positional placeholders.
@@ -142,6 +145,8 @@ export declare class NitroSQLite extends HybridObject {
    * The check runs under the connection lock, including for queued background calls.
    * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
    * @throws If the connection is closed or a required transaction has ended.
+   * @param cancellation Single-use token for a read outside a transaction. Cancellation rejects
+   * with `OperationCancelled` and discards row batches that have yet to be posted.
    * @returns A promise of the native query result.
    */
   executeAsync(
@@ -151,6 +156,7 @@ export declare class NitroSQLite extends HybridObject {
     onRows?: (rows: NativeQueryRows) => void,
     rowBatchId?: number,
     requireTransaction?: boolean,
+    cancellation?: ReadCancellation,
   ): Promise<NativeQueryResultBinding>
   /** Set the function that receives row batches for `executeAsync` calls made with a `rowBatchId`.
    * The managed API sets it on its first async query and relies on it, so replacing it leaves managed
@@ -201,6 +207,7 @@ export declare class NitroSQLite extends HybridObject {
    * The check runs under the connection lock, including for queued background calls.
    * Omit for normal execution, including manual BEGIN, COMMIT, and ROLLBACK.
    * @throws If the connection is closed or a required transaction has ended.
+   * @param cancellation Single-use token for a read outside a transaction.
    * @returns A promise of the native raw query result.
    */
   executeRawAsync(
@@ -208,6 +215,7 @@ export declare class NitroSQLite extends HybridObject {
     query: string,
     params?: SQLiteQueryParams,
     requireTransaction?: boolean,
+    cancellation?: ReadCancellation,
   ): Promise<NativeRawQueryResult>
   /** Prepare one SQL statement on an open native connection for repeated execution.
    * Finalize the returned statement before closing its connection.

@@ -77,6 +77,9 @@ const requiredExports = {
     'Connection',
     'ConnectionOptions',
     'QueryResult',
+    'ExecuteAsyncOptions',
+    'ReadCancellationSignal',
+    'ReadCancellation',
     'Transaction',
     'BatchQueryCommand',
     'SQLiteError',
@@ -189,8 +192,12 @@ const requiredMembers = {
       'executeRaw',
       'executeRawAsync',
     ],
+    ExecuteAsyncOptions: ['signal'],
+    ReadCancellation: ['cancel'],
+    SQLiteExceptionType: ['OperationCancelled'],
     SQLiteError: ['type', 'fromError'],
     NativeSQLite: [
+      'createReadCancellation',
       'open',
       'openConnection',
       'close',
@@ -235,7 +242,9 @@ for (const [packageName, symbols] of Object.entries(requiredMembers)) {
   )
   for (const [name, members] of Object.entries(symbols)) {
     const symbol = packageReflection.children.find(
-      (child) => child.name === name,
+      (child) =>
+        child.name === name &&
+        (child.type?.declaration?.children ?? child.children),
     )
     const actual = symbol?.type?.declaration?.children ?? symbol?.children ?? []
 
@@ -441,7 +450,7 @@ assert.ok(
     corePackageHome.indexOf('## Classes'),
   'Hybrid Objects must appear before other API groups',
 )
-for (const name of ['NativeSQLite']) {
+for (const name of ['NativeSQLite', 'ReadCancellation']) {
   assert.ok(
     pagePaths.has(`react-native-nitro-sqlite/hybrid-objects/${name}.mdx`),
     `Missing Hybrid Object page: ${name}`,

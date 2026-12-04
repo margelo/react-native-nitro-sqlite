@@ -5,6 +5,8 @@ description: Test shared SQLite connections, statements, and transactions in Nod
 
 Both host packages export a Node mock. Use `react-native-nitro-sqlite/mock` for React Native or `nitro-sqlite/mock` for NitroUI. Neither entry point initializes the native runtime. See [supported platforms](/docs/supported-platforms) for native host requirements. Install `better-sqlite3` as a development dependency in your test project. The mock creates databases in a temporary directory and supports queries, atomic batches, prepared statements, and callback transactions. Separate connections share committed data and can keep consistent read snapshots under [WAL](/docs/guides/multiple-connections).
 
+Mock async reads accept an `AbortSignal` and can be cancelled before execution. The mock runs SQLite on the Node.js thread, so an abort cannot interrupt a statement that is already running there. Use a device test for in-flight cancellation.
+
 ## Set up Jest
 
 The examples below use the React Native package. For NitroUI, replace `react-native-nitro-sqlite` with `nitro-sqlite` in the mock mapping, imports, and `/mock` paths. Keep your test runner's TypeScript transform enabled for the NitroUI package's source entry points.
@@ -149,3 +151,8 @@ The mock ignores `encryptionKey` and writes plaintext databases. Test SEE encryp
 The generated [mock API reference](/api/react-native-nitro-sqlite/mock) documents `open()`, `NitroSQLite.open()`, `MockConnection`, and `resetAllDatabases()`. Connection methods use the same parameter and result types as the native API.
 
 The mock exports `open`, `NitroSQLite.open`, `resetAllDatabases`, and the `MockConnection` type. It does not replace every native package export. It does not implement attachments, SQL file imports, or direct `NitroSQLite.native` methods. Its SQL runs synchronously on Node's thread; async methods schedule that work and return promises. It uses the SQLite version bundled with `better-sqlite3`, which can differ from the library's native SQLite build. Use device tests for native integration, thread behavior, lock contention, and performance.
+
+
+Async reads accept the same `AbortSignal` option as native reads. The mock can cancel before execution and retains `signal.reason` as the cancellation error's cause. It rejects writes, PRAGMAs, transaction commands, and compiled `load_extension()` calls with `SqlExecutionError` when a signal is supplied, including through `EXPLAIN` or a prepared statement. An explicit transaction also prevents a cancellable read. The mock cannot interrupt SQL once it starts on Node's thread.
+
+SQLite's native authorizer checks operations while preparing SQL. The mock's backend does not expose that hook, so its function check inspects compiled instructions. An unused expression can disappear from those instructions: `SELECT 1 FROM (SELECT load_extension(NULL))` succeeds in the mock but is rejected by a native cancellable read. A completely unused CTE such as `WITH unused AS (SELECT load_extension(NULL)) SELECT 1` is accepted by both because SQLite does not resolve its body. Use device tests for preparation-time authorization, extension-defined functions, and virtual tables; passing mock tests does not establish that parity.

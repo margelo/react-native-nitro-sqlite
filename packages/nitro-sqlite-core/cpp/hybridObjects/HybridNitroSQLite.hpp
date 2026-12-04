@@ -74,15 +74,20 @@ public:
   NativeQueryResult execute(const std::string& dbName, const std::string& query, const std::optional<SQLiteQueryParams>& params,
                             const std::optional<bool>& requireTransaction) override;
 
+  /** Create a single-use cancellation token for one native async read. */
+  std::shared_ptr<HybridReadCancellationSpec> createReadCancellation() override;
+
   /** Require a live SQLite transaction when @p requireTransaction is true; checked under the execution lock.
    * Execute one SQL statement on a background thread. Leading row batches go to @p onRows, or else to
    * the handler from setRowBatchHandler, tagged with @p rowBatchId.
+   * @param cancellation Single-use token for a read outside a transaction.
    * @return A promise of the native query result.
    */
   Promise<NativeQueryResult> executeAsync(const std::string& dbName, const std::string& query,
                                           const std::optional<SQLiteQueryParams>& params,
                                           const std::optional<Callback<void(SQLiteQueryResults)>>& onRows,
-                                          const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction) override;
+                                          const std::optional<double>& rowBatchId, const std::optional<bool>& requireTransaction,
+                                          const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) override;
 
   /** Set the handler that receives row batches for executeAsync calls made with a row batch ID. */
   void setRowBatchHandler(const Callback<void(double, SQLiteQueryResults)>& handler) override;
@@ -100,7 +105,8 @@ public:
    * Execute one SQL statement on a background thread, returning rows as arrays of column values. */
   Promise<NativeRawQueryResult> executeRawAsync(const std::string& dbName, const std::string& query,
                                                 const std::optional<SQLiteQueryParams>& params,
-                                                const std::optional<bool>& requireTransaction) override;
+                                                const std::optional<bool>& requireTransaction,
+                                                const std::optional<std::shared_ptr<HybridReadCancellationSpec>>& cancellation) override;
 
   /** Prepare one SQL statement for repeated execution on an open connection. */
   std::shared_ptr<HybridPreparedStatementSpec> prepare(const std::string& dbName, const std::string& query) override;
