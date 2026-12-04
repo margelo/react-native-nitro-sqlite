@@ -1,6 +1,6 @@
 {
   "name": "nitro-sqlite-vec",
-  "version": "11.0.0-alpha.1",
+  "version": "11.0.0-alpha.2",
   "description": "Opt-in sqlite-vec vector search for NitroUI SQLite, sharing its single SQLite engine.",
   "license": "MIT",
   "author": "Christoph Pader",

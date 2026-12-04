@@ -1,6 +1,6 @@
 {
   "name": "react-native-nitro-sqlite-vec",
-  "version": "11.0.0-alpha.1",
+  "version": "11.0.0-alpha.2",
   "description": "Vector search (sqlite-vec) for react-native-nitro-sqlite. Native sqlite-vec is statically linked into the core's single sqlite3 — no second SQLite, no runtime extension loading.",
   "source": "./src/index",
   "react-native": "./src/index",
@@ -51,7 +51,7 @@
     "expo": ">=55.0.0"
   },
   "devDependencies": {
-    "react-native-nitro-sqlite": "11.0.0-alpha.1",
+    "react-native-nitro-sqlite": "11.0.0-alpha.2",
     "typescript": "^5.8.3"
   },
   "jest": {

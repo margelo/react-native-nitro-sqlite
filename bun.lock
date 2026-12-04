@@ -73,7 +73,7 @@
     },
     "examples/react-native": {
       "name": "react-native-nitro-sqlite-example",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "dependencies": {
         "@craftzdog/react-native-buffer": "^6.1.2",
         "@mikro-orm/core": "7.2.13",
@@ -92,12 +92,12 @@
         "react": "19.3.1",
         "react-native": "0.88.1",
         "react-native-nitro-modules": "1.0.0-alpha.nightly.138.g43e09c161101",
-        "react-native-nitro-sqlite": "11.0.0-alpha.1",
-        "react-native-nitro-sqlite-drizzle": "11.0.0-alpha.1",
-        "react-native-nitro-sqlite-kysely": "11.0.0-alpha.1",
-        "react-native-nitro-sqlite-mikro-orm": "11.0.0-alpha.1",
-        "react-native-nitro-sqlite-typeorm": "11.0.0-alpha.1",
-        "react-native-nitro-sqlite-vec": "11.0.0-alpha.1",
+        "react-native-nitro-sqlite": "11.0.0-alpha.2",
+        "react-native-nitro-sqlite-drizzle": "11.0.0-alpha.2",
+        "react-native-nitro-sqlite-kysely": "11.0.0-alpha.2",
+        "react-native-nitro-sqlite-mikro-orm": "11.0.0-alpha.2",
+        "react-native-nitro-sqlite-typeorm": "11.0.0-alpha.2",
+        "react-native-nitro-sqlite-vec": "11.0.0-alpha.2",
         "react-native-quick-base64": "^3.0.1",
         "react-native-safe-area-context": "^5.10.1",
         "react-native-screens": "^4.30.0",
@@ -170,7 +170,7 @@
         "react-native-nitro-modules": "0.37.2",
         "react-native-nitro-sqlite": "workspace:*",
         "react-native-nitro-sqlite-drizzle": "workspace:*",
-        "react-native-nitro-sqlite-typeorm": "11.0.0-alpha.1",
+        "react-native-nitro-sqlite-typeorm": "11.0.0-alpha.2",
         "react-native-nitro-sqlite-vec": "workspace:*",
         "readable-stream": "^4.7.0",
         "reflect-metadata": "^0.2.2",
@@ -191,7 +191,7 @@
     },
     "packages/integrations/nitro-ui/drizzle": {
       "name": "nitro-sqlite-drizzle",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "devDependencies": {
         "drizzle-orm": "0.45.4",
         "typescript": "^5.8.3",
@@ -204,7 +204,7 @@
     },
     "packages/integrations/nitro-ui/kysely": {
       "name": "nitro-sqlite-kysely",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "dependencies": {
         "kysely-generic-sqlite": "^2.0.1",
       },
@@ -212,7 +212,7 @@
         "@types/node": "^25.0.0",
         "better-sqlite3": "^12.11.1",
         "kysely": "0.29.9",
-        "nitro-sqlite": "11.0.0-alpha.1",
+        "nitro-sqlite": "11.0.0-alpha.2",
         "typescript": "^6.0.3",
       },
       "peerDependencies": {
@@ -222,17 +222,17 @@
     },
     "packages/integrations/nitro-ui/mikro-orm": {
       "name": "nitro-sqlite-mikro-orm",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "dependencies": {
         "kysely-generic-sqlite": "^2.0.1",
-        "nitro-sqlite-kysely": "11.0.0-alpha.1",
+        "nitro-sqlite-kysely": "11.0.0-alpha.2",
       },
       "devDependencies": {
         "@mikro-orm/sql": "7.2.13",
         "@types/node": "^25.0.0",
         "better-sqlite3": "^12.11.1",
         "kysely": "0.29.9",
-        "nitro-sqlite": "11.0.0-alpha.1",
+        "nitro-sqlite": "11.0.0-alpha.2",
         "typescript": "^6.0.3",
       },
       "peerDependencies": {
@@ -243,9 +243,9 @@
     },
     "packages/integrations/nitro-ui/typeorm": {
       "name": "nitro-sqlite-typeorm",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "devDependencies": {
-        "nitro-sqlite": "11.0.0-alpha.1",
+        "nitro-sqlite": "11.0.0-alpha.2",
         "typeorm": "1.1.2",
         "typescript": "^6.0.3",
       },
@@ -256,7 +256,7 @@
     },
     "packages/integrations/nitro-ui/vec": {
       "name": "nitro-sqlite-vec",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "dependencies": {
         "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
       },
@@ -270,13 +270,13 @@
     },
     "packages/integrations/react-native/drizzle": {
       "name": "react-native-nitro-sqlite-drizzle",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "devDependencies": {
         "babel-plugin-inline-import": "3.0.0",
         "drizzle-kit": "0.31.11",
         "drizzle-orm": "0.45.4",
         "react": "19.3.1",
-        "react-native-nitro-sqlite": "11.0.0-alpha.1",
+        "react-native-nitro-sqlite": "11.0.0-alpha.2",
         "typescript": "^5.8.3",
       },
       "peerDependencies": {
@@ -287,7 +287,7 @@
     },
     "packages/integrations/react-native/kysely": {
       "name": "react-native-nitro-sqlite-kysely",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "dependencies": {
         "kysely-generic-sqlite": "^2.0.1",
       },
@@ -295,7 +295,7 @@
         "@types/node": "^25.0.0",
         "better-sqlite3": "^12.11.1",
         "kysely": "0.29.9",
-        "react-native-nitro-sqlite": "11.0.0-alpha.1",
+        "react-native-nitro-sqlite": "11.0.0-alpha.2",
         "typescript": "^6.0.3",
       },
       "peerDependencies": {
@@ -305,17 +305,17 @@
     },
     "packages/integrations/react-native/mikro-orm": {
       "name": "react-native-nitro-sqlite-mikro-orm",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "dependencies": {
         "kysely-generic-sqlite": "^2.0.1",
-        "react-native-nitro-sqlite-kysely": "11.0.0-alpha.1",
+        "react-native-nitro-sqlite-kysely": "11.0.0-alpha.2",
       },
       "devDependencies": {
         "@mikro-orm/sql": "7.2.13",
         "@types/node": "^25.0.0",
         "better-sqlite3": "^12.11.1",
         "kysely": "0.29.9",
-        "react-native-nitro-sqlite": "11.0.0-alpha.1",
+        "react-native-nitro-sqlite": "11.0.0-alpha.2",
         "typescript": "^6.0.3",
       },
       "peerDependencies": {
@@ -326,10 +326,10 @@
     },
     "packages/integrations/react-native/typeorm": {
       "name": "react-native-nitro-sqlite-typeorm",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "devDependencies": {
         "react-native-builder-bob": "^0.44.1",
-        "react-native-nitro-sqlite": "11.0.0-alpha.1",
+        "react-native-nitro-sqlite": "11.0.0-alpha.2",
         "typeorm": "1.1.2",
         "typescript": "^6.0.3",
       },
@@ -340,9 +340,9 @@
     },
     "packages/integrations/react-native/vec": {
       "name": "react-native-nitro-sqlite-vec",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "devDependencies": {
-        "react-native-nitro-sqlite": "11.0.0-alpha.1",
+        "react-native-nitro-sqlite": "11.0.0-alpha.2",
         "typescript": "^5.8.3",
       },
       "peerDependencies": {
@@ -355,7 +355,7 @@
     },
     "packages/nitro-sqlite": {
       "name": "nitro-sqlite",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "dependencies": {
         "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
       },
@@ -383,7 +383,7 @@
     },
     "packages/react-native-nitro-sqlite": {
       "name": "react-native-nitro-sqlite",
-      "version": "11.0.0-alpha.1",
+      "version": "11.0.0-alpha.2",
       "devDependencies": {
         "@react-native/jest-preset": "0.88.1",
         "@types/better-sqlite3": "^9.6.0",
