@@ -67,6 +67,7 @@ export const readCases: BenchmarkCase[] = [
   },
   {
     id: 'read-narrow',
+    measuredRuns: 25,
     label: '10k narrow rows · full read + access',
     setup: () => setupNarrowRead(false),
   },

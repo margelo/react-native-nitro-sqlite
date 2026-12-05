@@ -123,6 +123,26 @@ The `package.json` file contains various scripts for common tasks:
 - `bun example android`: run the example app on Android.
 - `bun example ios`: run the example app on iOS.
 
+### Running the benchmarks from the command line
+
+The example app's Benchmarks screen can start the suite without any taps. Every run needs a build label and an unsigned 32-bit seed. The seed fixes the order of the cases, so two builds given the same seed run their cases in the same order.
+
+Each run must start in a fresh app process. The app reads its launch arguments or link once at startup, so a link sent to an app that is already running is ignored. Both commands below stop the app first.
+
+On iOS, pass the settings as launch arguments:
+
+```sh
+xcrun devicectl device process launch --device <udid> --terminate-existing <bundle-id> -- -benchmarkAutorun 1 -benchmarkLabel A-r01 -benchmarkSeed 1001
+```
+
+On Android, open a `nitrosqlitebench://run` link. `adb shell` runs the command through a shell on the device, which treats an unquoted `&` as the end of the command and would drop the seed. Put the whole device command in single quotes and the link in double quotes inside it. `-S` force-stops the app before it starts, and `-p` sends the link to the example app:
+
+```sh
+adb shell 'am start -S -W -a android.intent.action.VIEW -d "nitrosqlitebench://run?label=A-r01&seed=1001" -p com.margelo.rnnitrosqlite.example'
+```
+
+With more than one device attached, add `-s <serial>` after `adb`.
+
 ### Sending a pull request
 
 > **Working on your first pull request?** You can learn how from this _free_ series: [How to Contribute to an Open Source Project on GitHub](https://egghead.io/series/how-to-contribute-to-an-open-source-project-on-github).

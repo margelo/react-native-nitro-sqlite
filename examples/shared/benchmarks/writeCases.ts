@@ -42,6 +42,7 @@ const methods: { method: WriteMethod; label: string }[] = [
 
 export const writeCases: BenchmarkCase[] = methods.map(({ method, label }) => ({
   id: `write-${method}`,
+  measuredRuns: method === 'batch' || method === 'batchAsync' ? 25 : undefined,
   label,
   setup: () => setupWriteCase(method),
 }))

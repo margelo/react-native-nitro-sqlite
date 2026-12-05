@@ -1,5 +1,7 @@
 import { open, type Connection } from '@example-sqlite/core'
 import type { MemoryMeasurement } from './memoryTypes'
+import type { BenchmarkBuildInfo } from './buildInfo'
+import type { BenchmarkLaunch } from './launch'
 
 export interface BenchmarkFixture {
   database: Connection
@@ -53,7 +55,9 @@ export type BenchmarkResult =
 
 export interface BenchmarkReport {
   createdAt: string
-  environment: {
+  seed?: number
+  caseOrder: string[]
+  environment: Partial<BenchmarkBuildInfo> & {
     appVersion: string
     buildLabel: string
     platform: string
@@ -71,6 +75,8 @@ export interface BenchmarkReport {
 }
 
 export interface BenchmarkRuntime {
+  launch?: BenchmarkLaunch
+  buildInfo?: BenchmarkBuildInfo
   appVersion: string
   platform: string
   osVersion: string | number
@@ -95,7 +101,9 @@ export async function runBenchmarkCases(
   const environment = await readEnvironment(buildLabel, runtime)
   const results: BenchmarkResult[] = []
 
-  for (const benchmark of cases) {
+  const seed = runtime.launch?.seed
+  const orderedCases = seed == null ? cases : shuffleCases(cases, seed)
+  for (const benchmark of orderedCases) {
     onProgress(benchmark.label)
     const result = await runCase(benchmark, runtime)
     results.push(result)
@@ -105,10 +113,27 @@ export async function runBenchmarkCases(
   return {
     createdAt: new Date().toISOString(),
     environment,
+    seed,
+    caseOrder: orderedCases.map((benchmark) => benchmark.id),
     warmupRuns: 1,
     defaultMeasuredRuns: MEASURED_RUNS,
     results,
   }
+}
+
+function shuffleCases(cases: BenchmarkCase[], seed: number): BenchmarkCase[] {
+  const ordered = [...cases]
+  let state = seed
+  // Use 32-bit arithmetic so the seed gives the same order on every engine.
+  for (let index = ordered.length - 1; index > 0; index--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    const other = Math.floor((state / 0x100000000) * (index + 1))
+    // The loop bounds keep both indices in the copied array.
+    const benchmark = ordered[index]!
+    ordered[index] = ordered[other]!
+    ordered[other] = benchmark
+  }
+  return ordered
 }
 
 async function runCase(
@@ -238,6 +263,7 @@ async function readEnvironment(
     }
 
     return {
+      ...runtime.buildInfo,
       appVersion: runtime.appVersion,
       buildLabel,
       platform: runtime.platform,

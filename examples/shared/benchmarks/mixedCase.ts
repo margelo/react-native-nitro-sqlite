@@ -9,6 +9,7 @@ const BASE_SUM = (ROW_COUNT * (ROW_COUNT - 1)) / 2
 
 export const mixedCase: BenchmarkCase = {
   id: 'mixed-wal',
+  measuredRuns: 25,
   label: 'WAL · 100 writes + 100 reads on separate connections',
   setup: setupMixedCase,
 }
