@@ -113,6 +113,10 @@ int main() {
                                    R"(["toString",true,true,true,"number",5]]])";
   expectEqual("direct duplicate aliases", describeRows("SELECT " + duplicates), "[" + duplicateRow + "]");
   expectEqual("JSON duplicate aliases", describeRows(repeatRow(duplicates, 7)), repeatJSON(duplicateRow, 7));
+  const std::string blobFirst = "X'01' AS b, 2 AS b, 3 AS c, 4 AS d, 5 AS e";
+  const std::string blobFirstRow = R"([true,[["b",true,true,true,"number",2],["c",true,true,true,"number",3],)"
+                                   R"(["d",true,true,true,"number",4],["e",true,true,true,"number",5]]])";
+  expectEqual("JSON duplicate aliases after a BLOB", describeRows(repeatRow(blobFirst, 7)), repeatJSON(blobFirstRow, 7));
 
   expectEqual("ordinary names", describeRows("SELECT 1 AS id, NULL AS name"),
               R"([[true,[["id",true,true,true,"number",1],["name",true,true,true,"object",null]]]])");

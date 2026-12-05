@@ -96,6 +96,8 @@ private:
   SQLiteExecutionMode _mode;
   // Quoted column names followed by ':', built when the first batch switches to JSON.
   std::vector<std::string> _keys;
+  // Whether no later column shares this column's name, built with _keys. JSON keeps the last value of a repeated key.
+  std::vector<bool> _isLastColumnWithName;
   bool _hasMalformedColumnName = false;
   std::vector<SQLiteQueryResultRow> _nativeRows;
   std::vector<SQLiteCompactResultBlock> _compactBlocks;
