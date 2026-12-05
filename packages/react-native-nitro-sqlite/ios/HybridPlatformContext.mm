@@ -71,9 +71,13 @@ std::string HybridPlatformContext::getDatabaseDirectory() {
       // Library/Application Support is persistent, backed up, and never exposed to the user
       // via the Files app, unlike the Documents directory when the app enables file sharing.
       NSString* applicationSupport = searchPathDirectory(NSApplicationSupportDirectory);
-      NSFileManager* fileManager = [NSFileManager defaultManager];
-      if (![fileManager fileExistsAtPath:applicationSupport]) {
-        [fileManager createDirectoryAtPath:applicationSupport withIntermediateDirectories:YES attributes:nil error:nil];
+      NSError* error = nil;
+      // Succeeds when the directory already exists and fails when a file is in its place.
+      if (![[NSFileManager defaultManager] createDirectoryAtPath:applicationSupport
+                                     withIntermediateDirectories:YES
+                                                      attributes:nil
+                                                           error:&error]) {
+        throwDirectoryError([NSString stringWithFormat:@"Could not create the Application Support directory: %@", error]);
       }
       return applicationSupport.UTF8String;
     }
