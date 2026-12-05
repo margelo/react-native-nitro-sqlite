@@ -205,7 +205,10 @@ Only one nested call can be active on each handle. Overlapping calls, including 
 
 Catch a nested callback's rejection in its parent to continue after a rollback. The driver rolls back and releases that savepoint before rejecting. A savepoint setup or cleanup failure forces the outer transaction to roll back, even if you catch the error. When callback failure and cleanup failure occur together, the error's `cause` is an `AggregateError` containing both errors.
 
-If a callback returns or throws with an active nested call, the driver waits for that child to settle, then rejects the parent and rolls back its work. Always await the child yourself. Do not leave transaction promises running after their parent callback finishes, and do not reuse transaction handles after their callbacks finish.
+If a callback returns or throws with an active child, the driver rejects the parent and rolls back its work without waiting for that child. The child's handle finishes with the parent, so its later queries and its nested call reject. Always await the child yourself. Do not leave transaction promises running after their parent callback finishes, and do not reuse transaction handles after their callbacks finish.
+
+Queries through a finished child handle reject after either release or rollback, including prepared queries created through that handle. This applies while its parent remains active. Continue through the parent or start and await another child.
+
 
 `tx.rollback()` rolls back the transaction and rejects it with a `SQLiteError` whose message is `Rollback`. The `behavior` option of `db.transaction()` is ignored: transactions start with `BEGIN`. See [transactions](/docs/guides/transactions) for how Nitro SQLite runs them.
 

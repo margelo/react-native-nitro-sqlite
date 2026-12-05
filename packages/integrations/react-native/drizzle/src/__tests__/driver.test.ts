@@ -395,46 +395,41 @@ describe('drizzle', () => {
   })
 
   it.each([false, true])(
-    'drains an unawaited child before parent teardown, nested parent: %s',
+    'finishes an unawaited child without waiting for it, nested parent: %s',
     async (isNestedParent) => {
       const db = createDatabase()
       const started = Promise.withResolvers<void>()
+      // Never resolved before the parent settles, like a child that hangs.
       const resume = Promise.withResolvers<void>()
-      const lateWrite = Promise.withResolvers<void>()
+      let child: Promise<void> | undefined
       const runParent = async (
         parent: Parameters<Parameters<typeof db.transaction>[0]>[0],
       ) => {
-        const child = parent.transaction(async (nested) => {
+        child = parent.transaction(async (nested) => {
           started.resolve()
           await resume.promise
-          await nested.insert(users).values({ id: 1, name: 'Must roll back' })
-          lateWrite.resolve()
+          await nested.insert(users).values({ id: 1, name: 'Must not run' })
         })
         // Deliberately observe rejection without awaiting to exercise incorrect caller usage.
         child.catch(() => undefined)
         await started.promise
       }
-      const transaction = db.transaction(async (tx) => {
-        if (isNestedParent) {
-          await expect(tx.transaction(runParent)).rejects.toThrow(
-            'Await every nested transaction call',
-          )
-          await tx.insert(users).values({ id: 2, name: 'Outer survives' })
-        } else {
-          await runParent(tx)
-        }
-      })
-      const outcome = Promise.allSettled([transaction])
-      await started.promise
-      // Let the parent callback return while its child is still blocked.
-      await new Promise<void>((resolve) => setImmediate(resolve))
-      resume.resolve()
-      const results = await outcome
-      await lateWrite.promise
+      const outcome = await Promise.allSettled([
+        db.transaction(async (tx) => {
+          if (isNestedParent) {
+            await expect(tx.transaction(runParent)).rejects.toThrow(
+              'Await every nested transaction call',
+            )
+            await tx.insert(users).values({ id: 2, name: 'Outer survives' })
+          } else {
+            await runParent(tx)
+          }
+        }),
+      ])
       if (isNestedParent) {
-        expect(results[0]?.status).toBe('fulfilled')
+        expect(outcome[0]?.status).toBe('fulfilled')
       } else {
-        expect(results).toEqual([
+        expect(outcome).toEqual([
           {
             status: 'rejected',
             reason: expect.objectContaining({
@@ -445,14 +440,41 @@ describe('drizzle', () => {
           },
         ])
       }
-      expect(await db.select().from(users)).toEqual(
-        isNestedParent ? [{ id: 2, name: 'Outer survives' }] : [],
-      )
       await db.transaction(async (tx) => {
         await tx.insert(users).values({ id: 3, name: 'Next transaction' })
       })
+      resume.resolve()
+      await expect(child).rejects.toThrow('finished transaction handle')
+      expect(await db.select().from(users)).toEqual(
+        isNestedParent
+          ? [
+              { id: 2, name: 'Outer survives' },
+              { id: 3, name: 'Next transaction' },
+            ]
+          : [{ id: 3, name: 'Next transaction' }],
+      )
     },
   )
+
+  it('rejects a finished child query before binding or logging it', async () => {
+    const original = createDatabase()
+    const logQuery = jest.fn()
+    const db = drizzle(original.$client, { logger: { logQuery } })
+    const query = await db.transaction(async (tx) =>
+      tx.transaction(async (nested) =>
+        nested
+          .select()
+          .from(users)
+          .where(eq(users.id, sql.placeholder('id')))
+          .prepare(),
+      ),
+    )
+    logQuery.mockReset().mockImplementation(() => {
+      throw new Error('logger failure')
+    })
+    await expect(query.all()).rejects.toThrow('finished transaction handle')
+    expect(logQuery).not.toHaveBeenCalled()
+  })
 
   it('rejects nested calls through escaped handles after their callbacks finish', async () => {
     const db = createDatabase()
@@ -565,34 +587,34 @@ describe('drizzle', () => {
     expect(await db.select().from(users)).toEqual([{ id: 1, name: 'Keep' }])
   })
 
-  it('preserves parent and child errors when a throwing parent leaves a child active', async () => {
+  it('rolls back a throwing parent without waiting for its active child', async () => {
     const db = createDatabase()
     const started = Promise.withResolvers<void>()
     const resume = Promise.withResolvers<void>()
     const parentFailure = new Error('parent failure')
-    const childFailure = new Error('child failure')
-    const transaction = db.transaction(async (tx) => {
-      const child = tx.transaction(async (nested) => {
-        started.resolve()
-        await resume.promise
-        await nested.insert(users).values({ id: 1, name: 'Rollback' })
-        throw childFailure
-      })
-      child.catch(() => undefined)
-      await started.promise
-      throw parentFailure
-    })
-    const outcome = Promise.allSettled([transaction])
-    await started.promise
-    await new Promise<void>((resolve) => setImmediate(resolve))
-    resume.resolve()
-    const [result] = await outcome
+    let child: Promise<void> | undefined
+    const [result] = await Promise.allSettled([
+      db.transaction(async (tx) => {
+        child = tx.transaction(async (nested) => {
+          started.resolve()
+          await resume.promise
+          await nested.insert(users).values({ id: 1, name: 'Must not run' })
+        })
+        child.catch(() => undefined)
+        await started.promise
+        throw parentFailure
+      }),
+    ])
     expect(result?.status).toBe('rejected')
     if (result?.status === 'rejected') {
       expect(result.reason.cause).toBeInstanceOf(AggregateError)
       expect(result.reason.cause.errors[0]).toBe(parentFailure)
-      expect(result.reason.cause.errors[1].cause).toBe(childFailure)
+      expect(result.reason.cause.errors[1].message).toContain(
+        'Await every nested transaction call',
+      )
     }
+    resume.resolve()
+    await expect(child).rejects.toThrow('finished transaction handle')
     expect(await db.select().from(users)).toEqual([])
   })
 })
